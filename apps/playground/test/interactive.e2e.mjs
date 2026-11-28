@@ -36,7 +36,8 @@ const seekPlay = (page, t) =>
     page.evaluate((t) => {
         const v = document.getElementById('player').shadowRoot.querySelector('video');
         v.currentTime = t;
-        return v.play().catch(() => {});
+        // Söz beklenmez — WebKit'te oynamadan duraklatılınca (quiz) sonuçlanmayabiliyor, evaluate takılıyordu.
+        void v.play().catch(() => {});
     }, t);
 
 const ia = (page) =>

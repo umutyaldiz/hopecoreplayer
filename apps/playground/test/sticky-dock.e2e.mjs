@@ -35,8 +35,9 @@ async function stuck(context, sticky, { play = true } = {}) {
         await page.mouse.move(5, 5);
         await page.mouse.down();
         await page.mouse.up();
-        await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').play());
-        await page.waitForFunction(() => !document.getElementById('player').shadowRoot.querySelector('video').paused);
+        // Söz beklenmez — WebKit'te bazen sonuçlanmıyor; oynama aşağıda süreyle beklenir.
+        await page.evaluate(() => void document.getElementById('player').shadowRoot.querySelector('video').play().catch(() => {}));
+        await page.waitForFunction(() => !document.getElementById('player').shadowRoot.querySelector('video').paused, null, { timeout: 10000 });
         await page.waitForTimeout(400);
     }
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -117,7 +118,9 @@ async function testDragAndResize(browser) {
     await page.mouse.click(c.left + c.width / 2, c.top + 30);
     await page.waitForTimeout(300);
     ok((await info(page)).paused, 'sürüklemeden tıklama duraklattı');
-    await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').play());
+    // Kullanıcı gibi tıklayarak devam et — WebKit jestsiz play()'i yavaş makinede bazen başlatmıyor.
+    const c2 = await info(page);
+    await page.mouse.click(c2.left + c2.width / 2, c2.top + 30);
     // Oynatma sürünce yeniden köşeye yapışması beklenir (requirePlaying: duraklatınca ayrılır).
     await page
         .waitForFunction(() => document.getElementById('player').hasAttribute('data-sticky') && !document.getElementById('player').shadowRoot.querySelector('video').paused, null, { timeout: 10000 })
@@ -262,6 +265,9 @@ async function testCloseOnEnd(browser) {
         ok(await isSticky(page), 'oynarken yapıştı');
         // Sona çok yakın sarma: WebKit (GStreamer) yavaş makinede son parçayı çözmeden takılabiliyor — 1.5 sn pay.
         await page.evaluate(() => { const v = document.getElementById('player').shadowRoot.querySelector('video'); v.currentTime = v.duration - 1.5; });
+        // Yavaş WebKit sarmayı bazen yutuyor — tutmadıysa bir kez daha sar.
+        await page.waitForTimeout(1000);
+        await page.evaluate(() => { const v = document.getElementById('player').shadowRoot.querySelector('video'); if (!v.ended && v.currentTime < v.duration - 3) v.currentTime = v.duration - 1.5; });
         const ended = await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('video').ended, null, { timeout: 10000 }).then(() => true, () => false);
         if (!ended) {
             const s = await page.evaluate(() => { const v = document.getElementById('player').shadowRoot.querySelector('video'); return { t: v.currentTime, d: v.duration, paused: v.paused, rs: v.readyState, err: v.error?.code ?? null }; });
