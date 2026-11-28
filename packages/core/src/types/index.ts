@@ -1008,6 +1008,160 @@ export interface ShareOptions {
     button?: boolean;
 }
 
+/** İnceleme konusu: düz metin (kimliği de odur) ya da `{ id, label }`. */
+export type ReviewCategory = string | { id: string; label: string };
+
+/** İncelemeyi gönderen kişi — sunucu bunu doğrulamalı (oturumdan), istemciye güvenmemeli. */
+export interface HopeReviewer {
+    id?: string;
+    name?: string;
+    email?: string;
+}
+
+/** Sunucuya giden inceleme paketi (şema `hopecoreplayer.review/1`). */
+export interface HopeReviewPayload {
+    schema: 'hopecoreplayer.review/1';
+    /** İstemcinin ürettiği benzersiz kimlik (UUID) — `Idempotency-Key` başlığıyla da gelir; tekrar denemede aynı kalır. */
+    id: string;
+    /** ISO 8601 (UTC). */
+    createdAt: string;
+    video: {
+        id: string;
+        /** Kaynak adresi — sorgu ve hash temizlenir (imzalı adreslerdeki anahtar gitmesin). */
+        src: string;
+        title: string | null;
+        /** Saniye; canlıda null. */
+        duration: number | null;
+        live: boolean;
+    };
+    moment: {
+        /** Saniye (3 ondalık). */
+        time: number;
+        /** "01:02:05.250" */
+        timecode: string;
+        /** Karede işaretlenen nokta — videonun görüntü alanına göre 0–1. */
+        point: { x: number; y: number } | null;
+        /** JPEG kare görüntüsü (data URL), izleyici eklediyse. */
+        snapshot: { type: 'image/jpeg'; width: number; height: number; dataUrl: string } | null;
+    };
+    review: {
+        text: string;
+        category: string | null;
+        /** 1–5; `rating` kapalıysa null. */
+        rating: number | null;
+    };
+    /** `anonymous` seçildiyse null. */
+    reviewer: HopeReviewer | null;
+    anonymous: boolean;
+    /** `collect.playback: false` ise null. */
+    playback: {
+        quality: string | null;
+        height: number | null;
+        rate: number;
+        volume: number;
+        muted: boolean;
+        captions: string | null;
+        fullscreen: boolean;
+        paused: boolean;
+    } | null;
+    /** `collect.device: false` ise null. */
+    client: {
+        language: string;
+        locale: string;
+        timezone: string | null;
+        userAgent: string;
+        viewport: { width: number; height: number };
+        screen: { width: number; height: number; dpr: number };
+        player: { width: number; height: number };
+        /** Sayfanın adresi (yalnızca origin + yol; `collect.page: false` ise null). */
+        page: string | null;
+        playerVersion: string;
+    } | null;
+    /** `metadata` seçeneğinden — sizin ek alanlarınız. */
+    metadata: Record<string, unknown> | null;
+}
+
+/** Gönderilmiş bir inceleme (sayaç ve "Gönderdiklerin" listesi). */
+export interface HopeReviewItem {
+    id: string;
+    time: number;
+    category?: string | null;
+    /** Metnin başı (liste için). */
+    excerpt?: string;
+    createdAt?: string;
+    /** Sunucudaki durum, ör. 'open' | 'resolved' — listede rozet olarak görünür. */
+    status?: string;
+}
+
+/** Gönderim yanıtı (POST gövdesi, JSON). Hepsi isteğe bağlı. */
+export interface HopeReviewResult {
+    id?: string;
+    /** İzleyicinin bu videodaki toplam inceleme sayısı — verilirse sayaç bununla güncellenir. */
+    count?: number;
+    status?: string;
+}
+
+export interface ReviewOptions {
+    /** POST adresi (JSON). https ya da aynı site olmalı (localhost serbest). `submit` verilirse kullanılmaz. */
+    endpoint?: string;
+    /** Kendi gönderiminiz (GraphQL, SDK…) — verilirse `endpoint` kullanılmaz. Hata fırlatırsa "Gönderilemedi" gösterilir. */
+    submit?: (payload: HopeReviewPayload, init: { signal: AbortSignal }) => Promise<HopeReviewResult | void> | HopeReviewResult | void;
+    /** Ek istek başlıkları (ör. `Authorization`) — fonksiyon her gönderimde çağrılır (taze token). */
+    headers?: Record<string, string> | (() => Record<string, string> | Promise<Record<string, string>>);
+    /** fetch `credentials`. Varsayılan 'same-origin' (çerez yalnızca aynı sitede gider). */
+    credentials?: RequestCredentials;
+    /**
+     * İzleyicinin önceki incelemeleri (sayaç + liste): GET adresi (`?videoId=&reviewerId=` eklenir) ya da fonksiyon.
+     * Yanıt `{ count, items }` ya da `HopeReviewItem[]`. Verilmezse bu tarayıcıda gönderilenler sayılır.
+     */
+    history?: string | ((query: { videoId: string; reviewer: HopeReviewer | null }) => Promise<{ count?: number; items?: HopeReviewItem[] } | HopeReviewItem[]>);
+    /** Video kimliği. Varsayılan `options.id`, yoksa kaynak adresi (sorgusuz). */
+    videoId?: string;
+    /** Video başlığı. Varsayılan sayfa başlığı. */
+    title?: string;
+    /** Gönderen — panelde "… olarak gönderilecek" yazar. */
+    reviewer?: HopeReviewer | (() => HopeReviewer | null);
+    /** "İsmimi gösterme" seçeneği (reviewer null gider). Varsayılan false. */
+    allowAnonymous?: boolean;
+    /** Konular. Varsayılan Genel / Hata / Öneri / Soru; `false` gizler. */
+    categories?: ReviewCategory[] | false;
+    /** 1–5 yıldız puanı. Varsayılan false. */
+    rating?: boolean;
+    /** Karede nokta işaretleme. Varsayılan true. */
+    pin?: boolean;
+    /** "Kareyi ekle" seçeneği (JPEG). Varsayılan true; CORS izni olmayan ya da DRM'li videoda görünmez. */
+    snapshot?: boolean;
+    /** En az / en çok karakter. Varsayılan 3 / 2000. */
+    minLength?: number;
+    maxLength?: number;
+    /** Hangi bağlam bilgileri gönderilsin. Varsayılan hepsi true. Panelde "Gönderilecek bilgiler" listesi buna uyar. */
+    collect?: { playback?: boolean; device?: boolean; page?: boolean };
+    /** Pakete eklenecek kendi alanlarınız. */
+    metadata?: Record<string, unknown> | (() => Record<string, unknown>);
+    /** Gönderimden hemen önce paketi değiştirin; `false` → gönderilmez. */
+    beforeSend?: (payload: HopeReviewPayload) => HopeReviewPayload | false | Promise<HopeReviewPayload | false>;
+    /** Panel açılınca video durur, kapanınca devam eder. Varsayılan true. */
+    pauseOnOpen?: boolean;
+    /** İstek zaman aşımı (ms). Varsayılan 15000. */
+    timeoutMs?: number;
+    /** Kontrol çubuğu butonu (sayaç rozetiyle). Varsayılan true; `player.openReview()` ile de açılır. */
+    button?: boolean;
+}
+
+/** Bağlantı koptu ekranı: ağ gidince otomatik yeniden bağlanma. Canlı yayında varsayılan açık. */
+export interface ReconnectOptions {
+    /** Video (VOD) için de kullan — konum korunur. Varsayılan false (yalnızca canlı yayın). */
+    vod?: boolean;
+    /** En fazla deneme; sonra normal hata ekranı. Varsayılan 20. */
+    maxAttempts?: number;
+    /** İlk bekleme (sn), her denemede ikiye katlanır. Varsayılan 2. */
+    initialDelay?: number;
+    /** En uzun bekleme (sn). Varsayılan 30. */
+    maxDelay?: number;
+    /** Canlıda görüntü bu kadar saniye donarsa bağlantı kopmuş sayılır. Varsayılan 15; 0 kapatır. */
+    stallTimeout?: number;
+}
+
 export interface AudioDescriptionOptions {
     /** Ayrı anlatım dosyası (mp3 / m4a): videoyla eş zamanlı çalar, orijinal sesin üstüne karışır. */
     src?: string;
@@ -1799,6 +1953,10 @@ export interface HopePlayerOptions {
     multiview?: MultiviewOptions;
     /** Paylaşım: bağlantıyı kopyala, "bu andan" bağlantısı (?t=) ve seçilen sosyal ağlar. */
     share?: boolean | ShareOptions;
+    /** İnceleme modu: izleyici o an için görüş yazar; videonun o anki bilgileriyle sizin API'nize gönderilir. */
+    review?: ReviewOptions;
+    /** Bağlantı koptu ekranı ve otomatik yeniden bağlanma. Canlı yayında varsayılan açık; `false` kapatır. */
+    reconnect?: boolean | ReconnectOptions;
     /**
      * Sesli betimleme: `true` yayının kendi betimleme ses izini (HLS CHARACTERISTICS="public.accessibility.describes-video")
      * kullanır; `{ src }` ayrı bir anlatım dosyasını videoyla eş zamanlı, orijinal sesin üstüne karıştırır.
@@ -2087,6 +2245,10 @@ export type HopePlayerEventMap = {
     }>;
     /** Paylaşım: `open`, `copy`, `native` (cihazın paylaşım menüsü) ya da bir ağ — iptal edilebilir (`preventDefault()`). */
     'hp:share': CustomEvent<{ action: 'open' | 'copy' | 'native' | ShareNetwork; url: string; time: number | null }>;
+    /** İnceleme paneli: `open`, `close`, `sent` (`id`, `count`), `error` (`message`, `status`). */
+    'hp:review': CustomEvent<{ state: 'open' | 'close' | 'sent' | 'error'; time: number; id?: string; count?: number; message?: string; status?: number }>;
+    /** Bağlantı: `lost` (`reason`), `retry` (`attempt`, `delay`), `offline`, `restored` (`downtime` ms), `failed`. */
+    'hp:reconnect': CustomEvent<{ state: 'lost' | 'retry' | 'offline' | 'restored' | 'failed'; attempt: number; reason?: 'error' | 'offline' | 'stall'; delay?: number; downtime?: number }>;
     /** Sesli betimleme açıldı / kapandı (`source`: yayının izi ya da ayrı dosya). */
     'hp:audiodescription': CustomEvent<{ enabled: boolean; source: 'stream' | 'file' | null }>;
     /** Çoklu kamera: kamera değişti (`switch`, `from`) ya da görünüm değişti (`layout`). */

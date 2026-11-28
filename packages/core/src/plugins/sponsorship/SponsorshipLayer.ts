@@ -257,16 +257,32 @@ export class SponsorshipLayer {
         const position = el.getAttribute('data-position');
         // Kontroller görünürken kaçınılacak mesafe CSS değişkenine yazılır; kontroller gizliyken CSS logoyu köşeye
         // alır (bkz. :host([data-chrome-hidden])) ve geçiş animasyonlu olur.
-        el.style.removeProperty('--hp-sponsor-avoid-right');
-        el.style.removeProperty('--hp-sponsor-avoid-bottom');
-        el.toggleAttribute('data-compact', compact);
+        // Önce ölç, sonra tek seferde yaz — arada stil hesaplanırsa logo köşeye gidip geri kayar.
         const a = area.getBoundingClientRect();
+        let right: string | null = null;
+        let bottom: string | null = null;
+        let measured = position !== 'top-right' && position !== 'bottom-left' && position !== 'bottom-right';
         if (position === 'top-right') {
             const bar = area.querySelector('.hp-top-bar')?.getBoundingClientRect();
-            if (bar && bar.width > 0) el.style.setProperty('--hp-sponsor-avoid-right', `${Math.round(a.right - bar.left + 8)}px`);
+            if (bar && bar.width > 0) right = `${Math.round(a.right - bar.left + 8)}px`;
+            measured = right !== null;
         } else if (position === 'bottom-left' || position === 'bottom-right') {
             const seek = area.querySelector('[part="seek-bar"]')?.getBoundingClientRect();
-            if (seek && seek.height > 0) el.style.setProperty('--hp-sponsor-avoid-bottom', `${Math.round(a.bottom - seek.top + 6)}px`);
+            if (seek && seek.height > 0) bottom = `${Math.round(a.bottom - seek.top + 6)}px`;
+            measured = bottom !== null;
+        }
+        // İlk yerleşim geçişsiz — logo yerine kayarak gelmesin.
+        const first = !el.hasAttribute('data-placed');
+        if (first) el.style.transition = 'none';
+        el.toggleAttribute('data-compact', compact);
+        if (right) el.style.setProperty('--hp-sponsor-avoid-right', right);
+        else el.style.removeProperty('--hp-sponsor-avoid-right');
+        if (bottom) el.style.setProperty('--hp-sponsor-avoid-bottom', bottom);
+        else el.style.removeProperty('--hp-sponsor-avoid-bottom');
+        if (first && measured) {
+            void el.offsetWidth;
+            el.style.removeProperty('transition');
+            el.setAttribute('data-placed', '');
         }
     }
 

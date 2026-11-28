@@ -14,6 +14,15 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ## [Unreleased]
 
+### Added
+
+- **Review mode (`review`)** — a review button in the control bar (with a count badge). Opening it pauses the video and pins the moment; a preview of the frame sits at the top, and the moment can be changed while the panel is open (‹ / › one frame, −1s / +1s, a slider — the video and preview follow). The viewer taps the preview to mark a point, can attach a JPEG of the frame, picks a topic, optionally rates 1–5 and writes their feedback. It is sent as JSON (`hopecoreplayer.review/1`) to your `endpoint` (or your own `submit`) with the video's state at that moment: timecode, quality, speed, captions, screen / player size, page. The panel lists exactly what will be sent and to which address, supports "Hide my name" (`allowAnonymous`), keeps a draft, and on failure keeps the text and retries with the same id (`Idempotency-Key`). The count ("You sent 3 reviews on this video") and a "Your reviews" list come from the response `count`, a `history` address / function, or this browser. Only https or same-site endpoints; query strings are stripped from the sent URLs. On small players it opens as a bottom sheet. `player.openReview()` / `closeReview()` / `reviewCount`, event `hp:review`, `controlsOrder` key `review`. Separate chunk (~11 KB gzip), downloaded only when `review` is set. The docs page has the full API: schema, Node and PHP servers, SQL table, CORS and a security checklist.
+- **Connection lost screen (`reconnect`) — on by default for live streams** (`reconnect: false` restores the old behavior). When the internet or the stream server drops during a live stream, viewers see "The live stream was interrupted — back to the live stream in 4 s" (or "No internet connection") instead of an error; retries back off (2, 4, 8 … 30 s), retry right away when the internet returns, and continue from the current live point with a "Back to the live stream" notice. While the buffer still has video, only a short notice is shown and playback continues. After `maxAttempts` (20) the normal error screen appears. A long freeze on live (`stallTimeout`, 15 s) also counts as a lost connection. `reconnect: { vod: true }` uses it for regular videos (position is kept). Event `hp:reconnect` (`downtime` on restore). Separate chunk, downloaded only once a stream is known to be live.
+
+### Fixed
+
+- **Sponsorship logo no longer slides into place** — on first show (and on every resize) the top-right / bottom logo briefly jumped to the corner and animated back, crossing the top bar; it now appears directly in its final position.
+
 ## [1.15.0] — 2026-11-27
 
 ### Added

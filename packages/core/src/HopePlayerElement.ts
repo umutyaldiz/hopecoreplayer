@@ -54,6 +54,8 @@ import type { DocumentPip } from './plugins/doc-pip';
 import type { Interactive } from './plugins/interactive';
 import type { Multiview } from './plugins/multiview';
 import type { Share } from './plugins/share';
+import type { Review } from './plugins/review';
+import type { Reconnect } from './plugins/reconnect';
 import type { AudioDescription } from './plugins/audio-description';
 import type { EngagementController } from './plugins/engagement';
 import { getPrivacy, onPrivacyChange, privacyReady, setPrivacyPending, updatePrivacy, type PrivacyState } from './utils/privacy';
@@ -238,6 +240,11 @@ export class HopePlayerElement extends HTMLElement {
     private multiviewKey = '';
     private share: Share | null = null;
     private shareKey = '';
+    private review: Review | null = null;
+    private reviewKey = '';
+    private reconnect: Reconnect | null = null;
+    private reconnectOpts: import('./types').ReconnectOptions | null = {};
+    private reconnectLoading = false;
     private audioDescription: AudioDescription | null = null;
     private audioDescriptionKey = '';
     private privacyKey = '';
@@ -360,6 +367,7 @@ export class HopePlayerElement extends HTMLElement {
         this.prerollGate = new PrerollGate(this.videoEl);
         this.prerollGate.onWaitChange = (waiting) => this.onPrerollWaitChange(waiting);
         this.videoEl.addEventListener('error', this.onMediaError);
+        this.videoEl.addEventListener('durationchange', this.onDurationForReconnect);
         this.videoEl.addEventListener('hp-internal:subtitle-error', this.onSubtitleError);
         for (const ev of ['enterpictureinpicture', 'leavepictureinpicture'] as const) {
             this.videoEl.addEventListener(ev, () =>
@@ -456,7 +464,7 @@ export class HopePlayerElement extends HTMLElement {
                 }),
         });
         // Her ölümcül hata (video.error ve hls.js) buradan geçer: sıradaki biçim grubuna geçilecekse ekran açılmaz.
-        this.errorScreen.setShouldShow(() => !this.sourceManager.isRecovering() && !this.tryNextSourceGroup());
+        this.errorScreen.setShouldShow(() => !this.sourceManager.isRecovering() && !this.reconnectHandles() && !this.tryNextSourceGroup());
 
         this.controlBar = new ControlBar(
             this.videoEl,
@@ -635,6 +643,7 @@ export class HopePlayerElement extends HTMLElement {
         this.statsPanel?.destroy();
         this.debugPanel?.destroy();
         this.videoEl.removeEventListener('error', this.onMediaError);
+        this.videoEl.removeEventListener('durationchange', this.onDurationForReconnect);
         this.videoEl.removeEventListener('hp-internal:subtitle-error', this.onSubtitleError);
         this.tapGestures?.destroy();
         this.sourceManager.destroy();
@@ -668,6 +677,9 @@ export class HopePlayerElement extends HTMLElement {
         this.interactive?.destroy();
         this.multiview?.destroy();
         this.share?.destroy();
+        this.review?.destroy();
+        this.reconnect?.destroy();
+        this.reconnect = null;
         this.audioDescription?.destroy();
         this.engagement?.destroy();
         this.engagement = null;
@@ -1215,6 +1227,8 @@ export class HopePlayerElement extends HTMLElement {
         this.interactive?.refreshLabels();
         this.multiview?.refreshLabels();
         this.share?.refreshLabels();
+        this.review?.refreshLabels();
+        this.reconnect?.refreshLabels();
         this.audioDescription?.refreshLabels();
         this.engagement?.refreshLabels();
         this.pluginHost?.refreshLabels();
@@ -1305,6 +1319,7 @@ export class HopePlayerElement extends HTMLElement {
         this.applyScte35(!!(options.scte35 || (typeof options.ads === 'object' && options.ads.live?.scte35)));
         await this.applyAnalytics(options);
         this.errorScreen.dismiss();
+        this.reconnect?.reset();
         await this.applyRewardedUnlock(options);
 
         // Dublaj seçenekleri değişti (başka film): varsayılan dile dön.
@@ -1467,6 +1482,8 @@ export class HopePlayerElement extends HTMLElement {
         await this.applyInteractive(options);
         await this.applyMultiview(options);
         await this.applyShare(options);
+        await this.applyReview(options);
+        this.applyReconnect(options);
         await this.applyAudioDescription(options);
         await this.applyEngagementPlugins(options);
         // Document PiP parçası önceden yüklenir — tıklamada (kullanıcı hareketi süresi içinde) pencere hemen açılsın.
@@ -1778,6 +1795,109 @@ export class HopePlayerElement extends HTMLElement {
                 configurable: true,
             });
         }
+    }
+
+    /** İnceleme modu — yalnızca şekil değişince yeniden kurulur, fonksiyonlar yerinde güncellenir. */
+    private async applyReview(options: HopePlayerOptions): Promise<void> {
+        const o = options.review;
+        const key = o ? JSON.stringify({ ...o, submit: !!o.submit }) : '';
+        if (key && key === this.reviewKey && this.review) return this.review.setOptions(o!);
+        this.reviewKey = key;
+        this.review?.destroy();
+        this.review = null;
+        if (!o) return;
+        const { installReview } = await import('./plugins/review');
+        if (this.reviewKey !== key) return;
+        this.review = installReview(
+            {
+                hostEl: this,
+                videoEl: this.videoEl,
+                overlayEl: this.videoArea,
+                i18n: this.i18n,
+                addButton: (label, icon, onClick) => this.controlBar.addButton(label, icon, onClick, 'review'),
+                isLive: () => this.videoEl.duration === Infinity,
+                playerId: () => this._options.id,
+                locale: () => this.localeCode,
+                quality: () => {
+                    const q = this.getQualities().find((x) => x.active);
+                    const label = q?.label ?? (this.videoEl.videoHeight ? `${this.videoEl.videoHeight}p` : null);
+                    return { label, height: this.videoEl.videoHeight || null };
+                },
+                captions: () => this.activeCaptionLabel,
+                isFullscreen: () => this.isFullscreen,
+                frameDuration: () => this.keyboard.frameDuration,
+                version: HOPE_PLAYER_VERSION,
+            },
+            o
+        );
+    }
+
+    /** Bağlantı koptu ekranı: canlıda varsayılan açık, parça yayın canlı anlaşılınca (çevrimiçiyken) yüklenir. */
+    private applyReconnect(options: HopePlayerOptions): void {
+        const r = options.reconnect;
+        this.reconnectOpts = r === false ? null : r === true || r === undefined ? {} : r;
+        if (!this.reconnectOpts) {
+            this.reconnect?.destroy();
+            this.reconnect = null;
+            return;
+        }
+        this.reconnect?.setOptions(this.reconnectOpts);
+        if (this.reconnectOpts.vod || this.videoEl.duration === Infinity) void this.ensureReconnect();
+    }
+
+    private readonly onDurationForReconnect = (): void => {
+        if (this.videoEl.duration === Infinity && this.reconnectOpts) void this.ensureReconnect();
+    };
+
+    private async ensureReconnect(): Promise<void> {
+        if (this.reconnect || this.reconnectLoading || !this.reconnectOpts) return;
+        this.reconnectLoading = true;
+        try {
+            const { installReconnect } = await import('./plugins/reconnect');
+            if (this.reconnect || !this.reconnectOpts || !this.isConnected) return;
+            this.reconnect = installReconnect(
+                {
+                    hostEl: this,
+                    videoEl: this.videoEl,
+                    overlayEl: this.videoArea,
+                    i18n: this.i18n,
+                    isLive: () => this.videoEl.duration === Infinity,
+                    adActive: () => this.isAdPlaying(),
+                    reload: (resumeAt) => {
+                        this.errorScreen.dismiss();
+                        const v = this.videoEl;
+                        if (resumeAt > 0) v.addEventListener('loadedmetadata', () => (v.currentTime = resumeAt), { once: true });
+                        return this.sourceManager.reload();
+                    },
+                    showError: () => this.errorScreen.showStreamError(2),
+                },
+                this.reconnectOpts
+            );
+        } catch {
+            /* parça yüklenemedi — normal hata ekranı kalır */
+        } finally {
+            this.reconnectLoading = false;
+        }
+    }
+
+    /** Ağ hatasını bağlantı koptu ekranı üstlenirse true. */
+    private reconnectHandles(): boolean {
+        if (!this.reconnect) return false;
+        return this.reconnect.handle(this.videoEl.error?.code ?? this.streamErrorCode ?? 0);
+    }
+
+    /** İnceleme panelini aç / kapat (`options.review` gerekir). */
+    openReview(): void {
+        this.review?.open();
+    }
+
+    closeReview(): void {
+        this.review?.close();
+    }
+
+    /** İzleyicinin bu videoda gönderdiği inceleme sayısı. */
+    get reviewCount(): number {
+        return this.review?.getCount() ?? 0;
     }
 
     /** Paylaşım panelini aç (`options.share` gerekir). */

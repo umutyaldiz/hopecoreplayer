@@ -212,6 +212,66 @@ export interface HopeLocaleStrings {
     snapshotSave: string;
     snapshotCancel: string;
     snapshotFailed: string;
+    /** İnceleme modu. */
+    review: string;
+    reviewTitle: string;
+    reviewMoment: (time: string) => string;
+    reviewPlaceholder: string;
+    reviewCategory: string;
+    reviewCatGeneral: string;
+    reviewCatIssue: string;
+    reviewCatIdea: string;
+    reviewCatQuestion: string;
+    reviewRating: string;
+    reviewStars: (n: number) => string;
+    reviewPin: string;
+    reviewPinHint: string;
+    reviewPinRemove: string;
+    reviewPinShot: string;
+    reviewMomentPick: string;
+    reviewFrameBack: string;
+    reviewFrameNext: string;
+    reviewSecBack: string;
+    reviewSecNext: string;
+    reviewSnapshot: string;
+    reviewAnonymous: string;
+    reviewAs: (name: string) => string;
+    reviewAnon: string;
+    reviewDetails: string;
+    reviewInfoVideo: string;
+    reviewInfoPlayback: string;
+    reviewInfoDevice: string;
+    reviewInfoPage: string;
+    reviewInfoFrame: string;
+    reviewInfoPin: string;
+    reviewSecure: (host: string, encrypted: boolean) => string;
+    reviewSend: string;
+    reviewSending: string;
+    reviewSent: string;
+    reviewSentText: string;
+    reviewFailed: string;
+    reviewRetry: string;
+    reviewTooShort: (n: number) => string;
+    reviewCount: (n: number) => string;
+    reviewHistory: string;
+    reviewEmpty: string;
+    reviewNew: string;
+    reviewBack: string;
+    reviewClose: string;
+    reviewShortcut: string;
+    /** Bağlantı koptu ekranı. */
+    reconnectTitle: string;
+    reconnectLiveTitle: string;
+    reconnectOffline: string;
+    reconnectOfflineText: string;
+    reconnectOfflineLive: string;
+    reconnectTrying: string;
+    reconnectTryingLive: string;
+    reconnectWait: (seconds: number) => string;
+    reconnectWaitLive: (seconds: number) => string;
+    reconnectNow: string;
+    reconnectRestored: string;
+    reconnectRestoredLive: string;
     /** Dokunma kilidi. */
     touchLock: string;
     touchLocked: string;
@@ -380,7 +440,12 @@ export type PluginStringKey =
     | 'snapshotFailed'
     | 'touchLock'
     | 'touchLocked'
-    | 'touchUnlock';
+    | 'touchUnlock'
+    | ReviewStringKey
+    | ReconnectStringKey;
+
+export type ReviewStringKey = Extract<keyof HopeLocaleStrings, `review${string}`>;
+export type ReconnectStringKey = Extract<keyof HopeLocaleStrings, `reconnect${string}`>;
 
 export type AgeGateStringKey =
     | 'ageGateTitle'

@@ -1,0 +1,138 @@
+/* ── Bağlantı koptu ekranı (options.reconnect) ── */
+.hp-reconnect {
+    position: absolute;
+    inset: 0;
+    z-index: 29;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(8, 8, 12, 0.62);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    color: #fff;
+    font: 13px/1.45 system-ui, -apple-system, sans-serif;
+    text-align: center;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+        opacity 0.25s,
+        visibility 0s 0.25s;
+}
+.hp-reconnect[data-visible] {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.25s;
+}
+.hp-reconnect-card {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    max-width: 320px;
+}
+.hp-reconnect-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin-bottom: 4px;
+}
+.hp-reconnect-icon svg {
+    width: 38px;
+    height: 38px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3.4;
+    stroke-linecap: round;
+}
+.hp-reconnect-ring {
+    position: absolute;
+    inset: 0;
+    border: 2.5px solid rgba(255, 255, 255, 0.16);
+    border-top-color: var(--hp-color-accent, #fff);
+    border-radius: 50%;
+    opacity: 0;
+}
+.hp-reconnect[data-state='trying'] .hp-reconnect-ring {
+    opacity: 1;
+    animation: hp-rc-spin 0.9s linear infinite;
+}
+.hp-reconnect[data-state='waiting'] :is(.hp-rc-w1, .hp-rc-w2, .hp-rc-w3) {
+    animation: hp-rc-wave 1.6s ease-in-out infinite;
+}
+.hp-reconnect[data-state='waiting'] .hp-rc-w2 {
+    animation-delay: 0.2s;
+}
+.hp-reconnect[data-state='waiting'] .hp-rc-w3 {
+    animation-delay: 0.4s;
+}
+.hp-rc-slash {
+    stroke-dasharray: 46;
+    stroke-dashoffset: 46;
+    transition: stroke-dashoffset 0.35s ease-out;
+}
+.hp-reconnect[data-state='offline'] .hp-rc-slash {
+    stroke-dashoffset: 0;
+}
+.hp-reconnect[data-state='offline'] :is(.hp-rc-w1, .hp-rc-w2, .hp-rc-w3) {
+    opacity: 0.35;
+}
+@keyframes hp-rc-spin {
+    to {
+        rotate: 360deg;
+    }
+}
+@keyframes hp-rc-wave {
+    0%,
+    100% {
+        opacity: 0.3;
+    }
+    50% {
+        opacity: 1;
+    }
+}
+.hp-reconnect-title {
+    margin: 0;
+    font-weight: 650;
+    font-size: 16px;
+}
+.hp-reconnect-text {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.78);
+}
+.hp-reconnect-now {
+    margin-top: 8px;
+    padding: 7px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: inherit;
+    font: 600 12.5px/1.1 system-ui, -apple-system, sans-serif;
+    cursor: pointer;
+}
+.hp-reconnect-now[hidden] {
+    display: none;
+}
+.hp-reconnect-now:focus-visible {
+    outline: 2px solid var(--hp-color-accent, #fff);
+    outline-offset: 2px;
+}
+@media (hover: hover) {
+    .hp-reconnect-now:hover {
+        background: rgba(255, 255, 255, 0.2);
+    }
+}
+@media (max-height: 260px) {
+    .hp-reconnect-icon {
+        display: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hp-reconnect,
+    .hp-rc-slash {
+        transition: none;
+    }
+    .hp-reconnect[data-state] :is(.hp-reconnect-ring, .hp-rc-w1, .hp-rc-w2, .hp-rc-w3) {
+        animation: none;
+    }
+}

@@ -1,0 +1,641 @@
+/* ── İnceleme modu (options.review) ── */
+.hp-review {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    bottom: 12px;
+    z-index: 27;
+    display: flex;
+    flex-direction: column;
+    width: min(360px, calc(100% - 24px));
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid var(--hp-panel-border);
+    border-radius: 14px;
+    background: var(--hp-panel-bg);
+    backdrop-filter: blur(var(--hp-panel-blur)) saturate(160%);
+    -webkit-backdrop-filter: blur(var(--hp-panel-blur)) saturate(160%);
+    color: var(--hp-panel-text);
+    box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.65);
+    font: 13px/1.45 system-ui, -apple-system, sans-serif;
+    animation: hp-review-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.hp-review[data-compact] {
+    inset: 0;
+    width: auto;
+    border-radius: 0;
+    border: 0;
+    animation-name: hp-review-up;
+}
+.hp-review[data-sheet] {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 2147483000;
+    width: auto;
+    max-height: min(82dvh, 620px);
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation-name: hp-review-sheet;
+    animation-duration: 0.28s;
+}
+.hp-review[data-sheet]::before {
+    content: '';
+    align-self: center;
+    width: 36px;
+    height: 4px;
+    margin-top: 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--hp-panel-text) 25%, transparent);
+}
+.hp-review-scrim {
+    display: none;
+}
+.hp-review-scrim[data-on] {
+    position: fixed;
+    inset: 0;
+    z-index: 2147482999;
+    display: block;
+    background: rgba(0, 0, 0, 0.45);
+    animation: hp-review-fade 0.2s ease-out;
+}
+@keyframes hp-review-sheet {
+    from {
+        translate: 0 100%;
+    }
+}
+@keyframes hp-review-fade {
+    from {
+        opacity: 0;
+    }
+}
+.hp-review[data-hidden],
+.hp-review[data-hidden] ~ .hp-review-scrim,
+.hp-review-scrim:has(+ .hp-review[data-hidden]) {
+    visibility: hidden;
+}
+@keyframes hp-review-in {
+    from {
+        opacity: 0;
+        translate: 16px 0;
+    }
+}
+@keyframes hp-review-up {
+    from {
+        opacity: 0;
+        translate: 0 12px;
+    }
+}
+.hp-review-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 12px 10px 14px;
+    border-bottom: 1px solid var(--hp-panel-border);
+}
+.hp-review-title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 650;
+    font-size: 15px;
+}
+.hp-review-moment {
+    padding: 3px 9px;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--hp-color-accent, #fff) 20%, transparent);
+    color: inherit;
+    font: 600 12px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+    cursor: pointer;
+}
+.hp-review-close {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+.hp-review-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+    min-height: 0;
+    padding: 12px 14px 14px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--hp-panel-text) 30%, transparent) transparent;
+}
+.hp-review-count {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: color-mix(in srgb, var(--hp-panel-text) 72%, transparent);
+    font: inherit;
+    font-size: 12.5px;
+    text-align: left;
+}
+.hp-review-count[data-link] {
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: color-mix(in srgb, var(--hp-panel-text) 35%, transparent);
+}
+.hp-review-count:disabled {
+    cursor: default;
+}
+.hp-review-cats,
+.hp-review-tools,
+.hp-review-stars {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.hp-review-cat,
+.hp-review-tool {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border: 1px solid var(--hp-panel-border);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--hp-panel-text) 8%, transparent);
+    color: inherit;
+    font: 600 12.5px/1.1 system-ui, -apple-system, sans-serif;
+    cursor: pointer;
+    transition:
+        background-color 0.15s,
+        border-color 0.15s;
+}
+.hp-review-cat[aria-checked='true'],
+.hp-review-tool[data-on] {
+    border-color: currentColor;
+    box-shadow: inset 0 0 0 0.5px currentColor;
+    background: color-mix(in srgb, var(--hp-panel-text) 16%, transparent);
+}
+.hp-review-cat[aria-checked='true']::before {
+    content: '';
+    width: 8px;
+    height: 4px;
+    margin: -3px 1px 0 -1px;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    rotate: -45deg;
+}
+.hp-review-star {
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: color-mix(in srgb, var(--hp-panel-text) 30%, transparent);
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    transition:
+        color 0.15s,
+        transform 0.15s;
+}
+.hp-review-star[data-on] {
+    color: #ffc83d;
+}
+.hp-review-text {
+    position: relative;
+}
+.hp-review-text textarea {
+    display: block;
+    width: 100%;
+    min-height: 76px;
+    box-sizing: border-box;
+    padding: 10px 12px 22px;
+    border: 1px solid var(--hp-panel-border);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--hp-panel-text) 7%, transparent);
+    color: inherit;
+    font: 14px/1.45 system-ui, -apple-system, sans-serif;
+    resize: vertical;
+}
+.hp-review-text textarea::placeholder {
+    color: color-mix(in srgb, var(--hp-panel-text) 50%, transparent);
+}
+.hp-review-counter {
+    position: absolute;
+    right: 10px;
+    bottom: 6px;
+    color: color-mix(in srgb, var(--hp-panel-text) 50%, transparent);
+    font: 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    pointer-events: none;
+}
+.hp-review-counter[data-near] {
+    color: #ffb340;
+}
+.hp-review-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+.hp-review-check input {
+    accent-color: var(--hp-color-accent, #fff);
+    margin: 0;
+}
+.hp-review-ico {
+    display: inline-grid;
+    width: 15px;
+    height: 15px;
+}
+.hp-review-ico svg {
+    width: 100%;
+    height: 100%;
+}
+.hp-review-thumb {
+    width: 100%;
+    max-height: 120px;
+    object-fit: contain;
+    border-radius: 8px;
+    background: #000;
+}
+.hp-review-who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    font-size: 12.5px;
+}
+.hp-review-details {
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--hp-panel-text) 6%, transparent);
+    font-size: 12.5px;
+}
+.hp-review-details summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    cursor: pointer;
+    list-style: none;
+}
+.hp-review-details summary::-webkit-details-marker {
+    display: none;
+}
+.hp-review-details summary::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    margin-left: auto;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    rotate: 45deg;
+    transition: rotate 0.2s;
+}
+.hp-review-details[open] summary::after {
+    rotate: 225deg;
+}
+.hp-review-details ul {
+    margin: 0;
+    padding: 0 12px 4px 30px;
+}
+.hp-review-secure {
+    margin: 0;
+    padding: 4px 10px 9px;
+    color: color-mix(in srgb, var(--hp-panel-text) 65%, transparent);
+}
+.hp-review-status {
+    min-height: 0;
+    margin: 0;
+    font-size: 12.5px;
+}
+.hp-review-status:empty {
+    display: none;
+}
+.hp-review-status[data-error] {
+    color: #ff8a80;
+}
+.hp-review-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 10px;
+}
+.hp-review-bar {
+    flex-shrink: 0;
+    padding: 10px 14px 12px;
+    border-top: 1px solid var(--hp-panel-border);
+}
+.hp-review-bar .hp-review-status {
+    flex-basis: 100%;
+}
+.hp-review-hint {
+    margin-right: auto;
+    color: color-mix(in srgb, var(--hp-panel-text) 50%, transparent);
+    font-size: 11.5px;
+}
+.hp-review-send {
+    padding: 8px 18px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--hp-color-accent, #fff);
+    color: var(--hp-color-on-accent, #111);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+    font: 700 13px/1.1 system-ui, -apple-system, sans-serif;
+    cursor: pointer;
+    transition:
+        opacity 0.15s,
+        transform 0.15s;
+}
+.hp-review-send:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.hp-review-send[data-busy] {
+    opacity: 0.8;
+}
+.hp-review-done {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+.hp-review-done p {
+    margin: 0;
+}
+.hp-review-done .hp-review-count {
+    align-self: center;
+}
+.hp-review-done .hp-review-foot {
+    margin-top: 6px;
+}
+.hp-review-done-title {
+    font-size: 17px;
+}
+.hp-review-ok {
+    width: 52px;
+    height: 52px;
+    color: #2fbf71;
+}
+.hp-review-ok-ring {
+    stroke-dasharray: 126;
+    stroke-dashoffset: 126;
+    animation: hp-review-draw 0.5s ease-out forwards;
+}
+.hp-review-ok-tick {
+    stroke-dasharray: 30;
+    stroke-dashoffset: 30;
+    animation: hp-review-draw 0.3s 0.35s ease-out forwards;
+}
+@keyframes hp-review-draw {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+.hp-review-list {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.hp-review-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--hp-panel-border);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--hp-panel-text) 6%, transparent);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.hp-review-item-time {
+    font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.hp-review-item-cat,
+.hp-review-item-status {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--hp-panel-text) 12%, transparent);
+    font-size: 11px;
+}
+.hp-review-item-status {
+    background: color-mix(in srgb, #2fbf71 30%, transparent);
+}
+.hp-review-item-text {
+    flex-basis: 100%;
+    overflow: hidden;
+    color: color-mix(in srgb, var(--hp-panel-text) 75%, transparent);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.hp-review-empty {
+    color: color-mix(in srgb, var(--hp-panel-text) 60%, transparent);
+}
+.hp-review :is(button, textarea, input, summary):focus-visible {
+    outline: 2px solid var(--hp-color-accent, #fff);
+    outline-offset: 2px;
+}
+/* An seçici: kare önizlemesi, adım düğmeleri, kaydırıcı */
+.hp-review-frame {
+    display: grid;
+    gap: 8px;
+}
+.hp-review-shot {
+    position: relative;
+    justify-self: center;
+    width: fit-content;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #000;
+    line-height: 0;
+}
+/* Kutu görüntüyle aynı boyutta: işaret konumu doğrudan görüntüye göre */
+.hp-review-shot img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 170px;
+    user-select: none;
+}
+.hp-review[data-compact] .hp-review-shot img {
+    max-height: 120px;
+}
+.hp-review-shot[data-pinnable] {
+    cursor: crosshair;
+}
+.hp-review-shot-pin {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    color: var(--hp-color-accent, #fff);
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8));
+    translate: -50% -88%;
+    pointer-events: none;
+}
+.hp-review-shot-pin[hidden] {
+    display: none;
+}
+.hp-review-shot-pin svg {
+    width: 100%;
+    height: 100%;
+}
+.hp-review-steps {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.hp-review-step {
+    min-width: 34px;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--hp-panel-border);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--hp-panel-text) 8%, transparent);
+    color: inherit;
+    font: 600 12.5px/1 system-ui, -apple-system, sans-serif;
+    cursor: pointer;
+}
+.hp-review-step:active {
+    transform: scale(0.94);
+}
+.hp-review-time {
+    flex: 1;
+    text-align: center;
+    font: 600 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+}
+.hp-review-range {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--hp-color-accent, #fff);
+    cursor: pointer;
+}
+.hp-review-tip {
+    align-self: center;
+    color: color-mix(in srgb, var(--hp-panel-text) 60%, transparent);
+    font-size: 12px;
+}
+/* Sayaç rozeti butonun köşesinde */
+[part='review-button'] {
+    position: relative;
+}
+/* Karede işaret */
+.hp-review-pinlayer {
+    position: absolute;
+    inset: 0;
+    z-index: 28;
+    cursor: crosshair;
+    background: rgba(0, 0, 0, 0.18);
+    outline: none;
+}
+.hp-review-pinhint {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgba(14, 14, 18, 0.88);
+    color: #fff;
+    font: 500 13px/1.3 system-ui, -apple-system, sans-serif;
+    white-space: nowrap;
+    translate: -50% 0;
+    pointer-events: none;
+}
+.hp-review-pin {
+    position: absolute;
+    z-index: 26;
+    width: 30px;
+    height: 30px;
+    color: var(--hp-color-accent, #fff);
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.7));
+    translate: -50% -88%;
+    pointer-events: none;
+    animation: hp-review-drop 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.hp-review-pin svg {
+    width: 100%;
+    height: 100%;
+}
+@keyframes hp-review-drop {
+    from {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.6);
+    }
+}
+/* Butondaki sayaç */
+.hp-review-badge {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border-radius: 999px;
+    background: var(--hp-color-accent, #fff);
+    color: var(--hp-color-on-accent, #111);
+    font: 700 9.5px/15px system-ui, -apple-system, sans-serif;
+    text-align: center;
+    pointer-events: none;
+}
+.hp-review-badge[data-anim='a'] {
+    animation: hp-review-bump-a 0.4s ease-out;
+}
+.hp-review-badge[data-anim='b'] {
+    animation: hp-review-bump-b 0.4s ease-out;
+}
+@keyframes hp-review-bump-a {
+    40% {
+        transform: scale(1.35);
+    }
+}
+@keyframes hp-review-bump-b {
+    40% {
+        transform: scale(1.35);
+    }
+}
+@media (hover: none) {
+    .hp-review-hint {
+        display: none;
+    }
+}
+@media (hover: hover) {
+    .hp-review-close:hover,
+    .hp-review-cat:hover,
+    .hp-review-tool:hover,
+    .hp-review-item:hover,
+    .hp-review-step:hover {
+        background: color-mix(in srgb, var(--hp-panel-text) 15%, transparent);
+    }
+    .hp-review-star:hover {
+        transform: scale(1.15);
+    }
+    .hp-review-send:not(:disabled):hover {
+        transform: translateY(-1px);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hp-review-scrim,
+    .hp-review,
+    .hp-review-pin,
+    .hp-review-badge,
+    .hp-review-ok-ring,
+    .hp-review-ok-tick {
+        animation: none;
+    }
+    .hp-review-ok-ring,
+    .hp-review-ok-tick {
+        stroke-dashoffset: 0;
+    }
+}

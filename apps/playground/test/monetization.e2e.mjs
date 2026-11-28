@@ -336,6 +336,8 @@ async function testSponsorship(browser) {
     await page.waitForTimeout(400);
     s = await sponsorState(page);
     ok(s.intro === 'Kavrul Coffee sunar', `giriş kartı: "${s.intro}"`);
+    // Logo 0.25 sn'de söner; yavaş motorlarda (Docker WebKit) geçişin bitmesini bekle.
+    await page.waitForFunction(() => getComputedStyle(document.getElementById('player').shadowRoot.querySelector('[part="sponsor-logo"]')).opacity === '0', null, { timeout: 2000 }).catch(() => {});
     const logoOpacityDuringIntro = await root(page, () => getComputedStyle(document.getElementById('player').shadowRoot.querySelector('[part="sponsor-logo"]')).opacity);
     ok(logoOpacityDuringIntro === '0', `giriş kartı varken köşe logosu gizli (opaklık ${logoOpacityDuringIntro})`);
     await root(page, () => document.getElementById('player').pause());
@@ -441,13 +443,15 @@ async function testSponsorshipMobile(browser) {
     ok(g.compact && !g.overTop && !g.overSeek && g.width <= 48, `dar düzen: üst çubukla çakışma ${g.overTop}, seek bar ile ${g.overSeek}, genişlik ${g.width}px`);
 
     // Kontroller gizlenince logo en sağa kayar, kontroller gelince üst çubuğun soluna döner.
+    const settled = () =>
+        page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('[part="sponsor-logo"]').getAnimations().length === 0, null, { timeout: 2000 }).catch(() => {});
     const rightGap = () =>
-        root(page, () => {
+        settled().then(() => root(page, () => {
             const el = document.getElementById('player');
             const area = el.shadowRoot.querySelector('.video-area').getBoundingClientRect();
             const logo = el.shadowRoot.querySelector('[part="sponsor-logo"]').getBoundingClientRect();
             return { gap: Math.round(area.right - logo.right), hidden: el.shadowRoot.querySelector('.video-area').hasAttribute('data-chrome-hidden') };
-        });
+        }));
     const visibleGap = (await rightGap()).gap;
     await root(page, () => document.getElementById('player').play());
     await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('.video-area').hasAttribute('data-chrome-hidden'), null, { timeout: 8000 }).catch(() => {});
