@@ -4,7 +4,7 @@ Tags: video player, hls, video ads, vast, audio player
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.15.0
+Stable tag: 1.16.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -92,6 +92,9 @@ The plugin bundles the player and does not contact other services by default. Th
 
 == Changelog ==
 
+= 1.16.0 =
+* Player 1.16.0: review mode (viewers send feedback about a moment, with the frame and timecode, to your own API) and a connection lost screen for live streams that reconnects automatically.
+
 = 1.15.0 =
 * Player 1.15.0: horizontal volume slider with a level indicator, captions (CC) button and C shortcut, smoother animations across the controls, optional page-wide keyboard shortcuts (globalShortcuts in Advanced JSON).
 
@@ -99,6 +102,9 @@ The plugin bundles the player and does not contact other services by default. Th
 * First WordPress.org release, with player 1.14.1: block, shortcode, settings page, optional core Video block replacement.
 
 == Upgrade Notice ==
+
+= 1.16.0 =
+Review mode and automatic reconnect for live streams.
 
 = 1.15.0 =
 New volume slider, captions button and smoother controls.

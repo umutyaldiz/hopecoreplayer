@@ -12,7 +12,7 @@ From 1.1.0 on, the project follows [Semantic Versioning](https://semver.org/) st
 
 During the initial 1.0.x line, new features were released as patch versions; that ends with 1.1.0.
 
-## [Unreleased]
+## [1.16.0] — 2026-11-28
 
 ### Added
 
