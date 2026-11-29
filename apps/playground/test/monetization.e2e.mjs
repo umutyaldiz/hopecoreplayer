@@ -116,11 +116,26 @@ async function testRewardedMp4(browser) {
 
     console.log('\n[4] Ödül → yüksek kalite açılır, aynı yerden devam; seçenek yeniden uygulanınca geri düşmez');
     await root(page, () => (window.__rewardedResult = 'granted'));
+    // Yavaş WebKit sarmayı bazen yutuyor — 4. saniyede olduğundan emin ol, sonra ödülü aç.
+    for (let i = 0; i < 2; i++) {
+        await root(page, () => {
+            const v = document.getElementById('player').shadowRoot.querySelector('video');
+            if (v.currentTime < 3.9) v.currentTime = 4;
+        });
+        const at4 = await page
+            .waitForFunction(() => { const v = document.getElementById('player').shadowRoot.querySelector('video'); return v.currentTime >= 3.9 && !v.seeking; }, null, { timeout: 4000 })
+            .then(() => true, () => false);
+        if (at4) break;
+    }
+    // Bildirim kısa sürüyor — göründüğü an yakalanır (yavaş makinede okunana kadar kaybolabiliyor).
     await root(page, () => {
-        const v = document.getElementById('player').shadowRoot.querySelector('video');
-        v.currentTime = 4;
+        const r = document.getElementById('player').shadowRoot;
+        window.__toasts = [];
+        new MutationObserver(() => {
+            const t = r.querySelector('[part="rewarded-toast"]')?.textContent;
+            if (t && !window.__toasts.includes(t)) window.__toasts.push(t);
+        }).observe(r, { childList: true, subtree: true, characterData: true });
     });
-    await page.waitForTimeout(300);
     await root(page, () => document.getElementById('player').shadowRoot.querySelector('[part="rewarded-button"]').click());
     await page.waitForTimeout(100);
     await clickDialog(page, 'Reklamı izle');
@@ -128,8 +143,9 @@ async function testRewardedMp4(browser) {
     await page.waitForTimeout(400);
     s = await state(page);
     const t = await root(page, () => document.getElementById('player').shadowRoot.querySelector('video').currentTime);
+    const toasts = await root(page, () => window.__toasts);
     ok(s.src === 'sample.mp4' && t >= 3.9, `720p'ye geçti (${s.src}), konum korundu (${t.toFixed(1)} sn)`);
-    ok(!s.button && s.toast === '720p açıldı', `buton gizlendi, bildirim: "${s.toast}"`);
+    ok(!s.button && toasts.includes('720p açıldı'), `buton gizlendi, bildirim: "${toasts.join(' | ')}"`);
     ok(s.events.includes('rewardedgranted'), 'hp:rewardedgranted');
     const rows2 = await qualityRows(page);
     ok(!rows2.some((r) => r.includes('🔒')), `menüde kilit kalmadı (${rows2.join(' | ')})`);
