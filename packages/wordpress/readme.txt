@@ -52,7 +52,11 @@ Shortcode example:
 
 `[hopeplayer src="https://example.com/video.mp4" poster="https://example.com/poster.jpg" subtitles="https://example.com/en.vtt|English|en"]`
 
-Shortcode attributes: `id` (media library ID), `src`, `format` (auto, mp4, hls, dash), `poster`, `audio`, `title`, `artist`, `autoplay`, `muted`, `loop`, `theme`, `accent` (#hex), `aspect_ratio`, `subtitles` (comma separated `url|Label|lang`), `sticky` (on / off), `ads` (off), `ad_preroll`, `ad_vmap`.
+Audio example:
+
+`[hopeplayer src="https://example.com/episode.mp3" audio="on" title="Episode 12" artist="My Podcast" poster="https://example.com/cover.jpg"]`
+
+Shortcode attributes: `id` (media library ID), `src` (file or stream URL), `format` (auto, mp4, hls, dash), `poster`, `audio` (on: audio player layout; the file still goes in `src`; audio files picked by `id` switch automatically), `title`, `artist`, `autoplay` (on), `muted` (on), `loop` (on), `theme`, `accent` (#hex), `aspect_ratio`, `subtitles` (comma separated `url|Label|lang`), `sticky` (on / off), `ads` (off), `ad_preroll`, `ad_vmap`.
 
 == Frequently Asked Questions ==
 
