@@ -11,18 +11,18 @@
     align-items: center;
     gap: 6px;
     padding: 7px 12px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
+    border: 1px solid var(--hp-card-border, rgba(255, 255, 255, 0.22));
     border-radius: 999px;
-    background: rgba(12, 12, 16, 0.72);
-    color: #fff;
-    font: 600 12.5px/1 system-ui, -apple-system, sans-serif;
+    background: var(--hp-card-bg, rgba(12, 12, 16, 0.72));
+    color: var(--hp-card-text, #fff);
+    font: 600 12.5px/1 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     cursor: pointer;
     pointer-events: auto;
     -webkit-tap-highlight-color: transparent;
-    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.7);
+    box-shadow: var(--hp-card-shadow, 0 6px 18px -8px rgba(0, 0, 0, 0.7));
 }
 .hp-rw-button:hover {
-    background: rgba(12, 12, 16, 0.88);
+    background: var(--hp-card-bg-hover, rgba(12, 12, 16, 0.88));
 }
 .hp-rw-button[hidden] {
     display: none;
@@ -38,8 +38,8 @@
     align-items: center;
     justify-content: center;
     padding: 12px;
-    background: rgba(0, 0, 0, 0.62);
-    color: #fff;
+    background: var(--hp-screen-scrim, rgba(0, 0, 0, 0.62));
+    color: var(--hp-card-text, #fff);
     text-align: center;
     animation: hp-rw-fade 0.18s ease-out;
 }
@@ -48,16 +48,16 @@
     max-height: 100%;
     overflow: auto;
     padding: 18px 18px 16px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    border: 1px solid var(--hp-card-border, rgba(255, 255, 255, 0.14));
     border-radius: 14px;
-    background: rgba(20, 20, 26, 0.96);
-    box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8);
+    background: var(--hp-card-bg, rgba(20, 20, 26, 0.96));
+    box-shadow: var(--hp-card-shadow, 0 20px 50px -20px rgba(0, 0, 0, 0.8));
 }
 .hp-rw-icon {
     display: inline-flex;
     padding: 9px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--hp-card-control-bg, rgba(255, 255, 255, 0.08));
     color: var(--hp-color-accent, #fff);
 }
 .hp-rw-icon .hp-lock {
@@ -89,8 +89,8 @@
     border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: 999px;
     background: transparent;
-    color: #fff;
-    font: 600 13px/1 system-ui, -apple-system, sans-serif;
+    color: var(--hp-card-text, #fff);
+    font: 600 13px/1 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     cursor: pointer;
 }
 .hp-rw-btn-primary {
@@ -115,9 +115,9 @@
     transform: translateX(-50%);
     padding: 8px 14px;
     border-radius: 999px;
-    background: rgba(12, 12, 16, 0.85);
-    color: #fff;
-    font: 600 13px/1 system-ui, -apple-system, sans-serif;
+    background: var(--hp-card-bg, rgba(12, 12, 16, 0.85));
+    color: var(--hp-card-text, #fff);
+    font: 600 13px/1 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     pointer-events: none;
     animation: hp-rw-fade 0.2s ease-out;
 }

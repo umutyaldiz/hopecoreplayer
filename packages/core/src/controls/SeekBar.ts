@@ -73,19 +73,19 @@ export class SeekBar {
 
         const track = document.createElement('div');
         track.className =
-            'hp:absolute hp:inset-x-0 hp:h-[var(--hp-seek-track-h)] hp:rounded-full hp:bg-on-surface/25 ' +
+            'hp-seek-track hp:absolute hp:inset-x-0 hp:h-[var(--hp-seek-track-h)] hp:rounded-full hp:bg-on-surface/25 ' +
             'hp:group-hover:h-[var(--hp-seek-track-h-hover)] hp:transition-[height] hp:duration-150';
         this.el.appendChild(track);
         this.trackEl = track;
 
         this.bufferedEl = document.createElement('div');
-        this.bufferedEl.className = 'hp:absolute hp:inset-0 hp:rounded-full hp:bg-on-surface/40';
+        this.bufferedEl.className = 'hp-seek-buffer hp:absolute hp:inset-0 hp:rounded-full hp:bg-on-surface/40';
         this.bufferedEl.style.transformOrigin = 'left';
         this.bufferedEl.style.willChange = 'transform';
         track.appendChild(this.bufferedEl);
 
         this.playedEl = document.createElement('div');
-        this.playedEl.className = 'hp:absolute hp:inset-0 hp:rounded-full hp:bg-accent';
+        this.playedEl.className = 'hp-seek-played hp:absolute hp:inset-0 hp:rounded-full hp:bg-accent';
         this.playedEl.style.transformOrigin = 'left';
         this.playedEl.style.willChange = 'transform';
         track.appendChild(this.playedEl);

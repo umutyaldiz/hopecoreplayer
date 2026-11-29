@@ -63,12 +63,17 @@
     --hp-caption-text: #ffffff;
     --hp-caption-radius: 4px;
 
+    /* Bilerek tanımsız (verilmezse her yüzey kendi varsayılanında): --hp-font-family, --hp-seek-track-bg,
+       --hp-seek-buffer-bg, --hp-seek-played-bg, --hp-seek-thumb-color, --hp-card-bg(-hover), --hp-card-border,
+       --hp-card-text(-muted), --hp-card-shadow, --hp-card-control-bg(-hover), --hp-screen-scrim, --hp-pop-shadow,
+       --hp-color-success, --hp-color-danger — bkz. docs/THEMING.md. */
+
     display: block;
     width: 100%;
     background: var(--hp-color-surface, #0a0a0a);
     color: var(--hp-color-on-surface, #fff);
     border-radius: var(--hp-radius);
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: var(--hp-font-family, system-ui, -apple-system, sans-serif);
     line-height: 1;
 }
 
@@ -126,7 +131,7 @@ button.hp-chip:active {
     color: var(--hp-tooltip-text);
     border-radius: calc(var(--hp-radius) * 0.75);
     font-weight: 500;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--hp-pop-shadow, 0 4px 14px rgba(0, 0, 0, 0.35));
     backdrop-filter: blur(12px) saturate(160%);
     -webkit-backdrop-filter: blur(12px) saturate(160%);
 }
@@ -542,7 +547,7 @@ button.hp-chip:active {
     border-radius: 9999px;
     background: var(--hp-tooltip-bg);
     color: var(--hp-tooltip-text);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--hp-pop-shadow, 0 4px 14px rgba(0, 0, 0, 0.35));
     backdrop-filter: blur(12px) saturate(160%);
     -webkit-backdrop-filter: blur(12px) saturate(160%);
     font: inherit;
@@ -584,6 +589,23 @@ button.hp-chip:active {
     position: absolute;
     border-radius: 9999px;
     pointer-events: none;
+}
+/* Seek bar + ses kaydırıcısı renkleri; değişken yoksa utility sınıflarıyla aynı değer. */
+@supports (color: color-mix(in lab, red, red)) {
+    .hp-seek-track,
+    .hp-vol-track {
+        background: var(--hp-seek-track-bg, color-mix(in oklab, var(--hp-color-on-surface) 25%, transparent));
+    }
+    .hp-seek-buffer {
+        background: var(--hp-seek-buffer-bg, color-mix(in oklab, var(--hp-color-on-surface) 40%, transparent));
+    }
+}
+.hp-seek-played,
+.hp-vol-fill {
+    background: var(--hp-seek-played-bg, var(--hp-color-accent));
+}
+.hp-vol-thumb {
+    background: var(--hp-seek-thumb-color, var(--hp-color-accent));
 }
 .hp-vol-slider:focus-visible {
     outline: 2px solid var(--hp-color-accent, #fff);
@@ -1178,7 +1200,7 @@ button.hp-context-menu-item:focus-visible {
     width: var(--hp-seek-thumb-size);
     height: var(--hp-seek-thumb-size);
     border-radius: 9999px;
-    background: var(--hp-color-accent);
+    background: var(--hp-seek-thumb-color, var(--hp-color-accent));
     scale: 0.5;
     transition: scale 150ms ease;
     will-change: translate, scale;
@@ -1307,7 +1329,7 @@ button.hp-context-menu-item:focus-visible {
     height: 1px;
     z-index: 6;
     pointer-events: none;
-    background: color-mix(in srgb, var(--hp-color-on-surface) 25%, transparent);
+    background: var(--hp-seek-track-bg, color-mix(in srgb, var(--hp-color-on-surface) 25%, transparent));
     opacity: 0;
     transition: opacity 200ms ease;
 }
@@ -1322,10 +1344,10 @@ button.hp-context-menu-item:focus-visible {
     will-change: transform;
 }
 .hp-mini-progress-buffered {
-    background: color-mix(in srgb, var(--hp-color-on-surface) 40%, transparent);
+    background: var(--hp-seek-buffer-bg, color-mix(in srgb, var(--hp-color-on-surface) 40%, transparent));
 }
 .hp-mini-progress-played {
-    background: var(--hp-color-accent);
+    background: var(--hp-seek-played-bg, var(--hp-color-accent));
 }
 
 /* ── Seek bar hover zamanı (SeekBar — varsayılan, plugin gerektirmez).
@@ -1339,7 +1361,7 @@ button.hp-context-menu-item:focus-visible {
     border-radius: calc(var(--hp-radius) * 0.75);
     background: var(--hp-tooltip-bg);
     color: var(--hp-tooltip-text);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--hp-pop-shadow, 0 4px 14px rgba(0, 0, 0, 0.35));
     backdrop-filter: blur(12px) saturate(160%);
     -webkit-backdrop-filter: blur(12px) saturate(160%);
     font-size: 12px;
@@ -1375,7 +1397,7 @@ button.hp-context-menu-item:focus-visible {
     border-radius: calc(var(--hp-radius) * 0.75);
     border: 2px solid color-mix(in srgb, var(--hp-color-on-surface) 85%, transparent);
     background-repeat: no-repeat;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--hp-pop-shadow, 0 4px 14px rgba(0, 0, 0, 0.35));
     background-color: #000;
 }
 .hp-sprite-time {
@@ -1445,7 +1467,7 @@ button.hp-context-menu-item:focus-visible {
     height: var(--hp-seek-track-h);
     overflow: hidden;
     border-radius: 1px;
-    background: color-mix(in srgb, var(--hp-color-on-surface) 25%, transparent);
+    background: var(--hp-seek-track-bg, color-mix(in srgb, var(--hp-color-on-surface) 25%, transparent));
     transition: height 150ms ease;
 }
 @media (hover: hover) {
@@ -1467,10 +1489,10 @@ button.hp-context-menu-item:focus-visible {
     will-change: transform;
 }
 .hp-chapter-buffered {
-    background: color-mix(in srgb, var(--hp-color-on-surface) 40%, transparent);
+    background: var(--hp-seek-buffer-bg, color-mix(in srgb, var(--hp-color-on-surface) 40%, transparent));
 }
 .hp-chapter-played {
-    background: var(--hp-color-accent);
+    background: var(--hp-seek-played-bg, var(--hp-color-accent));
 }
 
 /* Bölüm hover popup'ı (segments plugin'i) — tooltip ile aynı tema token'ları:
@@ -1488,7 +1510,7 @@ button.hp-context-menu-item:focus-visible {
     background: var(--hp-tooltip-bg);
     color: var(--hp-tooltip-text);
     border-radius: calc(var(--hp-radius) * 0.75);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--hp-pop-shadow, 0 4px 14px rgba(0, 0, 0, 0.35));
     backdrop-filter: blur(12px) saturate(160%);
     -webkit-backdrop-filter: blur(12px) saturate(160%);
     font-size: 12px;
@@ -1571,6 +1593,9 @@ button.hp-context-menu-item:focus-visible {
 }
 .hp-caption-bubble.hp-caption-dragging {
     cursor: grabbing;
+}
+.hp-caption-bubble {
+    font-family: var(--hp-caption-font-family, inherit);
 }
 
 /* Overlay (non-linear) reklam: içerik oynarken görünür; kontrol çubuğunun üstünde durur. Katmanın kendisi ve IMA'nın tam
@@ -1752,11 +1777,11 @@ button.hp-context-menu-item:focus-visible {
     bottom: 64px;
     z-index: 25;
     padding: 10px 16px;
-    border: 1px solid rgba(255, 255, 255, 0.25);
+    border: 1px solid var(--hp-card-border, rgba(255, 255, 255, 0.25));
     border-radius: 999px;
-    background: rgba(14, 14, 18, 0.82);
-    color: #fff;
-    font: 600 14px/1.2 system-ui, -apple-system, sans-serif;
+    background: var(--hp-card-bg, rgba(14, 14, 18, 0.82));
+    color: var(--hp-card-text, #fff);
+    font: 600 14px/1.2 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     animation: hp-ad-return-in 0.2s ease-out;
@@ -2124,7 +2149,7 @@ button.hp-context-menu-item:focus-visible {
     border-radius: 3px;
     background: var(--hp-quality-badge-bg, var(--hp-color-accent, #fff));
     color: var(--hp-quality-badge-color, var(--hp-color-on-accent, #0a0a0a));
-    font: 800 8px/1.3 system-ui, -apple-system, sans-serif;
+    font: 800 8px/1.3 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     letter-spacing: 0.02em;
     pointer-events: none;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
@@ -2177,7 +2202,7 @@ button.hp-context-menu-item:focus-visible {
     display: grid;
     place-items: center;
     padding: 12px;
-    background: rgba(0, 0, 0, 0.55);
+    background: var(--hp-screen-scrim, rgba(0, 0, 0, 0.55));
     animation: hp-redirect-fade 0.2s;
 }
 .hp-shortcuts-box {
@@ -2186,10 +2211,10 @@ button.hp-context-menu-item:focus-visible {
     overflow-y: auto;
     padding: 14px 16px 16px;
     border-radius: 12px;
-    background: rgba(14, 14, 18, 0.94);
-    color: #fff;
-    box-shadow: 0 18px 40px -14px rgba(0, 0, 0, 0.9);
-    font: 400 13px/1.4 system-ui, -apple-system, sans-serif;
+    background: var(--hp-card-bg, rgba(14, 14, 18, 0.94));
+    color: var(--hp-card-text, #fff);
+    box-shadow: var(--hp-card-shadow, 0 18px 40px -14px rgba(0, 0, 0, 0.9));
+    font: 400 13px/1.4 var(--hp-font-family, system-ui, -apple-system, sans-serif);
 }
 .hp-shortcuts-head {
     display: flex;
@@ -2210,13 +2235,13 @@ button.hp-context-menu-item:focus-visible {
     padding: 0;
     border: 0;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
+    background: var(--hp-card-control-bg, rgba(255, 255, 255, 0.12));
+    color: var(--hp-card-text, #fff);
     font-size: 13px;
     cursor: pointer;
 }
 .hp-shortcuts-close:hover {
-    background: rgba(255, 255, 255, 0.24);
+    background: var(--hp-card-control-bg-hover, rgba(255, 255, 255, 0.24));
 }
 .hp-shortcuts-close:focus-visible {
     outline: 2px solid var(--hp-color-accent, #fff);
@@ -2239,12 +2264,12 @@ button.hp-context-menu-item:focus-visible {
 }
 .hp-shortcuts-list dd {
     margin: 0;
-    color: rgba(255, 255, 255, 0.82);
+    color: var(--hp-card-text-muted, rgba(255, 255, 255, 0.82));
 }
 .hp-shortcuts-list kbd {
     min-width: 22px;
     padding: 2px 6px;
-    border: 1px solid rgba(255, 255, 255, 0.28);
+    border: 1px solid var(--hp-card-border, rgba(255, 255, 255, 0.28));
     border-bottom-width: 2px;
     border-radius: 5px;
     background: rgba(255, 255, 255, 0.08);
@@ -2342,9 +2367,9 @@ button.hp-context-menu-item:focus-visible {
     max-width: calc(100% - 32px);
     padding: 8px 14px;
     border-radius: 999px;
-    background: rgba(14, 14, 18, 0.85);
-    color: #fff;
-    font: 500 13px/1.3 system-ui, -apple-system, sans-serif;
+    background: var(--hp-card-bg, rgba(14, 14, 18, 0.85));
+    color: var(--hp-card-text, #fff);
+    font: 500 13px/1.3 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     opacity: 0;
     pointer-events: none;
     transform: translate(-50%, -6px);

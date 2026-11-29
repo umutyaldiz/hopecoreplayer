@@ -51,7 +51,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font: 600 10px/1 system-ui, -apple-system, sans-serif;
+    font: 600 10px/1 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     opacity: 0.85;
@@ -71,11 +71,11 @@
     max-width: calc(100% - 32px);
     padding: 8px 16px 8px 8px;
     border-radius: 999px;
-    background: rgba(12, 12, 16, 0.82);
-    color: #fff;
-    font: 600 14px/1.2 system-ui, -apple-system, sans-serif;
+    background: var(--hp-card-bg, rgba(12, 12, 16, 0.82));
+    color: var(--hp-card-text, #fff);
+    font: 600 14px/1.2 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     transform: translateX(-50%);
-    box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.8);
+    box-shadow: var(--hp-card-shadow, 0 12px 30px -12px rgba(0, 0, 0, 0.8));
     pointer-events: none;
     animation: hp-sponsor-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
     transition:

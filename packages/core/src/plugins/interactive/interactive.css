@@ -7,14 +7,14 @@
     overflow-y: auto;
     box-sizing: border-box;
     padding: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--hp-card-border, rgba(255, 255, 255, 0.12));
     border-radius: 12px;
-    background: rgba(14, 14, 18, 0.88);
+    background: var(--hp-card-bg, rgba(14, 14, 18, 0.88));
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    color: #fff;
-    box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.85);
-    font: 13px/1.4 system-ui, -apple-system, sans-serif;
+    color: var(--hp-card-text, #fff);
+    box-shadow: var(--hp-card-shadow, 0 16px 36px -14px rgba(0, 0, 0, 0.85));
+    font: 13px/1.4 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     animation: hp-redirect-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .hp-ia[data-position='top-right'] {
@@ -69,19 +69,19 @@
     padding: 0;
     border: 0;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
+    background: var(--hp-card-control-bg, rgba(255, 255, 255, 0.12));
+    color: var(--hp-card-text, #fff);
     font-size: 12px;
     cursor: pointer;
 }
 .hp-ia-close:hover {
-    background: rgba(255, 255, 255, 0.24);
+    background: var(--hp-card-control-bg-hover, rgba(255, 255, 255, 0.24));
 }
 .hp-ia-label {
     display: block;
     margin-bottom: 4px;
     color: var(--hp-color-accent, #fff);
-    font: 700 10px/1.2 system-ui, -apple-system, sans-serif;
+    font: 700 10px/1.2 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     letter-spacing: 0.1em;
     text-transform: uppercase;
 }
@@ -103,17 +103,17 @@
     width: 100%;
     overflow: hidden;
     padding: 8px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid var(--hp-card-border, rgba(255, 255, 255, 0.16));
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.06);
-    color: #fff;
+    background: var(--hp-card-control-bg, rgba(255, 255, 255, 0.06));
+    color: var(--hp-card-text, #fff);
     font: inherit;
     text-align: start;
     cursor: pointer;
     transition: background 0.15s, border-color 0.15s;
 }
 .hp-ia-choice:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.14);
+    background: var(--hp-card-control-bg-hover, rgba(255, 255, 255, 0.14));
 }
 .hp-ia-choice:disabled {
     cursor: default;
@@ -134,12 +134,12 @@
     border-color: var(--hp-color-accent, #fff);
 }
 .hp-ia-choice[data-correct] {
-    border-color: #2fbf71;
-    background: rgba(47, 191, 113, 0.22);
+    border-color: var(--hp-color-success, #2fbf71);
+    background: color-mix(in srgb, var(--hp-color-success, #2fbf71) 22%, transparent);
 }
 .hp-ia-choice[data-wrong] {
-    border-color: #e5484d;
-    background: rgba(229, 72, 77, 0.22);
+    border-color: var(--hp-color-danger, #e5484d);
+    background: color-mix(in srgb, var(--hp-color-danger, #e5484d) 22%, transparent);
 }
 .hp-ia-pct {
     flex: none;
@@ -163,7 +163,7 @@
     gap: 10px;
     padding: 8px;
     padding-right: 34px;
-    color: #fff;
+    color: var(--hp-card-text, #fff);
     text-decoration: none;
 }
 .hp-ia-image {

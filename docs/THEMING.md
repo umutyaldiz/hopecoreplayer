@@ -130,6 +130,33 @@ hope-player {
 }
 ```
 
+## Everything else: font, seek bar, cards, screens
+
+These tokens are **unset by default**: each surface keeps the value it has today (the "Default" column), so a page that sets none of them looks exactly as before. Set one and every surface that reads it follows.
+
+| Token | Applies to | Default (unset) |
+|---|---|---|
+| `--hp-font-family` | All player text (controls, panels, cards, screens) | `system-ui, -apple-system, sans-serif` |
+| `--hp-seek-track-bg` | Empty part of the seek bar, chapter segments, the mini progress line and the volume slider | `on-surface` at 25% |
+| `--hp-seek-buffer-bg` | Buffered part | `on-surface` at 40% |
+| `--hp-seek-played-bg` | Played part and the volume level (a `linear-gradient(…)` works) | `--hp-color-accent` |
+| `--hp-seek-thumb-color` | Seek and volume thumbs | `--hp-color-accent` |
+| `--hp-card-bg` / `--hp-card-bg-hover` | Floating cards: ad notice, resume notice, quiz / poll / product card, "Skip intro", sponsor intro, rewarded button / dialog / toast, plugin toast, shortcut list, "Back to ad", redirect card | each card's own dark glass, e.g. `rgba(14, 14, 18, 0.88)` |
+| `--hp-card-border` | Borders of those cards | `rgba(255, 255, 255, 0.12…0.25)` |
+| `--hp-card-text` / `--hp-card-text-muted` | Text on cards and full-screen screens | `#fff` / `rgba(255, 255, 255, 0.78…0.82)` |
+| `--hp-card-shadow` | Card and floating panel shadows (share, clips, notes, transcript, snapshot, review) | each card's own shadow |
+| `--hp-card-control-bg` / `--hp-card-control-bg-hover` | Secondary buttons inside cards / screens (close, choices, "Try now") | `rgba(255, 255, 255, 0.06…0.14)` / `…0.24` |
+| `--hp-screen-scrim` | Dim behind full-screen screens: age gate, paywall, connection lost, rewarded dialog, redirect, shortcut list, review sheet | `rgba(0, 0, 0, 0.45…0.72)` |
+| `--hp-pop-shadow` | Tooltip, time bubble, thumbnail preview, chapter tooltip, unmute badge | `0 4px 14px rgba(0, 0, 0, 0.35)` |
+| `--hp-color-success` / `--hp-color-danger` | Correct / wrong answer, "sent", "copied" | `#2fbf71` / `#e5484d` |
+| `--hp-caption-font-family` | Subtitle text | inherits the player font |
+
+The error screen already follows `--hp-color-surface` / `--hp-color-on-surface` and the chip tokens.
+
+Sizes that the player changes on touch screens and in fullscreen (`--hp-ctrl-btn-size`, `--hp-ctrl-icon-size`, `--hp-seek-track-h*`, `--hp-seek-thumb-size`, `--hp-caption-font-size`) can be set too, but a value set from your page also wins in fullscreen and on touch, so the controls no longer grow there.
+
+The docs site has a **theme builder** (`/theme-builder`) that edits all of these with a live preview and exports CSS, Sass (SCSS) and Tailwind v4 — plus a Gold example theme.
+
 ---
 
 ## CSS Shadow Parts

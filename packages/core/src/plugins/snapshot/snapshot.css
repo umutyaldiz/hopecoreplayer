@@ -20,7 +20,7 @@
     -webkit-backdrop-filter: blur(var(--hp-panel-blur, 20px));
     color: var(--hp-panel-text, #fff);
     font-size: 13px;
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
+    box-shadow: var(--hp-card-shadow, 0 12px 36px rgba(0, 0, 0, 0.4));
 }
 .hp-snapshot-preview {
     width: 100%;

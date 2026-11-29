@@ -12,6 +12,13 @@ From 1.1.0 on, the project follows [Semantic Versioning](https://semver.org/) st
 
 During the initial 1.0.x line, new features were released as patch versions; that ends with 1.1.0.
 
+## [1.17.0] — 2026-11-29
+
+### Added
+
+- **Full WebVTT support for subtitles** — `STYLE` blocks (`::cue`, `::cue(.class)`, `::cue(b)`, `::cue(v[voice="…"])`, `::cue(#id)`, `::cue(:past)` / `::cue(:future)`), `REGION` (width, lines, region / viewport anchors, `scroll:up`), the cue settings `line` (percent or line number, `,start|center|end`), `position` (`,line-left|center|line-right`), `size`, `align`, `vertical`, the tags `<c.class>`, `<b>`, `<i>`, `<u>`, `<v Speaker>`, `<lang>`, `<ruby>` / `<rt>` and karaoke timestamps. Drawn on the player's own layer, so it looks the same in every browser. Positioned lines sit on the picture area and are pushed above the seek bar while the controls show; lines without settings stay in the draggable bubble as before. Only the properties WebVTT allows are taken from `STYLE` (no `url()`, no selectors outside the cue); a `px` font size scales with the player; HTML in cue text is shown as text. The text color, background and size the viewer picks in the settings menu win over the file's styles. Streams' own captions (HLS / CEA-608) are drawn as before.
+- **Theme tokens for every surface** — `--hp-font-family`, `--hp-seek-track-bg`, `--hp-seek-buffer-bg`, `--hp-seek-played-bg` (gradients work), `--hp-seek-thumb-color`, `--hp-card-bg` / `-hover`, `--hp-card-border`, `--hp-card-text` / `-muted`, `--hp-card-shadow`, `--hp-card-control-bg` / `-hover`, `--hp-screen-scrim`, `--hp-pop-shadow`, `--hp-color-success`, `--hp-color-danger`, `--hp-caption-font-family`. Cards (notices, quizzes, "Skip", the shortcut list, rewarded ads…), full-screen screens and the seek bar can now be themed. All are unset by default: every surface looks exactly as before until you set one. See `docs/THEMING.md`; the docs site has a theme builder that exports CSS, Sass and Tailwind.
+
 ## [1.16.0] — 2026-11-28
 
 ### Added

@@ -1,5 +1,11 @@
 import type { HopeLocaleStrings } from '../i18n/types';
 import { storageGet, storageSet } from '../utils/storage';
+import { isFileTrack, trackStyleBlocks } from './attachTracks';
+import type { CueBox } from './advanced';
+
+/** Yazar stillerinin kapsamı — çekirdek CSS'ten daha özgül olsun. */
+const STYLE_SCOPE = '.hp-caption-layer[data-cue-styles]';
+type Advanced = typeof import('./advanced');
 
 export type CaptionFontSize = 'small' | 'normal' | 'large';
 
@@ -93,9 +99,16 @@ export class CaptionRenderer {
     private rafId: number | null = null;
     private pendingDeltaPx = 0;
     private readonly resizeObserver: ResizeObserver;
+    private readonly video: HTMLVideoElement;
+    private readonly styleEl: HTMLStyleElement;
+    private styleSource: string[] | null = null;
+    private boxes: CueBox[] = [];
+    private timed = false;
+    private adv: Advanced | null = null;
+    private advLoading = false;
 
     constructor(video: HTMLVideoElement, videoArea: HTMLElement, seekBarEl: HTMLElement, labels: HopeLocaleStrings) {
-        void video;
+        this.video = video;
         this.videoArea = videoArea;
         this.seekBarEl = seekBarEl;
         this.labels = labels;
@@ -111,8 +124,9 @@ export class CaptionRenderer {
         this.bubbleEl.setAttribute('aria-label', labels.captionDragHandle);
         this.bubbleEl.tabIndex = -1;
         this.applyFontSizeVar();
-        this.bubbleEl.style.setProperty('--hp-caption-bg', this.bgColor);
-        this.bubbleEl.style.setProperty('--hp-caption-text', this.textColor);
+        this.styleEl = document.createElement('style');
+        this.layerEl.appendChild(this.styleEl);
+        this.applyColorVars();
         this.layerEl.appendChild(this.bubbleEl);
 
         this.bubbleEl.addEventListener('pointerdown', this.onPointerDown);
@@ -155,7 +169,7 @@ export class CaptionRenderer {
 
     setBgColor(color: string): void {
         this.bgColor = color;
-        this.bubbleEl.style.setProperty('--hp-caption-bg', color);
+        this.applyColorVars();
         try {
             storageSet(STORAGE_KEY_BG_COLOR, color);
         } catch {
@@ -169,7 +183,7 @@ export class CaptionRenderer {
 
     setTextColor(color: string): void {
         this.textColor = color;
-        this.bubbleEl.style.setProperty('--hp-caption-text', color);
+        this.applyColorVars();
         try {
             storageSet(STORAGE_KEY_TEXT_COLOR, color);
         } catch {
@@ -189,28 +203,109 @@ export class CaptionRenderer {
     }
 
     private applyFontSizeVar(): void {
-        this.bubbleEl.style.setProperty('--hp-caption-size-multiplier', String(FONT_SIZE_MULTIPLIER[this.fontSize]));
+        const v = String(FONT_SIZE_MULTIPLIER[this.fontSize]);
+        this.bubbleEl.style.setProperty('--hp-caption-size-multiplier', v);
+        this.layerEl?.style.setProperty('--hp-caption-size-multiplier', v);
+    }
+
+    /** Renkler katmana da yazılır (konumlu kutular); kullanıcı seçtiyse yazar stilinin önüne geçer. */
+    private applyColorVars(): void {
+        for (const el of [this.bubbleEl, this.layerEl]) {
+            el.style.setProperty('--hp-caption-bg', this.bgColor);
+            el.style.setProperty('--hp-caption-text', this.textColor);
+        }
+        this.layerEl.toggleAttribute('data-user-bg', this.bgColor !== BG_COLOR_PRESETS[0]);
+        this.layerEl.toggleAttribute('data-user-text', this.textColor !== TEXT_COLOR_PRESETS[0]);
+    }
+
+    /** WebVTT çizim parçası: dosyadan altyazı açılınca bir kez indirilir, inince yeniden çizilir. */
+    private loadAdvanced(): void {
+        if (this.advLoading) return;
+        this.advLoading = true;
+        void import('./advanced').then(
+            (m) => {
+                this.adv = m;
+                m.installCueStyles(this.layerEl);
+                this.styleSource = null;
+                this.onCueChange();
+            },
+            () => {
+                this.advLoading = false;
+            }
+        );
+    }
+
+    /** Dosyanın STYLE blokları (değişince) güvenli CSS'e çevrilip katmana uygulanır. */
+    private syncStyles(adv: Advanced): void {
+        const blocks = this.activeTrack && isFileTrack(this.activeTrack) ? trackStyleBlocks(this.activeTrack) : [];
+        if (blocks === this.styleSource) return;
+        this.styleSource = blocks;
+        const { css, rootBackground } = adv.compileCueStyles(blocks, STYLE_SCOPE);
+        this.styleEl.textContent = css;
+        this.layerEl.toggleAttribute('data-cue-styles', !!css);
+        this.layerEl.toggleAttribute('data-cue-bg', rootBackground);
     }
 
     private readonly onCueChange = (): void => {
         const cues = this.activeTrack?.activeCues;
+        for (const b of this.boxes) b.el.remove();
+        this.boxes = [];
+        this.bubbleEl.textContent = '';
         if (!this.activeTrack || !cues || cues.length === 0) {
             this.bubbleEl.classList.remove('hp-caption-visible');
-            this.bubbleEl.textContent = '';
+            this.setTimed(false);
             return;
         }
-        this.bubbleEl.textContent = '';
+        const own = isFileTrack(this.activeTrack);
+        if (own && !this.adv) this.loadAdvanced();
+        if (own && this.adv) {
+            this.syncStyles(this.adv);
+            const built = this.adv.buildCues(Array.from(cues) as VTTCue[], this.layerEl, this.bubbleEl);
+            this.boxes = built.boxes;
+            this.bubbleEl.classList.toggle('hp-caption-visible', built.inBubble > 0);
+            this.layoutBoxes();
+            this.setTimed(built.timed);
+            return;
+        }
+        // Yayın izleri (HLS / CEA-608) ve parça inene kadar: tek balonda, tarayıcının HTML'i.
         for (let i = 0; i < cues.length; i++) {
-            if (i > 0) this.bubbleEl.appendChild(document.createElement('br'));
             const cue = cues[i] as CueWithHtml;
-            if (typeof cue.getCueAsHTML === 'function') {
-                this.bubbleEl.appendChild(cue.getCueAsHTML());
-            } else {
-                this.bubbleEl.appendChild(document.createTextNode(cue.text ?? ''));
-            }
+            if (i > 0) this.bubbleEl.appendChild(document.createElement('br'));
+            if (typeof cue.getCueAsHTML === 'function') this.bubbleEl.appendChild(cue.getCueAsHTML());
+            else this.bubbleEl.appendChild(document.createTextNode(cue.text ?? ''));
         }
         this.bubbleEl.classList.add('hp-caption-visible');
+        this.setTimed(false);
     };
+
+    /** Karaoke zaman damgaları: oynarken geçen / gelen parçalar işaretlenir. */
+    private setTimed(on: boolean): void {
+        if (on !== this.timed) {
+            this.timed = on;
+            if (on) this.video.addEventListener('timeupdate', this.onTimedTick);
+            else this.video.removeEventListener('timeupdate', this.onTimedTick);
+        }
+        if (on) this.onTimedTick();
+    }
+
+    private readonly onTimedTick = (): void => this.adv?.markTimed(this.layerEl, this.video.currentTime);
+
+    /** Konumlu kutular videonun görüntü alanına (letterbox hariç) yerleşir, seek bar'ın üstüne taşmaz. */
+    private layoutBoxes(): void {
+        if (!this.boxes.length || !this.adv) return;
+        const layer = this.layerEl.getBoundingClientRect();
+        const v = this.video.getBoundingClientRect();
+        let { width, height } = v;
+        const vw = this.video.videoWidth;
+        const vh = this.video.videoHeight;
+        if (vw && vh && width && height) {
+            const scale = Math.min(width / vw, height / vh);
+            width = vw * scale;
+            height = vh * scale;
+        }
+        const rect = { left: v.left - layer.left + (v.width - width) / 2, top: v.top - layer.top + (v.height - height) / 2, width, height };
+        this.adv.layoutBoxes(this.boxes, rect, layer.height - this.bounds().min);
+    }
 
     private bounds(): { min: number; max: number } {
         const areaRect = this.videoArea.getBoundingClientRect();
@@ -290,9 +385,11 @@ export class CaptionRenderer {
         if (visible === this.chromeVisible) return;
         this.chromeVisible = visible;
         if (!this.dragging) this.setRowIndex(this.rowIndex, true);
+        this.layoutBoxes();
     }
 
     recomputePosition(): void {
+        this.layoutBoxes();
         if (this.dragging) return;
         this.setRowIndex(this.rowIndex, false);
     }
@@ -351,6 +448,7 @@ export class CaptionRenderer {
 
     destroy(): void {
         if (this.activeTrack) this.activeTrack.removeEventListener('cuechange', this.onCueChange);
+        this.setTimed(false);
         this.resizeObserver.disconnect();
         if (this.rafId !== null) cancelAnimationFrame(this.rafId);
         this.bubbleEl.removeEventListener('pointerdown', this.onPointerDown);

@@ -7,11 +7,11 @@
     place-items: center;
     padding: 16px;
     overflow: hidden;
-    background: rgba(0, 0, 0, 0.62);
+    background: var(--hp-screen-scrim, rgba(0, 0, 0, 0.62));
     backdrop-filter: blur(12px) saturate(140%);
     -webkit-backdrop-filter: blur(12px) saturate(140%);
-    color: #fff;
-    font: 14px/1.45 system-ui, -apple-system, sans-serif;
+    color: var(--hp-card-text, #fff);
+    font: 14px/1.45 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     text-align: center;
     animation: hp-redirect-fade 0.25s ease-out;
 }
@@ -68,14 +68,14 @@
     border: 1px solid rgba(255, 255, 255, 0.45);
     border-radius: 999px;
     background: transparent;
-    color: #fff;
+    color: var(--hp-card-text, #fff);
     font: inherit;
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
 }
 .hp-paywall-btn:hover {
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--hp-card-control-bg, rgba(255, 255, 255, 0.12));
 }
 .hp-paywall-btn.primary {
     border-color: var(--hp-color-accent);
@@ -98,7 +98,7 @@
     border-radius: 999px;
     background: rgba(0, 0, 0, 0.6);
     color: #fff;
-    font: 600 12px/1.4 system-ui, -apple-system, sans-serif;
+    font: 600 12px/1.4 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     font-variant-numeric: tabular-nums;
     pointer-events: none;
 }

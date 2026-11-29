@@ -16,7 +16,7 @@
     animation: hp-adtrigger-in 0.3s ease-out;
 }
 .hp-adtrigger[data-backdrop] {
-    background: rgba(0, 0, 0, 0.62);
+    background: var(--hp-screen-scrim, rgba(0, 0, 0, 0.62));
     pointer-events: auto;
 }
 .hp-adtrigger[data-layout='full'] {
@@ -67,7 +67,7 @@
     border-radius: 4px;
     background: rgba(0, 0, 0, 0.66);
     color: #fff;
-    font: 600 10px/1 system-ui, -apple-system, sans-serif;
+    font: 600 10px/1 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     pointer-events: none;

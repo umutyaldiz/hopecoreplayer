@@ -671,6 +671,10 @@ async function testPauseAd(browser) {
         ok(st.gpt.define === 0 && !st.open, 'oynatılmadan reklam istenmedi');
         await playThenPause(page);
         await page.waitForTimeout(700);
+        // Video sola kayma geçişi yavaş motorda (Docker WebKit) uzar — bitmesini bekle.
+        await page
+            .waitForFunction(() => !document.getElementById('player').shadowRoot.getAnimations().some((a) => a instanceof CSSTransition && a.playState === 'running'), null, { timeout: 3000 })
+            .catch(() => {});
         st = await pauseAdState(page);
         ok(st.gpt.define === 1 && st.gpt.display === 1 && st.gpt.lastPath === '/6355419/Travel/Europe/France/Paris', `slot tanımlandı + display (${JSON.stringify(st.gpt)})`);
         ok(JSON.stringify(st.gpt.lastSizes) === JSON.stringify([[300, 250], [336, 280], [250, 250], [200, 200]]), `alana sığan boyutlar istendi ${JSON.stringify(st.gpt.lastSizes)}`);

@@ -11,11 +11,11 @@
     /* Işık katmanı taşar (inset: -40%) — kaydırma çubuğu çıkmasın. */
     overflow: hidden;
     container-type: size;
-    background: rgba(6, 8, 12, 0.72);
+    background: var(--hp-screen-scrim, rgba(6, 8, 12, 0.72));
     backdrop-filter: blur(18px) saturate(150%);
     -webkit-backdrop-filter: blur(18px) saturate(150%);
-    color: #fff;
-    font: 14px/1.45 system-ui, -apple-system, sans-serif;
+    color: var(--hp-card-text, #fff);
+    font: 14px/1.45 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     text-align: center;
     animation: hp-age-fade 0.35s ease-out both;
 }
@@ -50,10 +50,10 @@
     gap: 8px;
     width: min(380px, 100%);
     padding: 26px 24px 22px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--hp-card-border, rgba(255, 255, 255, 0.12));
     border-radius: 22px;
     background: linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    box-shadow: var(--hp-card-shadow, 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12));
     animation: hp-age-in 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
 }
 
@@ -90,7 +90,7 @@
     font-size: 24px;
     font-weight: 800;
     letter-spacing: -0.5px;
-    color: #fff;
+    color: var(--hp-card-text, #fff);
     animation: hp-age-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 0.45s both;
 }
 .hp-age-mark,
@@ -160,8 +160,8 @@
     border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 12px;
     background: rgba(0, 0, 0, 0.35);
-    color: #fff;
-    font: 600 16px/1.2 system-ui, -apple-system, sans-serif;
+    color: var(--hp-card-text, #fff);
+    font: 600 16px/1.2 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.08em;
     text-align: center;
@@ -207,7 +207,7 @@
     border-radius: 999px;
     background: var(--hp-age-accent);
     color: var(--hp-color-on-accent, #062b1f);
-    font: 700 15px/1.2 system-ui, -apple-system, sans-serif;
+    font: 700 15px/1.2 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     cursor: pointer;
     overflow: hidden;
     animation: hp-age-rise 0.45s ease-out 0.62s both;
@@ -235,7 +235,7 @@
     margin-top: 10px;
     border: 1px solid rgba(255, 255, 255, 0.4);
     background: transparent;
-    color: #fff;
+    color: var(--hp-card-text, #fff);
 }
 .hp-age-submit.secondary::after {
     display: none;

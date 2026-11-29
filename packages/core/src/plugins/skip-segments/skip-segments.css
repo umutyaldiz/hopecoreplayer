@@ -9,13 +9,13 @@
     padding: 10px 16px;
     border: 1px solid rgba(255, 255, 255, 0.55);
     border-radius: 8px;
-    background: rgba(14, 14, 18, 0.72);
-    color: #fff;
-    font: 600 14px/1.2 system-ui, -apple-system, sans-serif;
+    background: var(--hp-card-bg, rgba(14, 14, 18, 0.72));
+    color: var(--hp-card-text, #fff);
+    font: 600 14px/1.2 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     letter-spacing: 0.01em;
     cursor: pointer;
     backdrop-filter: blur(6px);
-    box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.8);
+    box-shadow: var(--hp-card-shadow, 0 10px 28px -12px rgba(0, 0, 0, 0.8));
     animation: hp-redirect-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
     transition:
         opacity 0.25s,

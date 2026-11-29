@@ -54,11 +54,11 @@
     border-radius: 4px;
     background: rgba(0, 0, 0, 0.78);
     color: #fff;
-    font: 600 10px/1.4 system-ui, -apple-system, sans-serif;
+    font: 600 10px/1.4 var(--hp-font-family, system-ui, -apple-system, sans-serif);
 }
 .hp-redirect-label {
     color: var(--hp-color-accent, #fff);
-    font: 700 10px/1.2 system-ui, -apple-system, sans-serif;
+    font: 700 10px/1.2 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     letter-spacing: 0.1em;
     text-transform: uppercase;
 }
@@ -67,14 +67,14 @@
     overflow: hidden;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
-    font: 600 13px/1.3 system-ui, -apple-system, sans-serif;
+    font: 600 13px/1.3 var(--hp-font-family, system-ui, -apple-system, sans-serif);
 }
 .hp-redirect-sub {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
     opacity: 0.7;
-    font: 500 11px/1.3 system-ui, -apple-system, sans-serif;
+    font: 500 11px/1.3 var(--hp-font-family, system-ui, -apple-system, sans-serif);
 }
 
 /* Kart */
@@ -85,9 +85,9 @@
     align-items: stretch;
     width: min(340px, calc(100% - 24px));
     border-radius: 12px;
-    background: rgba(14, 14, 18, 0.9);
-    color: #fff;
-    box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.85);
+    background: var(--hp-card-bg, rgba(14, 14, 18, 0.9));
+    color: var(--hp-card-text, #fff);
+    box-shadow: var(--hp-card-shadow, 0 16px 36px -14px rgba(0, 0, 0, 0.85));
     backdrop-filter: blur(8px);
     animation: hp-redirect-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
     transition:
@@ -151,13 +151,13 @@
     padding: 0;
     border: 0;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
+    background: var(--hp-card-control-bg, rgba(255, 255, 255, 0.12));
+    color: var(--hp-card-text, #fff);
     font-size: 13px;
     cursor: pointer;
 }
 .hp-redirect-close:hover {
-    background: rgba(255, 255, 255, 0.24);
+    background: var(--hp-card-control-bg-hover, rgba(255, 255, 255, 0.24));
 }
 .hp-redirect-card-main:focus-visible,
 .hp-redirect-close:focus-visible,
@@ -193,8 +193,8 @@
     justify-content: center;
     overflow: hidden;
     padding: 16px;
-    background: rgba(6, 6, 9, 0.9);
-    color: #fff;
+    background: var(--hp-screen-scrim, rgba(6, 6, 9, 0.9));
+    color: var(--hp-card-text, #fff);
     text-align: center;
     animation: hp-redirect-fade 0.3s ease-out;
 }
@@ -240,7 +240,7 @@
 }
 .hp-redirect-counter {
     opacity: 0.75;
-    font: 500 12px/1.4 system-ui, -apple-system, sans-serif;
+    font: 500 12px/1.4 var(--hp-font-family, system-ui, -apple-system, sans-serif);
 }
 .hp-redirect-actions {
     display: flex;
@@ -251,13 +251,13 @@
     padding: 7px 16px;
     border: 0;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.14);
-    color: #fff;
-    font: 600 13px/1 system-ui, -apple-system, sans-serif;
+    background: var(--hp-card-control-bg, rgba(255, 255, 255, 0.14));
+    color: var(--hp-card-text, #fff);
+    font: 600 13px/1 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     cursor: pointer;
 }
 .hp-redirect-btn:hover {
-    background: rgba(255, 255, 255, 0.24);
+    background: var(--hp-card-control-bg-hover, rgba(255, 255, 255, 0.24));
 }
 .hp-redirect-btn-primary,
 .hp-redirect-btn-primary:hover {
@@ -282,8 +282,8 @@
     gap: 12px;
     overflow-y: auto;
     padding: 16px clamp(16px, 4%, 40px);
-    background: rgba(6, 6, 9, 0.92);
-    color: #fff;
+    background: var(--hp-screen-scrim, rgba(6, 6, 9, 0.92));
+    color: var(--hp-card-text, #fff);
     animation: hp-redirect-fade 0.25s ease-out;
 }
 .hp-redirect-grid-head {
@@ -293,7 +293,7 @@
     gap: 12px;
 }
 .hp-redirect-grid-title {
-    font: 600 15px/1.3 system-ui, -apple-system, sans-serif;
+    font: 600 15px/1.3 var(--hp-font-family, system-ui, -apple-system, sans-serif);
 }
 .hp-redirect-suggestions .hp-redirect-close {
     position: static;
@@ -326,7 +326,7 @@
     flex-direction: column;
     gap: 4px;
     min-width: 0;
-    color: #fff;
+    color: var(--hp-card-text, #fff);
     text-decoration: none;
 }
 .hp-redirect-replay {

@@ -26,7 +26,7 @@
     border-radius: var(--hp-radius);
     background: #0b0b0f;
     color: #fff;
-    font: 500 14px/1.4 system-ui, -apple-system, sans-serif;
+    font: 500 14px/1.4 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     text-align: center;
 }
 .hp-docpip-btn {
@@ -36,13 +36,13 @@
     padding: 7px 16px;
     border: 0;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.14);
-    color: #fff;
-    font: 600 13px/1 system-ui, -apple-system, sans-serif;
+    background: var(--hp-card-control-bg, rgba(255, 255, 255, 0.14));
+    color: var(--hp-card-text, #fff);
+    font: 600 13px/1 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     cursor: pointer;
 }
 .hp-docpip-btn:hover {
-    background: rgba(255, 255, 255, 0.24);
+    background: var(--hp-card-control-bg-hover, rgba(255, 255, 255, 0.24));
 }
 .hp-docpip-btn:focus-visible {
     outline: 2px solid var(--hp-color-accent, #fff);

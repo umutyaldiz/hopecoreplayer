@@ -7,13 +7,13 @@
     gap: 10px;
     max-width: calc(100% - 32px);
     padding: 6px 14px 6px 6px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    border: 1px solid var(--hp-card-border, rgba(255, 255, 255, 0.18));
     border-radius: 999px;
-    background: rgba(14, 14, 18, 0.78);
-    color: #fff;
-    font: 600 13px/1.25 system-ui, -apple-system, sans-serif;
+    background: var(--hp-card-bg, rgba(14, 14, 18, 0.78));
+    color: var(--hp-card-text, #fff);
+    font: 600 13px/1.25 var(--hp-font-family, system-ui, -apple-system, sans-serif);
     backdrop-filter: blur(8px);
-    box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.8);
+    box-shadow: var(--hp-card-shadow, 0 10px 28px -12px rgba(0, 0, 0, 0.8));
     pointer-events: none;
     opacity: 0;
     transform: translateY(8px) scale(0.96);

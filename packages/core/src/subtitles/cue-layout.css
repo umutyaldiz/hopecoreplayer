@@ -1,0 +1,59 @@
+/* ── WebVTT çizimi (ayrı parça): konumlu cue'lar, bölgeler, dosyanın STYLE'ı, kullanıcı tercihinin önceliği ── */
+.hp-cue-box,
+.hp-cue-region {
+    position: absolute;
+    font-family: var(--hp-caption-font-family, inherit);
+    font-size: calc(var(--hp-caption-font-size) * var(--hp-caption-size-multiplier, 1));
+    line-height: 1.4;
+    color: var(--hp-caption-text);
+    white-space: pre-line;
+    pointer-events: none;
+}
+.hp-cue-region {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow: hidden;
+}
+.hp-cue-region[data-scroll='up'] > .hp-cue-line:last-child {
+    animation: hp-cue-scroll 0.35s ease-out;
+}
+@keyframes hp-cue-scroll {
+    from {
+        transform: translateY(100%);
+    }
+}
+.hp-cue {
+    font-size: calc(1em * var(--hp-cue-scale, 1));
+}
+/* Zemin metnin kendisinde (satır satır), kutu saydam. */
+:is(.hp-cue-box, .hp-cue-region) .hp-cue {
+    background: var(--hp-caption-bg);
+}
+:is(.hp-cue-box, .hp-cue-region) .hp-cue,
+.hp-caption-layer[data-cue-bg]:not([data-user-bg]) .hp-caption-bubble .hp-cue {
+    padding: 0.1em 0.35em;
+    border-radius: var(--hp-caption-radius);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+/* Dosya kendi zeminini veriyorsa balonun zemini kalkar (kullanıcı menüden seçmediyse). */
+.hp-caption-layer[data-cue-bg]:not([data-user-bg]) .hp-caption-bubble {
+    background: transparent;
+    padding: 0;
+}
+/* Ayarlar menüsündeki kullanıcı seçimi dosyanın stilinin önüne geçer (erişilebilirlik). */
+.hp-caption-layer[data-user-text] :is(.hp-cue, .hp-cue *) {
+    color: var(--hp-caption-text) !important;
+}
+.hp-caption-layer[data-user-bg] :is(.hp-cue-box, .hp-cue-region) .hp-cue {
+    background-color: var(--hp-caption-bg) !important;
+}
+.hp-caption-layer[data-user-bg] .hp-caption-bubble .hp-cue {
+    background-color: transparent !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    .hp-cue-region[data-scroll='up'] > .hp-cue-line:last-child {
+        animation: none;
+    }
+}
