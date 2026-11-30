@@ -11,6 +11,7 @@ export class CountdownScreen {
     private imageIndex = 0;
     private readonly targetTime: number;
     private resolved = false;
+    private readonly abort = new AbortController();
     private readonly completeCallbacks: Array<() => void> = [];
 
     constructor(
@@ -60,7 +61,7 @@ export class CountdownScreen {
         ctx.overlayContainerEl.appendChild(this.wrapper);
 
         ctx.blockChrome();
-        ctx.videoEl.addEventListener('play', this.onPlayWhileBlocked);
+        ctx.videoEl.addEventListener('play', this.onPlayWhileBlocked, { signal: this.abort.signal });
 
         if (Array.isArray(options.coverImage) && options.coverImage.length > 0) {
             this.bgInterval = setInterval(() => {
@@ -89,7 +90,7 @@ export class CountdownScreen {
     destroy(): void {
         if (this.interval) clearInterval(this.interval);
         if (this.bgInterval) clearInterval(this.bgInterval);
-        this.ctx.videoEl.removeEventListener('play', this.onPlayWhileBlocked);
+        this.abort.abort();
         if (!this.resolved) this.ctx.unblockChrome();
         this.wrapper.remove();
         this.completeCallbacks.length = 0;
@@ -128,7 +129,7 @@ export class CountdownScreen {
         this.resolved = true;
         if (this.interval) clearInterval(this.interval);
         if (this.bgInterval) clearInterval(this.bgInterval);
-        this.ctx.videoEl.removeEventListener('play', this.onPlayWhileBlocked);
+        this.abort.abort();
         this.wrapper.remove();
         this.ctx.unblockChrome();
         const callbacks = this.completeCallbacks.splice(0);

@@ -180,6 +180,7 @@ export class HopePlayerElement extends ElementBase {
     /** Ekran okuyucu duyuruları (oynat / duraklat, ses, hız, altyazı, tam ekran…) — tembel yüklenir. */
     private announcements: Announcements | null = null;
     private a11yAbort: AbortController | null = null;
+    private connAbort: AbortController | null = null;
     /** Kapsayıcıya bizim yazdığımız aria-label (sayfanınki ezilmez). */
     private ownHostLabel: string | null = null;
     private readonly contextMenu: ContextMenu;
@@ -582,24 +583,27 @@ export class HopePlayerElement extends ElementBase {
             }, 80);
         }
 
-        this.videoEl.addEventListener('play', this.onPlay);
-        this.videoEl.addEventListener('pause', this.onPause);
-        this.videoEl.addEventListener('ended', this.onEnded);
-        this.videoEl.addEventListener('ratechange', this.onRateChange);
+        // Bağlıyken dinleyiciler — ayrılınca tek abort() ile kalkar.
+        this.connAbort?.abort();
+        const { signal } = (this.connAbort = new AbortController());
+        this.videoEl.addEventListener('play', this.onPlay, { signal });
+        this.videoEl.addEventListener('pause', this.onPause, { signal });
+        this.videoEl.addEventListener('ended', this.onEnded, { signal });
+        this.videoEl.addEventListener('ratechange', this.onRateChange, { signal });
         this.mediaEvents.attach();
-        this.addEventListener('pointermove', this.onPointerMove);
-        this.addEventListener('pointerleave', this.onPointerLeave);
-        this.addEventListener('pointerdown', this.onPointerDownFocus);
-        document.addEventListener('fullscreenchange', this.onFullscreenChange);
-        document.addEventListener('webkitfullscreenchange', this.onFullscreenChange);
+        this.addEventListener('pointermove', this.onPointerMove, { signal });
+        this.addEventListener('pointerleave', this.onPointerLeave, { signal });
+        this.addEventListener('pointerdown', this.onPointerDownFocus, { signal });
+        document.addEventListener('fullscreenchange', this.onFullscreenChange, { signal });
+        document.addEventListener('webkitfullscreenchange', this.onFullscreenChange, { signal });
         // iPhone video tam ekranı (webkitEnterFullscreen) kendi olaylarını yayınlar.
-        this.videoEl.addEventListener('webkitbeginfullscreen', this.onFullscreenChange);
-        this.videoEl.addEventListener('webkitendfullscreen', this.onFullscreenChange);
-        this.addEventListener('contextmenu', this.onContextMenu);
-        this.addEventListener('pointerdown', this.onPointerTypeTrack, true);
+        this.videoEl.addEventListener('webkitbeginfullscreen', this.onFullscreenChange, { signal });
+        this.videoEl.addEventListener('webkitendfullscreen', this.onFullscreenChange, { signal });
+        this.addEventListener('contextmenu', this.onContextMenu, { signal });
+        this.addEventListener('pointerdown', this.onPointerTypeTrack, { capture: true, signal });
         // Safari native HLS manifest altyazılarını kendisi textTracks'e ekler — menüye bunları da al.
-        this.videoEl.textTracks.addEventListener('addtrack', this.onNativeTextTracksChanged);
-        this.videoEl.textTracks.addEventListener('removetrack', this.onNativeTextTracksChanged);
+        this.videoEl.textTracks.addEventListener('addtrack', this.onNativeTextTracksChanged, { signal });
+        this.videoEl.textTracks.addEventListener('removetrack', this.onNativeTextTracksChanged, { signal });
         // Ayarlar menüsü açıkken kontroller gizlenmesin (mobilde menü de onlarla kayboluyordu).
         this.controlBar.settingsMenu.onOpenChange = (open) => {
             if (open && this.hideTimer) clearTimeout(this.hideTimer);
@@ -613,12 +617,12 @@ export class HopePlayerElement extends ElementBase {
         });
 
         // "Ekrana dokun → oynat/duraklat": doğrudan videoEl'e bağlı, kontrol çubuğu tıklamaları tetiklemez.
-        this.videoEl.addEventListener('mousedown', this.onVideoPressStart);
-        this.videoEl.addEventListener('mouseup', this.onVideoPressEnd);
-        this.videoEl.addEventListener('mouseleave', this.onVideoPressCancel);
-        this.videoEl.addEventListener('touchstart', this.onVideoPressStart, { passive: true });
-        this.videoEl.addEventListener('touchend', this.onVideoPressEnd);
-        this.videoEl.addEventListener('touchcancel', this.onVideoPressCancel);
+        this.videoEl.addEventListener('mousedown', this.onVideoPressStart, { signal });
+        this.videoEl.addEventListener('mouseup', this.onVideoPressEnd, { signal });
+        this.videoEl.addEventListener('mouseleave', this.onVideoPressCancel, { signal });
+        this.videoEl.addEventListener('touchstart', this.onVideoPressStart, { passive: true, signal });
+        this.videoEl.addEventListener('touchend', this.onVideoPressEnd, { signal });
+        this.videoEl.addEventListener('touchcancel', this.onVideoPressCancel, { signal });
         // iOS Safari :active basma geri bildirimini yalnızca touchstart dinleyicisi varsa uygular.
         this.videoArea.addEventListener('touchstart', noop, { passive: true });
 
@@ -640,29 +644,10 @@ export class HopePlayerElement extends ElementBase {
         this.showCursor();
         this.miniProgress?.destroy();
         this.miniProgress = null;
-        this.videoEl.removeEventListener('play', this.onPlay);
-        this.videoEl.removeEventListener('pause', this.onPause);
-        this.videoEl.removeEventListener('ended', this.onEnded);
-        this.videoEl.removeEventListener('ratechange', this.onRateChange);
+        this.connAbort?.abort();
+        this.connAbort = null;
         this.mediaEvents.detach();
-        this.removeEventListener('pointermove', this.onPointerMove);
-        this.removeEventListener('pointerleave', this.onPointerLeave);
-        this.removeEventListener('pointerdown', this.onPointerDownFocus);
         this.controlBar.settingsMenu.onOpenChange = null;
-        document.removeEventListener('fullscreenchange', this.onFullscreenChange);
-        document.removeEventListener('webkitfullscreenchange', this.onFullscreenChange);
-        this.videoEl.removeEventListener('webkitbeginfullscreen', this.onFullscreenChange);
-        this.videoEl.removeEventListener('webkitendfullscreen', this.onFullscreenChange);
-        this.removeEventListener('contextmenu', this.onContextMenu);
-        this.removeEventListener('pointerdown', this.onPointerTypeTrack, true);
-        this.videoEl.textTracks.removeEventListener('addtrack', this.onNativeTextTracksChanged);
-        this.videoEl.textTracks.removeEventListener('removetrack', this.onNativeTextTracksChanged);
-        this.videoEl.removeEventListener('mousedown', this.onVideoPressStart);
-        this.videoEl.removeEventListener('mouseup', this.onVideoPressEnd);
-        this.videoEl.removeEventListener('mouseleave', this.onVideoPressCancel);
-        this.videoEl.removeEventListener('touchstart', this.onVideoPressStart);
-        this.videoEl.removeEventListener('touchend', this.onVideoPressEnd);
-        this.videoEl.removeEventListener('touchcancel', this.onVideoPressCancel);
         this.browserFullscreen?.();
         this.controlBar.destroy();
         this.captionRenderer.destroy();

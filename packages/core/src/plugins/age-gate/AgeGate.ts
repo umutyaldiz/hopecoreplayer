@@ -49,6 +49,7 @@ export class AgeGate {
     private card: HTMLElement | null = null;
     private view: 'wait' | 'form' | 'denied' = 'wait';
     private busy = false;
+    private readonly abort = new AbortController();
     private readonly reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     constructor(
@@ -56,7 +57,7 @@ export class AgeGate {
         private options: AgeGateOptions
     ) {
         adoptStyle(ctx.overlayContainerEl, 'age-gate', css);
-        ctx.videoEl.addEventListener('play', this.onPlay);
+        ctx.videoEl.addEventListener('play', this.onPlay, { signal: this.abort.signal });
         const stored = this.read();
         if (stored && stored.ok && stored.age >= this.minAge) {
             this.finish('remembered');
@@ -107,7 +108,7 @@ export class AgeGate {
     }
 
     destroy(): void {
-        this.ctx.videoEl.removeEventListener('play', this.onPlay);
+        this.abort.abort();
         if (this.wrap) {
             this.wrap.remove();
             this.wrap = null;

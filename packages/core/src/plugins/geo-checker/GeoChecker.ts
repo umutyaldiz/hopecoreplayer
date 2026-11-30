@@ -24,13 +24,14 @@ const DEFAULT_PARAMETER = 'country_code';
 export class GeoChecker {
     private readonly loadingEl: HTMLElement;
     private destroyed = false;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: GatePlayerContext,
         private readonly options: GeoCheckerOptions
     ) {
         ctx.blockChrome();
-        ctx.videoEl.addEventListener('play', this.onPlayWhileBlocked);
+        ctx.videoEl.addEventListener('play', this.onPlayWhileBlocked, { signal: this.abort.signal });
 
         this.loadingEl = document.createElement('div');
         this.loadingEl.setAttribute('part', 'geo-loading');
@@ -49,7 +50,7 @@ export class GeoChecker {
 
     destroy(): void {
         this.destroyed = true;
-        this.ctx.videoEl.removeEventListener('play', this.onPlayWhileBlocked);
+        this.abort.abort();
         this.loadingEl.remove();
     }
 
@@ -93,7 +94,7 @@ export class GeoChecker {
         this.loadingEl.remove();
 
         if (allowed) {
-            this.ctx.videoEl.removeEventListener('play', this.onPlayWhileBlocked);
+            this.abort.abort();
             this.ctx.unblockChrome();
             return;
         }

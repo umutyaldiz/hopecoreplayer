@@ -66,6 +66,7 @@ export class SpriteThumbnails {
     private lastClientX = 0;
     private rafId: number | null = null;
     private destroyed = false;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: SpriteThumbnailsPlayerContext,
@@ -83,19 +84,17 @@ export class SpriteThumbnails {
         // Önizlemenin altında zaman zaten yazıyor — varsayılan hover zamanı ikinci kez göstermesin.
         ctx.seekBar.suppressHoverTime('sprite', true);
 
-        ctx.seekBar.el.addEventListener('pointerenter', this.onPointerEnter);
-        ctx.seekBar.el.addEventListener('pointermove', this.onPointerMove);
-        ctx.seekBar.el.addEventListener('pointerleave', this.onPointerLeave);
-        ctx.videoEl.addEventListener('play', this.warm);
+        const signal = this.abort.signal;
+        ctx.seekBar.el.addEventListener('pointerenter', this.onPointerEnter, { signal });
+        ctx.seekBar.el.addEventListener('pointermove', this.onPointerMove, { signal });
+        ctx.seekBar.el.addEventListener('pointerleave', this.onPointerLeave, { signal });
+        ctx.videoEl.addEventListener('play', this.warm, { signal });
     }
 
     destroy(): void {
         this.destroyed = true;
         if (this.rafId !== null) cancelAnimationFrame(this.rafId);
-        this.ctx.seekBar.el.removeEventListener('pointerenter', this.onPointerEnter);
-        this.ctx.seekBar.el.removeEventListener('pointermove', this.onPointerMove);
-        this.ctx.seekBar.el.removeEventListener('pointerleave', this.onPointerLeave);
-        this.ctx.videoEl.removeEventListener('play', this.warm);
+        this.abort.abort();
         this.tooltip.remove();
         this.ctx.seekBar.suppressHoverTime('sprite', false);
         for (const sheet of this.sheets.values()) sheet.img.src = '';

@@ -387,13 +387,13 @@ export class SourceManager {
                 void this.attachHlsJs(src);
             }
         };
+        const ac = new AbortController();
         const cleanup = (): void => {
-            this.video.removeEventListener('loadedmetadata', onMeta);
-            this.video.removeEventListener('error', onError);
+            ac.abort();
             this.nativeHlsProbe = null;
         };
-        this.video.addEventListener('loadedmetadata', onMeta);
-        this.video.addEventListener('error', onError);
+        this.video.addEventListener('loadedmetadata', onMeta, { signal: ac.signal });
+        this.video.addEventListener('error', onError, { signal: ac.signal });
         this.nativeHlsProbe = cleanup;
     }
 
@@ -410,9 +410,10 @@ export class SourceManager {
             }));
             this.callbacks.onAudioTracksChanged(tracks, Array.from(list).findIndex((t) => t.enabled));
         };
-        for (const ev of ['addtrack', 'removetrack', 'change']) list.addEventListener(ev, report);
+        const ac = new AbortController();
+        for (const ev of ['addtrack', 'removetrack', 'change']) list.addEventListener(ev, report, { signal: ac.signal });
         this.nativeAudioCleanup = () => {
-            for (const ev of ['addtrack', 'removetrack', 'change']) list.removeEventListener(ev, report);
+            ac.abort();
             this.nativeAudioCleanup = null;
         };
     }

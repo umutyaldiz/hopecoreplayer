@@ -36,29 +36,25 @@ export class SkipSegments {
     /** Kullanıcının (bizim değil) yaptığı sarma — bir sonraki timeupdate'te işlenir. */
     private userSeeked = false;
     private ownSeek = false;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: SkipSegmentsPlayerContext,
         private readonly segments: SkipSegment[]
     ) {
         const v = ctx.videoEl;
-        v.addEventListener('timeupdate', this.update);
-        v.addEventListener('seeking', this.onSeeking);
-        v.addEventListener('seeked', this.update);
-        v.addEventListener('loadstart', this.onSourceChange);
-        ctx.hostEl.addEventListener('hp:adstart', this.update);
-        ctx.hostEl.addEventListener('hp:adend', this.update);
+        const signal = this.abort.signal;
+        v.addEventListener('timeupdate', this.update, { signal });
+        v.addEventListener('seeking', this.onSeeking, { signal });
+        v.addEventListener('seeked', this.update, { signal });
+        v.addEventListener('loadstart', this.onSourceChange, { signal });
+        ctx.hostEl.addEventListener('hp:adstart', this.update, { signal });
+        ctx.hostEl.addEventListener('hp:adend', this.update, { signal });
         this.update();
     }
 
     destroy(): void {
-        const v = this.ctx.videoEl;
-        v.removeEventListener('timeupdate', this.update);
-        v.removeEventListener('seeking', this.onSeeking);
-        v.removeEventListener('seeked', this.update);
-        v.removeEventListener('loadstart', this.onSourceChange);
-        this.ctx.hostEl.removeEventListener('hp:adstart', this.update);
-        this.ctx.hostEl.removeEventListener('hp:adend', this.update);
+        this.abort.abort();
         this.hide();
     }
 

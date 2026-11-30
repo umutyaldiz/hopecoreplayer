@@ -48,30 +48,26 @@ export class PluginAds {
     private seekPending = false;
     private pauseTimer: ReturnType<typeof setTimeout> | null = null;
     private pauseCleanups: Array<() => void> = [];
+    private readonly abort = new AbortController();
 
     constructor(private readonly ctx: PluginAdsContext) {
         const v = ctx.video;
-        v.addEventListener('loadstart', this.onLoadStart);
-        v.addEventListener('play', this.onPlay, true);
-        v.addEventListener('playing', this.onPlaying);
-        v.addEventListener('timeupdate', this.onTimeUpdate);
-        v.addEventListener('seeking', this.onSeeking);
-        v.addEventListener('pause', this.onPause);
+        const signal = this.abort.signal;
+        const o = { signal };
+        const c = { capture: true, signal };
+        v.addEventListener('loadstart', this.onLoadStart, o);
+        v.addEventListener('play', this.onPlay, c);
+        v.addEventListener('playing', this.onPlaying, o);
+        v.addEventListener('timeupdate', this.onTimeUpdate, o);
+        v.addEventListener('seeking', this.onSeeking, o);
+        v.addEventListener('pause', this.onPause, o);
         // Capture: playlist / yönlendirme dinleyicilerinden önce — postroll arası onlar çalışmadan başlar.
-        v.addEventListener('ended', this.onEnded, true);
-        ctx.element.addEventListener('keydown', this.onKeyDown, true);
+        v.addEventListener('ended', this.onEnded, c);
+        ctx.element.addEventListener('keydown', this.onKeyDown, c);
     }
 
     destroy(): void {
-        const v = this.ctx.video;
-        v.removeEventListener('loadstart', this.onLoadStart);
-        v.removeEventListener('play', this.onPlay, true);
-        v.removeEventListener('playing', this.onPlaying);
-        v.removeEventListener('timeupdate', this.onTimeUpdate);
-        v.removeEventListener('seeking', this.onSeeking);
-        v.removeEventListener('pause', this.onPause);
-        v.removeEventListener('ended', this.onEnded, true);
-        this.ctx.element.removeEventListener('keydown', this.onKeyDown, true);
+        this.abort.abort();
         this.active?.finish();
         this.clearPause();
     }

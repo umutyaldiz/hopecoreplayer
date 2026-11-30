@@ -47,7 +47,8 @@ function scheduler(video: HTMLVideoElement): { at(time: number, run: () => void)
         queue = queue.filter((q) => !due.includes(q));
         for (const q of due) q.run();
     };
-    video.addEventListener('timeupdate', tick);
+    const ac = new AbortController();
+    video.addEventListener('timeupdate', tick, { signal: ac.signal });
     return {
         at(time, run) {
             if (time <= video.currentTime + 0.05) run();
@@ -55,7 +56,7 @@ function scheduler(video: HTMLVideoElement): { at(time: number, run: () => void)
         },
         stop() {
             queue = [];
-            video.removeEventListener('timeupdate', tick);
+            ac.abort();
         },
     };
 }
@@ -144,6 +145,7 @@ const toHex = (b: Uint8Array): string => `0x${Array.from(b, (x) => x.toString(16
 /** Safari native HLS: DATERANGE (ve bazı paketleyicilerin etiket) metadata cue'ları. */
 export function watchNativeCues(video: HTMLVideoElement, push: Scte35Sink): () => void {
     const done = new WeakSet<TextTrackCue>();
+    const ac = new AbortController();
     const listeners = new Map<TextTrack, () => void>();
 
     const process = (cue: TextTrackCue): void => {
@@ -185,17 +187,16 @@ export function watchNativeCues(video: HTMLVideoElement, push: Scte35Sink): () =
                 process(cue);
             }
         };
-        track.addEventListener('cuechange', onChange);
+        track.addEventListener('cuechange', onChange, { signal: ac.signal });
         listeners.set(track, onChange);
     };
     const onAdd = (e: TrackEvent): void => {
         if (e.track) listen(e.track as TextTrack);
     };
     for (let i = 0; i < video.textTracks.length; i++) listen(video.textTracks[i]!);
-    video.textTracks.addEventListener('addtrack', onAdd);
+    video.textTracks.addEventListener('addtrack', onAdd, { signal: ac.signal });
     return () => {
-        video.textTracks.removeEventListener('addtrack', onAdd);
-        for (const [track, fn] of listeners) track.removeEventListener('cuechange', fn);
+        ac.abort();
         listeners.clear();
     };
 }

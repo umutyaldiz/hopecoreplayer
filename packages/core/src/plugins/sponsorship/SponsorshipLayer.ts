@@ -102,14 +102,16 @@ export class SponsorshipLayer {
     private destroyed = false;
     private requestSeq = 0;
 
+    private readonly abort = new AbortController();
+
     constructor(
         private readonly ctx: SponsorshipContext,
         options: SponsorshipOptions
     ) {
         this.options = options;
-        ctx.videoEl.addEventListener('play', this.onPlay);
-        ctx.hostEl.addEventListener('hp:adstart', this.onAdStart);
-        ctx.hostEl.addEventListener('hp:adend', this.onAdEnd);
+        ctx.videoEl.addEventListener('play', this.onPlay, { signal: this.abort.signal });
+        ctx.hostEl.addEventListener('hp:adstart', this.onAdStart, { signal: this.abort.signal });
+        ctx.hostEl.addEventListener('hp:adend', this.onAdEnd, { signal: this.abort.signal });
         this.lastTick = performance.now();
         this.tickTimer = setInterval(this.tick, 1000);
         this.resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.positionLogo()) : null;
@@ -375,9 +377,7 @@ export class SponsorshipLayer {
         this.resizeObserver?.disconnect();
         if (this.refreshTimer) clearInterval(this.refreshTimer);
         if (this.introTimer) clearTimeout(this.introTimer);
-        this.ctx.videoEl.removeEventListener('play', this.onPlay);
-        this.ctx.hostEl.removeEventListener('hp:adstart', this.onAdStart);
-        this.ctx.hostEl.removeEventListener('hp:adend', this.onAdEnd);
+        this.abort.abort();
         this.applyTheme(null);
         this.logoEl?.remove();
         this.introEl?.remove();

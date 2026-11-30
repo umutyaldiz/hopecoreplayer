@@ -34,6 +34,7 @@ export class LiveWallClock {
     private tooltipTimer: ReturnType<typeof setTimeout> | null = null;
     private isHovering = false;
     private lastSeekBarPoint: number | null = null;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: LiveWallClockPlayerContext,
@@ -54,9 +55,10 @@ export class LiveWallClock {
             'hp:hidden hp:absolute hp:bottom-full hp:mb-2 hp-center-x hp:px-2 hp:py-1 hp:rounded hp:bg-surface-elev hp:text-on-surface hp:text-xs hp:tabular-nums hp:whitespace-nowrap hp:pointer-events-none hp:z-20';
         ctx.seekBarEl.appendChild(this.tooltipEl);
 
-        ctx.seekBarEl.addEventListener('mouseenter', this.onSeekEnter);
-        ctx.seekBarEl.addEventListener('mouseleave', this.onSeekLeave);
-        ctx.seekBarEl.addEventListener('mousemove', this.onSeekMove);
+        const signal = this.abort.signal;
+        ctx.seekBarEl.addEventListener('mouseenter', this.onSeekEnter, { signal });
+        ctx.seekBarEl.addEventListener('mouseleave', this.onSeekLeave, { signal });
+        ctx.seekBarEl.addEventListener('mousemove', this.onSeekMove, { signal });
 
         this.startClockTick();
     }
@@ -68,9 +70,7 @@ export class LiveWallClock {
     destroy(): void {
         this.stopClockTick();
         this.stopTooltipTick();
-        this.ctx.seekBarEl.removeEventListener('mouseenter', this.onSeekEnter);
-        this.ctx.seekBarEl.removeEventListener('mouseleave', this.onSeekLeave);
-        this.ctx.seekBarEl.removeEventListener('mousemove', this.onSeekMove);
+        this.abort.abort();
         this.clockEl.remove();
         this.tooltipEl.remove();
     }

@@ -55,6 +55,7 @@ export class SeekBar {
     private readonly markerEls: HTMLDivElement[] = [];
     private trackWidth = 0;
     private readonly resizeObserver: ResizeObserver;
+    private readonly abort = new AbortController();
     private rafId: number | null = null;
 
     constructor(video: HTMLVideoElement, labels: HopeLocaleStrings) {
@@ -115,16 +116,17 @@ export class SeekBar {
         this.el.addEventListener('pointermove', this.onHoverMove);
         this.el.addEventListener('pointerleave', this.onHoverLeave);
         this.el.addEventListener('keydown', this.onKeyDown);
-        video.addEventListener('play', this.startLoop);
-        video.addEventListener('pause', this.stopLoop);
-        video.addEventListener('ended', this.stopLoop);
-        video.addEventListener('seeked', this.onSeeked);
+        const o = { signal: this.abort.signal };
+        video.addEventListener('play', this.startLoop, o);
+        video.addEventListener('pause', this.stopLoop, o);
+        video.addEventListener('ended', this.stopLoop, o);
+        video.addEventListener('seeked', this.onSeeked, o);
         // rAF döngüsü yalnızca OYNARKEN çalışır — duraklıyken/scrub ederken
         // (ör. seek sonrası henüz play tetiklenmeden) konum hâlâ güncel
         // kalsın diye timeupdate/progress/loadedmetadata da dinleniyor.
-        video.addEventListener('timeupdate', this.render);
-        video.addEventListener('progress', this.render);
-        video.addEventListener('loadedmetadata', this.render);
+        video.addEventListener('timeupdate', this.render, o);
+        video.addEventListener('progress', this.render, o);
+        video.addEventListener('loadedmetadata', this.render, o);
         if (!video.paused) this.startLoop();
 
         this.resizeObserver = new ResizeObserver(() => {
@@ -649,15 +651,7 @@ export class SeekBar {
         if (this.jumpTimer) clearTimeout(this.jumpTimer);
         this.smooth.destroy();
         this.resizeObserver.disconnect();
-        this.el.removeEventListener('pointermove', this.onHoverMove);
-        this.el.removeEventListener('pointerleave', this.onHoverLeave);
-        this.video.removeEventListener('play', this.startLoop);
-        this.video.removeEventListener('pause', this.stopLoop);
-        this.video.removeEventListener('ended', this.stopLoop);
-        this.video.removeEventListener('seeked', this.onSeeked);
-        this.video.removeEventListener('timeupdate', this.render);
-        this.video.removeEventListener('progress', this.render);
-        this.video.removeEventListener('loadedmetadata', this.render);
+        this.abort.abort();
         this.clearMarkers();
         this.chaptersEl?.remove();
     }

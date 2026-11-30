@@ -67,6 +67,8 @@ export class Transcript {
     private lastSync = 0;
     private readonly autoScroll: boolean;
 
+    private readonly abort = new AbortController();
+
     constructor(
         private readonly ctx: TranscriptPlayerContext,
         private readonly options: TranscriptOptions
@@ -140,11 +142,12 @@ export class Transcript {
         }
 
         this.refreshLabels();
-        ctx.videoEl.addEventListener('timeupdate', this.onTimeUpdate);
-        ctx.videoEl.addEventListener('seeked', this.onTimeUpdate);
-        ctx.videoEl.addEventListener('hp-internal:subtitle-loaded', this.onTracksChanged);
-        ctx.hostEl.addEventListener('hp:adstart', this.onAd);
-        ctx.hostEl.addEventListener('hp:adend', this.onAd);
+        const { signal } = this.abort;
+        ctx.videoEl.addEventListener('timeupdate', this.onTimeUpdate, { signal });
+        ctx.videoEl.addEventListener('seeked', this.onTimeUpdate, { signal });
+        ctx.videoEl.addEventListener('hp-internal:subtitle-loaded', this.onTracksChanged, { signal });
+        ctx.hostEl.addEventListener('hp:adstart', this.onAd, { signal });
+        ctx.hostEl.addEventListener('hp:adend', this.onAd, { signal });
         this.onTracksChanged();
         if (options.open) this.setOpen(true, false);
     }
@@ -203,12 +206,7 @@ export class Transcript {
     }
 
     destroy(): void {
-        const v = this.ctx.videoEl;
-        v.removeEventListener('timeupdate', this.onTimeUpdate);
-        v.removeEventListener('seeked', this.onTimeUpdate);
-        v.removeEventListener('hp-internal:subtitle-loaded', this.onTracksChanged);
-        this.ctx.hostEl.removeEventListener('hp:adstart', this.onAd);
-        this.ctx.hostEl.removeEventListener('hp:adend', this.onAd);
+        this.abort.abort();
         this.ctx.overlayEl.removeAttribute('data-transcript-open');
         this.panel.remove();
         this.button?.remove();

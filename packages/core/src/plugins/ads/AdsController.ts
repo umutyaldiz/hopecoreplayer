@@ -214,7 +214,7 @@ export class AdsController {
         this.adsLoader.addEventListener(ima.AdErrorEvent.Type.AD_ERROR, this.onAdsLoaderError);
 
         // iOS/Safari: AdDisplayContainer.initialize() kullanıcı jestiyle çağrılmalı.
-        this.ctx.videoEl.addEventListener('play', this.initializeDisplayContainerOnce);
+        this.ctx.videoEl.addEventListener('play', this.initializeDisplayContainerOnce, { signal: this.abort.signal });
 
         // Plugin dinamik yüklendiği için autoplay video'yu bu dinleyici bağlanmadan başlatmış olabilir —
         // kaçırılan 'play'i telafi et, yoksa initialize() hiç çağrılmaz (AdError 400).
@@ -228,10 +228,10 @@ export class AdsController {
         }
 
         // Her zaman: VMAP postroll'u IMA'ya içeriğin bittiği (contentComplete) bildirilmeden oynamaz.
-        this.ctx.videoEl.addEventListener('ended', this.onContentEnded);
+        this.ctx.videoEl.addEventListener('ended', this.onContentEnded, { signal: this.abort.signal });
 
         if (this.options.adTagMidroll && !this.options.adTagVmap && this.options.midrollIntervalSeconds) {
-            this.ctx.videoEl.addEventListener('timeupdate', this.onTimeUpdateForMidroll);
+            this.ctx.videoEl.addEventListener('timeupdate', this.onTimeUpdateForMidroll, { signal: this.abort.signal });
         }
 
         this.requestInitialPrerollOrVmap();
@@ -239,9 +239,9 @@ export class AdsController {
         // Canlı + SCTE-35: player'ın okuduğu reklam arası sinyalleri (hp:adbreakstart / hp:adbreakend) reklamı
         // tetikler / bitirir. Sinyal okuma player'da (`scte35`), burada yalnızca reklam.
         if (this.options.live?.adTagLive) {
-            this.ctx.hostEl.addEventListener('hp:adbreakstart', this.onScte35AdBreakStart);
-            this.ctx.hostEl.addEventListener('hp:adbreakend', this.onScte35AdBreakEnd);
-            this.ctx.videoEl.addEventListener('playing', this.onFirstPlaying);
+            this.ctx.hostEl.addEventListener('hp:adbreakstart', this.onScte35AdBreakStart, { signal: this.abort.signal });
+            this.ctx.hostEl.addEventListener('hp:adbreakend', this.onScte35AdBreakEnd, { signal: this.abort.signal });
+            this.ctx.videoEl.addEventListener('playing', this.onFirstPlaying, { signal: this.abort.signal });
         }
     }
 
@@ -328,9 +328,6 @@ export class AdsController {
         this.visibilityObserver = null;
         this.stopAdProgress();
         this.notice?.destroy();
-        this.ctx.videoEl.removeEventListener('play', this.initializeDisplayContainerOnce);
-        this.ctx.videoEl.removeEventListener('ended', this.onContentEnded);
-        this.ctx.videoEl.removeEventListener('timeupdate', this.onTimeUpdateForMidroll);
         this.surfaceGuard?.destroy();
         this.resizeObserver?.disconnect();
         this.resizeObserver = null;
@@ -339,9 +336,6 @@ export class AdsController {
         this.adsManager?.destroy();
         this.adsLoader?.destroy();
         this.adDisplayContainer?.destroy();
-        this.ctx.hostEl.removeEventListener('hp:adbreakstart', this.onScte35AdBreakStart);
-        this.ctx.hostEl.removeEventListener('hp:adbreakend', this.onScte35AdBreakEnd);
-        this.ctx.videoEl.removeEventListener('playing', this.onFirstPlaying);
         if (this.scte35BreakTimeout) clearTimeout(this.scte35BreakTimeout);
     }
 

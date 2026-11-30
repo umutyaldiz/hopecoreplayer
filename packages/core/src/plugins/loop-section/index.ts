@@ -43,11 +43,12 @@ export function installLoopSection(ctx: LoopSectionPlayerContext, options: LoopS
 
         refresh();
     };
-    ctx.seekBarEl.addEventListener('mousedown', onSeekBarMiddleClick);
+    const ac = new AbortController();
+    ctx.seekBarEl.addEventListener('mousedown', onSeekBarMiddleClick, { signal: ac.signal });
 
     const originalDestroy = engine.destroy.bind(engine);
     engine.destroy = () => {
-        ctx.seekBarEl.removeEventListener('mousedown', onSeekBarMiddleClick);
+        ac.abort();
         originalDestroy();
     };
 

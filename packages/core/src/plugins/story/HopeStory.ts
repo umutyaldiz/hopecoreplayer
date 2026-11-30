@@ -37,6 +37,7 @@ export class HopeStory {
     private destroyed = false;
     private switching = false;
     /** Geçiş sürerken gelen buton / klavye isteği — yok sayılmaz, geçiş bitince uygulanır (yalnızca sonuncusu). */
+    private readonly abort = new AbortController();
     private pendingNav: { dir: Dir; userInitiated: boolean } | null = null;
     private listOpen = false;
     private userHasStartedPlayback = false;
@@ -101,15 +102,7 @@ export class HopeStory {
         if (this.destroyed) return;
         this.destroyed = true;
 
-        this.ctx.videoEl.removeEventListener('ended', this.onEnded);
-        this.ctx.videoEl.removeEventListener('playing', this.onPlaying);
-        this.ctx.videoEl.removeEventListener('play', this.onFirstPlay);
-        this.ctx.videoEl.removeEventListener('timeupdate', this.onTimeUpdate);
-        this.els.viewport.removeEventListener('wheel', this.onWheel);
-        this.els.viewport.removeEventListener('pointerdown', this.onPointerDown);
-        window.removeEventListener('pointermove', this.onPointerMove);
-        window.removeEventListener('pointerup', this.onPointerUp);
-        document.removeEventListener('keydown', this.onKeyDown);
+        this.abort.abort();
 
         // player gövdesini .video-area'ya geri taşı, story DOM'unu kaldır.
         this.ctx.playerBodyEls.forEach((el) => this.ctx.videoAreaEl.appendChild(el));
@@ -455,10 +448,11 @@ export class HopeStory {
     // ── events ──
 
     private bindEvents(): void {
-        this.ctx.videoEl.addEventListener('ended', this.onEnded);
-        this.ctx.videoEl.addEventListener('playing', this.onPlaying);
-        this.ctx.videoEl.addEventListener('play', this.onFirstPlay);
-        if (this.uiOpts.progress) this.ctx.videoEl.addEventListener('timeupdate', this.onTimeUpdate);
+        const { signal } = this.abort;
+        this.ctx.videoEl.addEventListener('ended', this.onEnded, { signal });
+        this.ctx.videoEl.addEventListener('playing', this.onPlaying, { signal });
+        this.ctx.videoEl.addEventListener('play', this.onFirstPlay, { signal });
+        if (this.uiOpts.progress) this.ctx.videoEl.addEventListener('timeupdate', this.onTimeUpdate, { signal });
 
         this.els.upBtn.addEventListener('click', () => this.prev());
         this.els.downBtn.addEventListener('click', () => this.next());
@@ -468,13 +462,13 @@ export class HopeStory {
             if ((e as KeyboardEvent).key === 'Escape') this.toggleList(false);
         });
 
-        if (this.gestureOpts.wheel) this.els.viewport.addEventListener('wheel', this.onWheel, { passive: false });
+        if (this.gestureOpts.wheel) this.els.viewport.addEventListener('wheel', this.onWheel, { passive: false, signal });
         if (this.gestureOpts.swipe) {
-            this.els.viewport.addEventListener('pointerdown', this.onPointerDown);
-            window.addEventListener('pointermove', this.onPointerMove, { passive: false });
-            window.addEventListener('pointerup', this.onPointerUp);
+            this.els.viewport.addEventListener('pointerdown', this.onPointerDown, { signal });
+            window.addEventListener('pointermove', this.onPointerMove, { passive: false, signal });
+            window.addEventListener('pointerup', this.onPointerUp, { signal });
         }
-        if (this.gestureOpts.keyboard) document.addEventListener('keydown', this.onKeyDown);
+        if (this.gestureOpts.keyboard) document.addEventListener('keydown', this.onKeyDown, { signal });
     }
 
     private readonly onEnded = (): void => {

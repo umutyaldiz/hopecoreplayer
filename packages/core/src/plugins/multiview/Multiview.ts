@@ -97,6 +97,7 @@ export class Multiview {
     private destroyed = false;
     private HlsCtor: (new (config: object) => HlsLike) | null = null;
     private readonly ro: ResizeObserver;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: MultiviewPlayerContext,
@@ -127,12 +128,13 @@ export class Multiview {
         }
 
         const v = ctx.videoEl;
-        v.addEventListener('play', this.onMainPlay);
-        v.addEventListener('pause', this.onMainPause);
-        v.addEventListener('seeked', this.sync);
-        v.addEventListener('ratechange', this.onRate);
-        ctx.hostEl.addEventListener('hp:adstart', this.onAdStart);
-        ctx.hostEl.addEventListener('hp:adend', this.onAdEnd);
+        const { signal } = this.abort;
+        v.addEventListener('play', this.onMainPlay, { signal });
+        v.addEventListener('pause', this.onMainPause, { signal });
+        v.addEventListener('seeked', this.sync, { signal });
+        v.addEventListener('ratechange', this.onRate, { signal });
+        ctx.hostEl.addEventListener('hp:adstart', this.onAdStart, { signal });
+        ctx.hostEl.addEventListener('hp:adend', this.onAdEnd, { signal });
         this.ro = new ResizeObserver(() => this.render());
         this.ro.observe(ctx.videoAreaEl);
         if (options.sync !== false) this.syncTimer = setInterval(this.sync, 1000);
@@ -209,13 +211,7 @@ export class Multiview {
 
     destroy(): void {
         this.destroyed = true;
-        const v = this.ctx.videoEl;
-        v.removeEventListener('play', this.onMainPlay);
-        v.removeEventListener('pause', this.onMainPause);
-        v.removeEventListener('seeked', this.sync);
-        v.removeEventListener('ratechange', this.onRate);
-        this.ctx.hostEl.removeEventListener('hp:adstart', this.onAdStart);
-        this.ctx.hostEl.removeEventListener('hp:adend', this.onAdEnd);
+        this.abort.abort();
         if (this.syncTimer) clearInterval(this.syncTimer);
         if (this.posterTimer) clearInterval(this.posterTimer);
         this.ro.disconnect();

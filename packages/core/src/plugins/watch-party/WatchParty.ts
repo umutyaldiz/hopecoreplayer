@@ -27,16 +27,18 @@ export class WatchParty {
     private seekTimer: ReturnType<typeof setTimeout> | null = null;
     private heartbeat: ReturnType<typeof setInterval> | null = null;
     private pending: WatchPartyMessage | null = null;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: WatchPartyPlayerContext,
         private options: WatchPartyOptions
     ) {
         const v = ctx.videoEl;
-        v.addEventListener('play', this.onPlay);
-        v.addEventListener('pause', this.onPause);
-        v.addEventListener('seeked', this.onSeeked);
-        v.addEventListener('ratechange', this.onRate);
+        const signal = this.abort.signal;
+        v.addEventListener('play', this.onPlay, { signal });
+        v.addEventListener('pause', this.onPause, { signal });
+        v.addEventListener('seeked', this.onSeeked, { signal });
+        v.addEventListener('ratechange', this.onRate, { signal });
         this.startHeartbeat();
     }
 
@@ -46,11 +48,7 @@ export class WatchParty {
     }
 
     destroy(): void {
-        const v = this.ctx.videoEl;
-        v.removeEventListener('play', this.onPlay);
-        v.removeEventListener('pause', this.onPause);
-        v.removeEventListener('seeked', this.onSeeked);
-        v.removeEventListener('ratechange', this.onRate);
+        this.abort.abort();
         if (this.heartbeat) clearInterval(this.heartbeat);
         if (this.seekTimer) clearTimeout(this.seekTimer);
     }

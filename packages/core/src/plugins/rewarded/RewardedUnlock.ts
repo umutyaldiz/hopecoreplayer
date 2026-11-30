@@ -66,7 +66,7 @@ export class RewardedUnlock {
         btn.addEventListener('pointerdown', (e) => e.stopPropagation());
         ctx.chromeEl.appendChild(btn);
         this.button = btn;
-        ctx.videoEl.addEventListener('loadstart', this.onSourceChange);
+        ctx.videoEl.addEventListener('loadstart', this.onSourceChange, { signal: this.life.signal });
         this.refreshLabels();
         this.onQualitiesChanged();
     }
@@ -212,6 +212,7 @@ export class RewardedUnlock {
     private resumeAfterDialog = false;
     /** Reklam hazırlanırken "Vazgeç" — sağlayıcıya iletilir (GPT slotu temizlenir). */
     private abort: AbortController | null = null;
+    private readonly life = new AbortController();
 
     private async runProvider(signal: AbortSignal): Promise<RewardedResult> {
         const p = this.options.provider;
@@ -341,7 +342,7 @@ export class RewardedUnlock {
 
     destroy(): void {
         this.abort?.abort();
-        this.ctx.videoEl.removeEventListener('loadstart', this.onSourceChange);
+        this.life.abort();
         if (this.toastTimer) clearTimeout(this.toastTimer);
         this.toast?.remove();
         this.closeDialog();

@@ -34,9 +34,11 @@ export class PrerollGate {
     /** "Preroll bekleniyor" durumu değişti (UI: yükleme halkası, merkez buton). */
     onWaitChange: ((waiting: boolean) => void) | null = null;
 
+    private readonly abort = new AbortController();
+
     constructor(private readonly video: HTMLVideoElement) {
-        video.addEventListener('play', this.onPlay);
-        video.addEventListener('pause', this.onPause);
+        video.addEventListener('play', this.onPlay, { signal: this.abort.signal });
+        video.addEventListener('pause', this.onPause, { signal: this.abort.signal });
     }
 
     get isArmed(): boolean {
@@ -95,8 +97,7 @@ export class PrerollGate {
 
     destroy(): void {
         this.clearTimer();
-        this.video.removeEventListener('play', this.onPlay);
-        this.video.removeEventListener('pause', this.onPause);
+        this.abort.abort();
     }
 
     private registerIntent(): void {

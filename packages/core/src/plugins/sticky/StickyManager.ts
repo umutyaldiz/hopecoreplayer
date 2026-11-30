@@ -153,11 +153,13 @@ class StickyManagerImpl {
         const onAdStart = () => this.handleAdStart(item);
         const onAdEnd = () => this.handleAdEnd(item);
 
-        ctx.videoEl.addEventListener('play', onPlay);
-        ctx.videoEl.addEventListener('pause', onPause);
-        ctx.videoEl.addEventListener('ended', onEnded);
-        ctx.hostEl.addEventListener('hp:adstart', onAdStart);
-        ctx.hostEl.addEventListener('hp:adend', onAdEnd);
+        const ac = new AbortController();
+        const signal = ac.signal;
+        ctx.videoEl.addEventListener('play', onPlay, { signal });
+        ctx.videoEl.addEventListener('pause', onPause, { signal });
+        ctx.videoEl.addEventListener('ended', onEnded, { signal });
+        ctx.hostEl.addEventListener('hp:adstart', onAdStart, { signal });
+        ctx.hostEl.addEventListener('hp:adend', onAdEnd, { signal });
 
         // Plugin dinamik yüklendiği için autoplay video'yu bu dinleyiciden önce başlatmış olabilir —
         // kaçırılan 'play'i telafi et, yoksa requirePlaying sticky'yi hiç açmaz.
@@ -167,11 +169,7 @@ class StickyManagerImpl {
 
         const unregister: StickyUnregister = () => {
             if (item.state.sticky) this.unstick(ctx.key, 'destroy');
-            ctx.videoEl.removeEventListener('play', onPlay);
-            ctx.videoEl.removeEventListener('pause', onPause);
-            ctx.videoEl.removeEventListener('ended', onEnded);
-            ctx.hostEl.removeEventListener('hp:adstart', onAdStart);
-            ctx.hostEl.removeEventListener('hp:adend', onAdEnd);
+            ac.abort();
             this.observer?.unobserve(sentinel);
             sentinel.remove();
             this.items.delete(ctx.key);

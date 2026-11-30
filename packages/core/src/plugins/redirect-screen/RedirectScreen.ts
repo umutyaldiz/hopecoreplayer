@@ -85,6 +85,7 @@ export class RedirectScreen {
     private cardLabel: HTMLSpanElement | null = null;
     private cancelled = false;
     private waitingForAd = false;
+    private readonly abort = new AbortController();
     private readonly mode: 'screen' | 'card' | 'endScreen';
 
     constructor(
@@ -94,9 +95,10 @@ export class RedirectScreen {
         this.mode = options.mode === 'card' || options.mode === 'endScreen' ? options.mode : 'screen';
         adoptStyle(ctx.overlayContainerEl, 'redirect-screen', css);
         if (options.enabled === false) return;
-        ctx.videoEl.addEventListener('ended', this.onEnded);
-        ctx.videoEl.addEventListener('play', this.onPlay);
-        if (this.mode === 'card') ctx.videoEl.addEventListener('timeupdate', this.onTimeUpdate);
+        const { signal } = this.abort;
+        ctx.videoEl.addEventListener('ended', this.onEnded, { signal });
+        ctx.videoEl.addEventListener('play', this.onPlay, { signal });
+        if (this.mode === 'card') ctx.videoEl.addEventListener('timeupdate', this.onTimeUpdate, { signal });
     }
 
     /** Ekranlar her gösterimde güncel `ctx.i18n` ile kurulur; açık kartın etiketi burada tazelenir. */
@@ -105,11 +107,7 @@ export class RedirectScreen {
     }
 
     destroy(): void {
-        const v = this.ctx.videoEl;
-        v.removeEventListener('ended', this.onEnded);
-        v.removeEventListener('play', this.onPlay);
-        v.removeEventListener('timeupdate', this.onTimeUpdate);
-        this.ctx.hostEl.removeEventListener('hp:adend', this.onAdEnd);
+        this.abort.abort();
         this.remove();
         this.hideCard();
     }
@@ -150,7 +148,7 @@ export class RedirectScreen {
     private waitForAd(): void {
         if (this.waitingForAd) return;
         this.waitingForAd = true;
-        this.ctx.hostEl.addEventListener('hp:adend', this.onAdEnd);
+        this.ctx.hostEl.addEventListener('hp:adend', this.onAdEnd, { signal: this.abort.signal });
     }
 
     private readonly onAdEnd = (): void => {

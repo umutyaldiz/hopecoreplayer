@@ -38,6 +38,8 @@ export class DaiController {
     private readonly metadataTrackListeners = new Map<TextTrack, () => void>();
     private engineCleanup: (() => void) | null = null;
 
+    private readonly abort = new AbortController();
+
     constructor(
         private readonly ctx: DaiPlayerContext,
         private readonly options: DaiOptions
@@ -80,8 +82,7 @@ export class DaiController {
     destroy(): void {
         this.engineCleanup?.();
         this.engineCleanup = null;
-        this.ctx.videoEl.textTracks.removeEventListener('addtrack', this.onAddTrack);
-        for (const [track, listener] of this.metadataTrackListeners) track.removeEventListener('cuechange', listener);
+        this.abort.abort();
         this.metadataTrackListeners.clear();
         this.streamManager?.reset();
     }
@@ -105,7 +106,7 @@ export class DaiController {
                     const v = this.ctx.videoEl;
                     const play = (): void => void v.play().catch(() => {});
                     if (!dash && v.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) play();
-                    else v.addEventListener('canplay', play, { once: true });
+                    else v.addEventListener('canplay', play, { once: true, signal: this.abort.signal });
                 });
                 break;
             }
@@ -164,7 +165,7 @@ export class DaiController {
         for (let i = 0; i < this.ctx.videoEl.textTracks.length; i++) {
             this.listenMetadataTrack(this.ctx.videoEl.textTracks[i]!);
         }
-        this.ctx.videoEl.textTracks.addEventListener('addtrack', this.onAddTrack);
+        this.ctx.videoEl.textTracks.addEventListener('addtrack', this.onAddTrack, { signal: this.abort.signal });
     }
 
     private readonly onAddTrack = (e: TrackEvent): void => {
@@ -194,7 +195,7 @@ export class DaiController {
                 }
             }
         };
-        track.addEventListener('cuechange', listener);
+        track.addEventListener('cuechange', listener, { signal: this.abort.signal });
         this.metadataTrackListeners.set(track, listener);
     }
 }

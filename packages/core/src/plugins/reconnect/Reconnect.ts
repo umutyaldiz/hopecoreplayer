@@ -29,6 +29,7 @@ type State = 'idle' | 'waiting' | 'trying' | 'offline';
  */
 export class Reconnect {
     private readonly el: HTMLDivElement;
+    private readonly abort = new AbortController();
     private readonly titleEl: HTMLElement;
     private readonly textEl: HTMLElement;
     private readonly ringEl: HTMLElement;
@@ -84,13 +85,14 @@ export class Reconnect {
         this.el = el;
 
         const v = ctx.videoEl;
-        v.addEventListener('playing', this.onPlaying);
-        v.addEventListener('pause', this.onPause);
-        v.addEventListener('waiting', this.onWaiting);
-        v.addEventListener('timeupdate', this.onProgress);
-        v.addEventListener('canplay', this.onCanPlay);
-        addEventListener('offline', this.onOffline);
-        addEventListener('online', this.onOnline);
+        const signal = this.abort.signal;
+        v.addEventListener('playing', this.onPlaying, { signal });
+        v.addEventListener('pause', this.onPause, { signal });
+        v.addEventListener('waiting', this.onWaiting, { signal });
+        v.addEventListener('timeupdate', this.onProgress, { signal });
+        v.addEventListener('canplay', this.onCanPlay, { signal });
+        addEventListener('offline', this.onOffline, { signal });
+        addEventListener('online', this.onOnline, { signal });
     }
 
     setOptions(o: ReconnectOptions): void {
@@ -319,14 +321,7 @@ export class Reconnect {
 
     destroy(): void {
         this.reset();
-        const v = this.ctx.videoEl;
-        v.removeEventListener('playing', this.onPlaying);
-        v.removeEventListener('pause', this.onPause);
-        v.removeEventListener('waiting', this.onWaiting);
-        v.removeEventListener('timeupdate', this.onProgress);
-        v.removeEventListener('canplay', this.onCanPlay);
-        removeEventListener('offline', this.onOffline);
-        removeEventListener('online', this.onOnline);
+        this.abort.abort();
         this.el.remove();
     }
 }

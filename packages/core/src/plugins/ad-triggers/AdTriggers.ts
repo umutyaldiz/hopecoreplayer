@@ -195,24 +195,26 @@ export class AdTriggers {
     private selfPause = false;
     private wasFullscreen = false;
 
+    private readonly abort = new AbortController();
+
     constructor(
         private readonly ctx: AdTriggersContext,
         options: AdTriggersOptions
     ) {
         this.options = options;
         const v = ctx.videoEl;
-        v.addEventListener('timeupdate', this.onTimeUpdate);
-        v.addEventListener('seeking', this.onSeeking);
-        v.addEventListener('seeked', this.onSeeked);
-        v.addEventListener('playing', this.onPlaying);
-        v.addEventListener('pause', this.onPause);
-        v.addEventListener('ended', this.onEnded);
-        v.addEventListener('loadstart', this.onLoadStart);
-        v.addEventListener('webkitbeginfullscreen', this.onFullscreenChange);
-        v.addEventListener('webkitendfullscreen', this.onFullscreenChange);
-        document.addEventListener('fullscreenchange', this.onFullscreenChange);
-        document.addEventListener('webkitfullscreenchange', this.onFullscreenChange);
-        ctx.hostEl.addEventListener('hp:adstart', this.onVideoAdStart);
+        v.addEventListener('timeupdate', this.onTimeUpdate, { signal: this.abort.signal });
+        v.addEventListener('seeking', this.onSeeking, { signal: this.abort.signal });
+        v.addEventListener('seeked', this.onSeeked, { signal: this.abort.signal });
+        v.addEventListener('playing', this.onPlaying, { signal: this.abort.signal });
+        v.addEventListener('pause', this.onPause, { signal: this.abort.signal });
+        v.addEventListener('ended', this.onEnded, { signal: this.abort.signal });
+        v.addEventListener('loadstart', this.onLoadStart, { signal: this.abort.signal });
+        v.addEventListener('webkitbeginfullscreen', this.onFullscreenChange, { signal: this.abort.signal });
+        v.addEventListener('webkitendfullscreen', this.onFullscreenChange, { signal: this.abort.signal });
+        document.addEventListener('fullscreenchange', this.onFullscreenChange, { signal: this.abort.signal });
+        document.addEventListener('webkitfullscreenchange', this.onFullscreenChange, { signal: this.abort.signal });
+        ctx.hostEl.addEventListener('hp:adstart', this.onVideoAdStart, { signal: this.abort.signal });
         this.wasFullscreen = ctx.isFullscreen();
         this.contentKey = ctx.contentKey();
         this.tickTimer = setInterval(this.tick, 1000);
@@ -659,18 +661,6 @@ export class AdTriggers {
         this.close('content');
         clearInterval(this.tickTimer);
         if (this.refreshTimer) clearInterval(this.refreshTimer);
-        const v = this.ctx.videoEl;
-        v.removeEventListener('timeupdate', this.onTimeUpdate);
-        v.removeEventListener('seeking', this.onSeeking);
-        v.removeEventListener('seeked', this.onSeeked);
-        v.removeEventListener('playing', this.onPlaying);
-        v.removeEventListener('pause', this.onPause);
-        v.removeEventListener('ended', this.onEnded);
-        v.removeEventListener('loadstart', this.onLoadStart);
-        v.removeEventListener('webkitbeginfullscreen', this.onFullscreenChange);
-        v.removeEventListener('webkitendfullscreen', this.onFullscreenChange);
-        document.removeEventListener('fullscreenchange', this.onFullscreenChange);
-        document.removeEventListener('webkitfullscreenchange', this.onFullscreenChange);
-        this.ctx.hostEl.removeEventListener('hp:adstart', this.onVideoAdStart);
+        this.abort.abort();
     }
 }

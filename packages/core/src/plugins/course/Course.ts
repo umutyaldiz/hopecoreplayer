@@ -58,6 +58,7 @@ export class Course {
     private notes: CourseNote[] = [];
     private hit = new Set<number>();
     private done = false;
+    private readonly abort = new AbortController();
     private lastTime = 0;
     private saveTimer: ReturnType<typeof setTimeout> | null = null;
     private watchedEl: HTMLElement | null = null;
@@ -76,12 +77,13 @@ export class Course {
         this.load();
         const v = ctx.videoEl;
         this.lastTime = v.currentTime;
-        v.addEventListener('timeupdate', this.onTime);
-        v.addEventListener('seeking', this.onSeeking);
-        v.addEventListener('ratechange', this.onRate);
-        v.addEventListener('pause', this.saveNow);
-        v.addEventListener('ended', this.onTime);
-        v.addEventListener('loadedmetadata', this.renderAll);
+        const { signal } = this.abort;
+        v.addEventListener('timeupdate', this.onTime, { signal });
+        v.addEventListener('seeking', this.onSeeking, { signal });
+        v.addEventListener('ratechange', this.onRate, { signal });
+        v.addEventListener('pause', this.saveNow, { signal });
+        v.addEventListener('ended', this.onTime, { signal });
+        v.addEventListener('loadedmetadata', this.renderAll, { signal });
         if (options.showWatched !== false) {
             this.watchedEl = document.createElement('div');
             this.watchedEl.className = 'hp-course-watched';
@@ -93,7 +95,7 @@ export class Course {
             btn.setAttribute('aria-expanded', 'false');
             this.button = btn;
         }
-        window.addEventListener('pagehide', this.saveNow);
+        window.addEventListener('pagehide', this.saveNow, { signal });
         this.onRate();
         this.renderAll();
     }
@@ -132,14 +134,7 @@ export class Course {
 
     destroy(): void {
         this.saveNow();
-        const v = this.ctx.videoEl;
-        v.removeEventListener('timeupdate', this.onTime);
-        v.removeEventListener('seeking', this.onSeeking);
-        v.removeEventListener('ratechange', this.onRate);
-        v.removeEventListener('pause', this.saveNow);
-        v.removeEventListener('ended', this.onTime);
-        v.removeEventListener('loadedmetadata', this.renderAll);
-        window.removeEventListener('pagehide', this.saveNow);
+        this.abort.abort();
         this.closeNotes();
         this.watchedEl?.remove();
         for (const m of this.noteMarkers) m.remove();

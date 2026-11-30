@@ -43,12 +43,10 @@ export function seekWhenReady(v: HTMLVideoElement, seconds: number, { done, atte
 
     const guard = () => {
         let reapplied = 0;
+        const ac = new AbortController();
         const stop = () => {
             clearTimeout(guardTimer);
-            v.removeEventListener('timeupdate', check);
-            v.removeEventListener('playing', check);
-            v.removeEventListener('seeking', onSeeking);
-            v.removeEventListener('seeked', onSeeked);
+            ac.abort();
         };
         const check = () => {
             if (ownSeek || v.seeking || v.currentTime >= seconds - 1) return;
@@ -62,10 +60,11 @@ export function seekWhenReady(v: HTMLVideoElement, seconds: number, { done, atte
         const onSeeked = () => {
             ownSeek = false;
         };
-        v.addEventListener('timeupdate', check);
-        v.addEventListener('playing', check);
-        v.addEventListener('seeking', onSeeking);
-        v.addEventListener('seeked', onSeeked);
+        const signal = ac.signal;
+        v.addEventListener('timeupdate', check, { signal });
+        v.addEventListener('playing', check, { signal });
+        v.addEventListener('seeking', onSeeking, { signal });
+        v.addEventListener('seeked', onSeeked, { signal });
         const guardTimer = setTimeout(stop, guardMs);
     };
 

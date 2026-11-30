@@ -44,7 +44,7 @@ export function installAnnouncements(ctx: AnnounceContext): Announcements {
 
     const ac = new AbortController();
     const opts = { signal: ac.signal };
-    let lastInput = 0;
+    let lastInput = -Infinity;
     // `muted` attribute'u olay yayınlamadan değişebilir — önceki durum kullanıcı girdisi anında okunur.
     let wasMuted = v.muted || v.volume === 0;
     const input = (): void => {

@@ -93,6 +93,8 @@ export class AudioStage {
     private soundImport: Promise<ScratchSound | null> | null = null;
     private prepareTimer: ReturnType<typeof setTimeout> | null = null;
 
+    private readonly abort = new AbortController();
+
     constructor(private readonly ctx: AudioStageContext) {
         const el = document.createElement('div');
         el.className = 'hp-audio';
@@ -128,14 +130,14 @@ export class AudioStage {
         }
 
         const v = ctx.videoEl;
-        v.addEventListener('play', this.onPlay);
-        v.addEventListener('pause', this.onPause);
-        v.addEventListener('ended', this.onPause);
-        v.addEventListener('seeked', this.render);
-        v.addEventListener('timeupdate', this.onTimeUpdate);
-        v.addEventListener('durationchange', this.onDurationChange);
-        v.addEventListener('ratechange', this.updatePositionState);
-        v.addEventListener('emptied', this.render);
+        v.addEventListener('play', this.onPlay, { signal: this.abort.signal });
+        v.addEventListener('pause', this.onPause, { signal: this.abort.signal });
+        v.addEventListener('ended', this.onPause, { signal: this.abort.signal });
+        v.addEventListener('seeked', this.render, { signal: this.abort.signal });
+        v.addEventListener('timeupdate', this.onTimeUpdate, { signal: this.abort.signal });
+        v.addEventListener('durationchange', this.onDurationChange, { signal: this.abort.signal });
+        v.addEventListener('ratechange', this.updatePositionState, { signal: this.abort.signal });
+        v.addEventListener('emptied', this.render, { signal: this.abort.signal });
 
         this.vinylEl.addEventListener('pointerdown', this.onPointerDown);
         this.vinylEl.addEventListener('pointermove', this.onPointerMove);
@@ -502,15 +504,7 @@ export class AudioStage {
     destroy(): void {
         cancelAnimationFrame(this.frame);
         cancelAnimationFrame(this.seekFrame);
-        const v = this.ctx.videoEl;
-        v.removeEventListener('play', this.onPlay);
-        v.removeEventListener('pause', this.onPause);
-        v.removeEventListener('ended', this.onPause);
-        v.removeEventListener('seeked', this.render);
-        v.removeEventListener('timeupdate', this.onTimeUpdate);
-        v.removeEventListener('durationchange', this.onDurationChange);
-        v.removeEventListener('ratechange', this.updatePositionState);
-        v.removeEventListener('emptied', this.render);
+        this.abort.abort();
         this.releaseMediaSession();
         this.disableSound();
         this.resizeObserver?.disconnect();

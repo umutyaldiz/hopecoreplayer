@@ -13,6 +13,7 @@ export class MiniProgress {
     private visible = false;
     private rafId: number | null = null;
     private readonly smooth: SmoothTime;
+    private readonly abort = new AbortController();
 
     constructor(private readonly video: HTMLVideoElement) {
         this.smooth = new SmoothTime(video);
@@ -26,11 +27,12 @@ export class MiniProgress {
         this.playedEl.className = 'hp-mini-progress-fill hp-mini-progress-played';
         this.el.append(this.bufferedEl, this.playedEl);
 
-        video.addEventListener('play', this.sync);
-        video.addEventListener('pause', this.sync);
-        video.addEventListener('timeupdate', this.renderIdle);
-        video.addEventListener('progress', this.renderIdle);
-        video.addEventListener('durationchange', this.renderIdle);
+        const o = { signal: this.abort.signal };
+        video.addEventListener('play', this.sync, o);
+        video.addEventListener('pause', this.sync, o);
+        video.addEventListener('timeupdate', this.renderIdle, o);
+        video.addEventListener('progress', this.renderIdle, o);
+        video.addEventListener('durationchange', this.renderIdle, o);
     }
 
     setVisible(visible: boolean): void {
@@ -43,11 +45,7 @@ export class MiniProgress {
     destroy(): void {
         this.stop();
         this.smooth.destroy();
-        this.video.removeEventListener('play', this.sync);
-        this.video.removeEventListener('pause', this.sync);
-        this.video.removeEventListener('timeupdate', this.renderIdle);
-        this.video.removeEventListener('progress', this.renderIdle);
-        this.video.removeEventListener('durationchange', this.renderIdle);
+        this.abort.abort();
         this.el.remove();
     }
 

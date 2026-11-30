@@ -74,6 +74,7 @@ export class Podcast {
     private lastPoll = 0;
     private wave: HTMLElement | null = null;
     private destroyed = false;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: PodcastPlayerContext,
@@ -81,15 +82,16 @@ export class Podcast {
     ) {
         adoptStyle(ctx.seekBarEl, 'podcast', css);
         const v = ctx.videoEl;
-        v.addEventListener('ended', this.onEnded);
-        v.addEventListener('play', this.onPlay);
-        v.addEventListener('ratechange', this.onRate);
-        v.addEventListener('timeupdate', this.renderWaveProgress);
+        const signal = this.abort.signal;
+        v.addEventListener('ended', this.onEnded, { signal });
+        v.addEventListener('play', this.onPlay, { signal });
+        v.addEventListener('ratechange', this.onRate, { signal });
+        v.addEventListener('timeupdate', this.renderWaveProgress, { signal });
         this.register();
         if (this.silenceOptions && this.restoreSilence()) {
             // Grafik ancak kaynak yüklenince kurulabilir (currentSrc gerekir).
             if (v.currentSrc) this.setSilence(true, false);
-            else v.addEventListener('loadedmetadata', () => this.setSilence(true, false), { once: true });
+            else v.addEventListener('loadedmetadata', () => this.setSilence(true, false), { once: true, signal });
         }
         void this.loadWaveform();
     }
@@ -116,11 +118,7 @@ export class Podcast {
         this.destroyed = true;
         this.clearSleep();
         this.setSilence(false, false);
-        const v = this.ctx.videoEl;
-        v.removeEventListener('ended', this.onEnded);
-        v.removeEventListener('play', this.onPlay);
-        v.removeEventListener('ratechange', this.onRate);
-        v.removeEventListener('timeupdate', this.renderWaveProgress);
+        this.abort.abort();
         this.ctx.unregisterSubmenu(SLEEP_KEY);
         this.ctx.unregisterToggle(SILENCE_KEY);
         this.wave?.remove();

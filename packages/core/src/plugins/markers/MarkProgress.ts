@@ -65,6 +65,7 @@ export class MarkProgress {
     private isSeeking = false;
     private ignoreUntilTs = 0;
     private popupEl: HTMLElement | null = null;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: MarkersPlayerContext,
@@ -82,10 +83,11 @@ export class MarkProgress {
             .filter((m) => Number.isFinite(m.time) && m.time >= 0)
             .sort((a, b) => a.time - b.time);
 
-        ctx.videoEl.addEventListener('loadedmetadata', this.onLoadedMetadata);
-        ctx.videoEl.addEventListener('timeupdate', this.onTimeUpdate);
-        ctx.videoEl.addEventListener('seeking', this.onSeeking);
-        ctx.videoEl.addEventListener('seeked', this.onSeeked);
+        const signal = this.abort.signal;
+        ctx.videoEl.addEventListener('loadedmetadata', this.onLoadedMetadata, { signal });
+        ctx.videoEl.addEventListener('timeupdate', this.onTimeUpdate, { signal });
+        ctx.videoEl.addEventListener('seeking', this.onSeeking, { signal });
+        ctx.videoEl.addEventListener('seeked', this.onSeeked, { signal });
 
         if (ctx.videoEl.readyState >= 1) this.onLoadedMetadata();
     }
@@ -99,10 +101,7 @@ export class MarkProgress {
     }
 
     destroy(): void {
-        this.ctx.videoEl.removeEventListener('loadedmetadata', this.onLoadedMetadata);
-        this.ctx.videoEl.removeEventListener('timeupdate', this.onTimeUpdate);
-        this.ctx.videoEl.removeEventListener('seeking', this.onSeeking);
-        this.ctx.videoEl.removeEventListener('seeked', this.onSeeked);
+        this.abort.abort();
         this.markers.forEach((m) => m.el?.remove());
         this.popupEl?.remove();
         this.popupEl = null;

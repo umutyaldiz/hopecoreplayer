@@ -59,31 +59,33 @@ export class QoeTracker {
     private timer: ReturnType<typeof setInterval> | null = null;
     private srcAtStart: string | null = null;
 
+    private readonly abort = new AbortController();
+
     constructor(
         private readonly ctx: AnalyticsPlayerContext,
         private readonly options: HopeAnalyticsOptions
     ) {
         const v = ctx.videoEl;
-        v.addEventListener('play', this.onPlay);
-        v.addEventListener('playing', this.onPlaying);
-        v.addEventListener('pause', this.onPause);
-        v.addEventListener('waiting', this.onWaiting);
-        v.addEventListener('seeking', this.onSeeking);
-        v.addEventListener('seeked', this.onSeeked);
-        v.addEventListener('timeupdate', this.onTimeUpdate);
-        v.addEventListener('ended', this.onEnded);
-        v.addEventListener('error', this.onError);
-        v.addEventListener('loadstart', this.onLoadStart);
-        v.addEventListener('volumechange', this.onVolume);
-        for (const n of VIDEO_FULLSCREEN_EVENTS) v.addEventListener(n, this.onFullscreen);
-        for (const n of PIP_EVENTS) v.addEventListener(n, this.onPip);
-        for (const n of FULLSCREEN_EVENTS) document.addEventListener(n, this.onFullscreen);
+        v.addEventListener('play', this.onPlay, { signal: this.abort.signal });
+        v.addEventListener('playing', this.onPlaying, { signal: this.abort.signal });
+        v.addEventListener('pause', this.onPause, { signal: this.abort.signal });
+        v.addEventListener('waiting', this.onWaiting, { signal: this.abort.signal });
+        v.addEventListener('seeking', this.onSeeking, { signal: this.abort.signal });
+        v.addEventListener('seeked', this.onSeeked, { signal: this.abort.signal });
+        v.addEventListener('timeupdate', this.onTimeUpdate, { signal: this.abort.signal });
+        v.addEventListener('ended', this.onEnded, { signal: this.abort.signal });
+        v.addEventListener('error', this.onError, { signal: this.abort.signal });
+        v.addEventListener('loadstart', this.onLoadStart, { signal: this.abort.signal });
+        v.addEventListener('volumechange', this.onVolume, { signal: this.abort.signal });
+        for (const n of VIDEO_FULLSCREEN_EVENTS) v.addEventListener(n, this.onFullscreen, { signal: this.abort.signal });
+        for (const n of PIP_EVENTS) v.addEventListener(n, this.onPip, { signal: this.abort.signal });
+        for (const n of FULLSCREEN_EVENTS) document.addEventListener(n, this.onFullscreen, { signal: this.abort.signal });
         this.lastVolumeKey = volumeKey(v);
-        ctx.hostEl.addEventListener('hp:error', this.onPlayerError);
-        ctx.hostEl.addEventListener('hp:adstart', this.onAdStart);
-        ctx.hostEl.addEventListener('hp:adend', this.onAdEnd);
-        window.addEventListener('pagehide', this.onPageHide);
-        document.addEventListener('visibilitychange', this.onVisibility);
+        ctx.hostEl.addEventListener('hp:error', this.onPlayerError, { signal: this.abort.signal });
+        ctx.hostEl.addEventListener('hp:adstart', this.onAdStart, { signal: this.abort.signal });
+        ctx.hostEl.addEventListener('hp:adend', this.onAdEnd, { signal: this.abort.signal });
+        window.addEventListener('pagehide', this.onPageHide, { signal: this.abort.signal });
+        document.addEventListener('visibilitychange', this.onVisibility, { signal: this.abort.signal });
         this.timer = setInterval(this.onInterval, Math.max(1000, options.intervalMs ?? DEFAULT_INTERVAL_MS));
         this.srcAtStart = ctx.currentSrc();
         this.sessionId = ctx.sessionId?.() ?? this.sessionId;
@@ -96,27 +98,8 @@ export class QoeTracker {
 
     destroy(): void {
         this.endSession('destroy');
-        const v = this.ctx.videoEl;
-        v.removeEventListener('play', this.onPlay);
-        v.removeEventListener('playing', this.onPlaying);
-        v.removeEventListener('pause', this.onPause);
-        v.removeEventListener('waiting', this.onWaiting);
-        v.removeEventListener('seeking', this.onSeeking);
-        v.removeEventListener('seeked', this.onSeeked);
-        v.removeEventListener('timeupdate', this.onTimeUpdate);
-        v.removeEventListener('ended', this.onEnded);
-        v.removeEventListener('error', this.onError);
-        v.removeEventListener('loadstart', this.onLoadStart);
-        v.removeEventListener('volumechange', this.onVolume);
-        for (const n of VIDEO_FULLSCREEN_EVENTS) v.removeEventListener(n, this.onFullscreen);
-        for (const n of PIP_EVENTS) v.removeEventListener(n, this.onPip);
-        for (const n of FULLSCREEN_EVENTS) document.removeEventListener(n, this.onFullscreen);
+        this.abort.abort();
         if (this.volumeTimer) clearTimeout(this.volumeTimer);
-        this.ctx.hostEl.removeEventListener('hp:error', this.onPlayerError);
-        this.ctx.hostEl.removeEventListener('hp:adstart', this.onAdStart);
-        this.ctx.hostEl.removeEventListener('hp:adend', this.onAdEnd);
-        window.removeEventListener('pagehide', this.onPageHide);
-        document.removeEventListener('visibilitychange', this.onVisibility);
         if (this.timer) clearInterval(this.timer);
         this.timer = null;
     }

@@ -65,27 +65,25 @@ export class ContextMenu {
         this.el.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
 
         // Menünün o anki belgesi (Document PiP penceresinde olabilir).
-        const doc = (this.doc = this.el.ownerDocument);
+        const doc = this.el.ownerDocument;
         const win = doc.defaultView ?? window;
-        doc.addEventListener('pointerdown', this.onOutside, true);
-        doc.addEventListener('keydown', this.onKeyDown, true);
-        win.addEventListener('blur', this.close);
-        win.addEventListener('resize', this.close);
-        win.addEventListener('scroll', this.close, true);
+        this.ac?.abort();
+        const signal = (this.ac = new AbortController()).signal;
+        doc.addEventListener('pointerdown', this.onOutside, { capture: true, signal });
+        doc.addEventListener('keydown', this.onKeyDown, { capture: true, signal });
+        win.addEventListener('blur', this.close, { signal });
+        win.addEventListener('resize', this.close, { signal });
+        win.addEventListener('scroll', this.close, { capture: true, signal });
     }
 
-    private doc: Document = document;
+    private ac: AbortController | null = null;
 
     readonly close = (): void => {
         if (!this.open) return;
         this.open = false;
         this.el.removeAttribute('data-open');
-        const win = this.doc.defaultView ?? window;
-        this.doc.removeEventListener('pointerdown', this.onOutside, true);
-        this.doc.removeEventListener('keydown', this.onKeyDown, true);
-        win.removeEventListener('blur', this.close);
-        win.removeEventListener('resize', this.close);
-        win.removeEventListener('scroll', this.close, true);
+        this.ac?.abort();
+        this.ac = null;
     };
 
     private readonly onOutside = (e: PointerEvent): void => {

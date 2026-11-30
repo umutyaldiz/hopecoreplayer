@@ -47,6 +47,7 @@ export class Interactive {
     private active: { entry: Entry; el: HTMLElement; shownAt: number; pausedByUs: boolean; answered: boolean } | null = null;
     private markers: HTMLElement[] = [];
     private closeTimer: ReturnType<typeof setTimeout> | null = null;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: InteractivePlayerContext,
@@ -55,11 +56,12 @@ export class Interactive {
         adoptStyle(ctx.overlayEl, 'interactive', css);
         this.entries = options.items.map((item, i) => ({ item, id: item.id ?? `i${i}`, done: false }));
         const v = ctx.videoEl;
-        v.addEventListener('timeupdate', this.onTime);
-        v.addEventListener('seeked', this.onSeeked);
-        v.addEventListener('loadedmetadata', this.drawMarkers);
-        v.addEventListener('emptied', this.onEmptied);
-        ctx.hostEl.addEventListener('hp:adstart', this.onAdStart);
+        const { signal } = this.abort;
+        v.addEventListener('timeupdate', this.onTime, { signal });
+        v.addEventListener('seeked', this.onSeeked, { signal });
+        v.addEventListener('loadedmetadata', this.drawMarkers, { signal });
+        v.addEventListener('emptied', this.onEmptied, { signal });
+        ctx.hostEl.addEventListener('hp:adstart', this.onAdStart, { signal });
         if (v.readyState >= 1) this.drawMarkers();
     }
 
@@ -74,12 +76,7 @@ export class Interactive {
     }
 
     destroy(): void {
-        const v = this.ctx.videoEl;
-        v.removeEventListener('timeupdate', this.onTime);
-        v.removeEventListener('seeked', this.onSeeked);
-        v.removeEventListener('loadedmetadata', this.drawMarkers);
-        v.removeEventListener('emptied', this.onEmptied);
-        this.ctx.hostEl.removeEventListener('hp:adstart', this.onAdStart);
+        this.abort.abort();
         this.hide(null);
         for (const m of this.markers) m.remove();
         this.markers = [];

@@ -42,9 +42,9 @@ export function enableDock(
 ): () => void {
     adoptStyle(mount, 'sticky-dock', css);
     const off: Array<() => void> = [];
+    const ac = new AbortController();
     const on = <K extends keyof HTMLElementEventMap>(el: HTMLElement, type: K, fn: (e: HTMLElementEventMap[K]) => void, opt?: AddEventListenerOptions): void => {
-        el.addEventListener(type, fn as EventListener, opt);
-        off.push(() => el.removeEventListener(type, fn as EventListener, opt));
+        el.addEventListener(type, fn as EventListener, { ...opt, signal: ac.signal });
     };
     const save = (key: string, value: string): void => {
         if (o.remember) storageSet(key, value);
@@ -61,11 +61,15 @@ export function enableDock(
         let start: { x: number; y: number; left: number; top: number; id: number } | null = null;
         let dragging = false;
         // Hızlı harekette imleç player'dan çıkabilir — basılınca hareketler pencereden dinlenir.
+        let tracking: AbortController | null = null;
         const track = (add: boolean): void => {
-            const f = add ? addEventListener : removeEventListener;
-            f('pointermove', move as EventListener);
-            f('pointerup', end as EventListener);
-            f('pointercancel', end as EventListener);
+            tracking?.abort();
+            tracking = add ? new AbortController() : null;
+            if (!tracking) return;
+            const signal = tracking.signal;
+            addEventListener('pointermove', move as EventListener, { signal });
+            addEventListener('pointerup', end as EventListener, { signal });
+            addEventListener('pointercancel', end as EventListener, { signal });
         };
         on(host, 'pointerdown', (e) => {
             if (e.button !== 0 || !e.isPrimary) return;
@@ -169,6 +173,7 @@ export function enableDock(
     }
 
     return () => {
+        ac.abort();
         for (const f of off) f();
         for (const a of ['data-sticky-draggable', 'data-sticky-resizable', 'data-sticky-drag', 'data-sticky-resizing', 'data-sticky-w']) host.removeAttribute(a);
         for (const p of ['--hp-sticky-w', '--hp-sticky-x', '--hp-sticky-y']) host.style.removeProperty(p);

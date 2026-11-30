@@ -50,6 +50,7 @@ export class VolumePanel {
     private orientation: VolumeOrientation = 'horizontal';
     private dragging = false;
     private hideTimer: ReturnType<typeof setTimeout> | null = null;
+    private readonly abort = new AbortController();
     /** Son çizilen seviye — değişince ikon "atar". */
     private lastLevel: number | null = null;
     private bump = false;
@@ -117,16 +118,18 @@ export class VolumePanel {
         this.button.addEventListener('click', this.onToggleMute);
         this.slider.addEventListener('pointerdown', this.onSliderPointerDown);
         this.slider.addEventListener('keydown', this.onSliderKeyDown);
-        this.el.addEventListener('mouseenter', this.openNow);
-        this.el.addEventListener('mouseleave', this.scheduleHide);
-        this.el.addEventListener('focusin', this.openNow);
-        this.el.addEventListener('focusout', this.scheduleHide);
+        const signal = this.abort.signal;
+        const o = { signal };
+        this.el.addEventListener('mouseenter', this.openNow, o);
+        this.el.addEventListener('mouseleave', this.scheduleHide, o);
+        this.el.addEventListener('focusin', this.openNow, o);
+        this.el.addEventListener('focusout', this.scheduleHide, o);
         // Buton VEYA panelin üzerindeyken tekerlek/trackpad ile ses ayarı —
         // sayfanın kendisinin kaymasını önlemek için preventDefault.
-        this.el.addEventListener('wheel', this.onWheel, { passive: false });
-        video.addEventListener('volumechange', this.render);
-        video.addEventListener('play', this.render);
-        video.addEventListener('pause', this.render);
+        this.el.addEventListener('wheel', this.onWheel, { passive: false, signal });
+        video.addEventListener('volumechange', this.render, o);
+        video.addEventListener('play', this.render, o);
+        video.addEventListener('pause', this.render, o);
 
         this.setOrientation('horizontal');
     }
@@ -356,14 +359,7 @@ export class VolumePanel {
     destroy(): void {
         if (this.hideTimer) clearTimeout(this.hideTimer);
         if (this.waveTimer) clearTimeout(this.waveTimer);
-        this.el.removeEventListener('mouseenter', this.openNow);
-        this.el.removeEventListener('mouseleave', this.scheduleHide);
-        this.el.removeEventListener('focusin', this.openNow);
-        this.el.removeEventListener('focusout', this.scheduleHide);
-        this.el.removeEventListener('wheel', this.onWheel);
-        this.video.removeEventListener('volumechange', this.render);
-        this.video.removeEventListener('play', this.render);
-        this.video.removeEventListener('pause', this.render);
+        this.abort.abort();
         this.unmuteBadge.remove();
     }
 }

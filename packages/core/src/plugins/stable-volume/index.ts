@@ -20,6 +20,7 @@ const KEY = 'stable-volume';
 export class StableVolume {
     private on: boolean;
     private graph: MediaAudioGraph | null = null;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: StableVolumeContext,
@@ -28,7 +29,7 @@ export class StableVolume {
         const saved = storageGet(STORE);
         this.on = saved === '1' || (saved !== '0' && !!options.default);
         // Kaynak belli olmadan grafik kurulmaz (CORS'suz kaynakta ses kısılırdı).
-        ctx.videoEl.addEventListener('loadedmetadata', this.apply);
+        ctx.videoEl.addEventListener('loadedmetadata', this.apply, { signal: this.abort.signal });
         this.register();
         this.apply();
     }
@@ -70,7 +71,7 @@ export class StableVolume {
     }
 
     destroy(): void {
-        this.ctx.videoEl.removeEventListener('loadedmetadata', this.apply);
+        this.abort.abort();
         // Grafik geri alınamaz — kompresörden çıkarılır, ses doğrudan akar.
         if (this.graph) setStableVolume(this.graph, false);
         this.ctx.unregisterToggle(KEY);

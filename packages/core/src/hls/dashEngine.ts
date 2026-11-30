@@ -61,6 +61,7 @@ export class DashEngine {
     private copied = -1;
     private readonly video: HTMLVideoElement;
     private scte35Cleanup: (() => void) | null = null;
+    private readonly abort = new AbortController();
 
     constructor(
         video: HTMLVideoElement,
@@ -79,8 +80,9 @@ export class DashEngine {
         const player = MediaPlayer().create();
         this.player = player;
         this.video = video;
-        video.addEventListener('timeupdate', this.syncCues);
-        video.textTracks.addEventListener('addtrack', this.syncCues);
+        const o = { signal: this.abort.signal };
+        video.addEventListener('timeupdate', this.syncCues, o);
+        video.textTracks.addEventListener('addtrack', this.syncCues, o);
         player.updateSettings({ streaming: { text: { defaultEnabled: false } } });
         if (options.cmcd) {
             player.updateSettings({ streaming: { cmcd: { enabled: true, sid: options.cmcd.sessionId, cid: options.cmcd.contentId ?? null, mode: options.cmcd.mode ?? 'query' } } });
@@ -271,10 +273,9 @@ export class DashEngine {
 
     destroy(): void {
         this.scte35Cleanup?.();
-        this.video.removeEventListener('timeupdate', this.syncCues);
+        this.abort.abort();
         this.resize?.disconnect();
         if (this.cueTimer) clearInterval(this.cueTimer);
-        this.video.textTracks.removeEventListener('addtrack', this.syncCues);
         try {
             this.player.destroy();
         } catch {

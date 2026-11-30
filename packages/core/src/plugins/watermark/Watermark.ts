@@ -26,6 +26,7 @@ export class Watermark {
     private observer: MutationObserver | null = null;
     private pos: [number, number] = [50, 45];
     private destroyed = false;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: WatermarkPlayerContext,
@@ -39,9 +40,10 @@ export class Watermark {
         ctx.overlayEl.appendChild(this.el);
         const every = options.moveEvery ?? 15;
         if (every > 0) this.timer = setInterval(() => this.place(false), every * 1000);
-        ctx.videoEl.addEventListener('play', this.sync);
-        ctx.videoEl.addEventListener('playing', this.sync);
-        ctx.videoEl.addEventListener('pause', this.sync);
+        const signal = this.abort.signal;
+        ctx.videoEl.addEventListener('play', this.sync, { signal });
+        ctx.videoEl.addEventListener('playing', this.sync, { signal });
+        ctx.videoEl.addEventListener('pause', this.sync, { signal });
         this.watch();
     }
 
@@ -54,9 +56,7 @@ export class Watermark {
         this.destroyed = true;
         this.observer?.disconnect();
         if (this.timer) clearInterval(this.timer);
-        this.ctx.videoEl.removeEventListener('play', this.sync);
-        this.ctx.videoEl.removeEventListener('playing', this.sync);
-        this.ctx.videoEl.removeEventListener('pause', this.sync);
+        this.abort.abort();
         this.el.remove();
     }
 

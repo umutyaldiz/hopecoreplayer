@@ -17,6 +17,7 @@ export class LoopSection {
     loopStart: number | null = null;
     loopEnd: number | null = null;
     active = false;
+    private ac: AbortController | null = null;
 
     constructor(
         private readonly video: HTMLVideoElement,
@@ -59,7 +60,8 @@ export class LoopSection {
         this.active = false;
         this.loopStart = null;
         this.loopEnd = null;
-        this.video.removeEventListener('timeupdate', this.onTimeUpdate);
+        this.ac?.abort();
+        this.ac = null;
         this.markers.clearMarkers();
     }
 
@@ -78,8 +80,9 @@ export class LoopSection {
 
     private activate(): void {
         this.active = true;
-        this.video.removeEventListener('timeupdate', this.onTimeUpdate);
-        this.video.addEventListener('timeupdate', this.onTimeUpdate);
+        this.ac?.abort();
+        this.ac = new AbortController();
+        this.video.addEventListener('timeupdate', this.onTimeUpdate, { signal: this.ac.signal });
     }
 
     private readonly onTimeUpdate = (): void => {

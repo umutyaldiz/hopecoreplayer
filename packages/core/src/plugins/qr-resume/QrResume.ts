@@ -20,6 +20,7 @@ export class QrResume {
     private seekTimeout: ReturnType<typeof setTimeout> | null = null;
     private pauseTimeout: ReturnType<typeof setTimeout> | null = null;
     private readonly paramName: string;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: QrResumePlayerContext,
@@ -29,11 +30,12 @@ export class QrResume {
 
         this.applyResumeFromUrl();
 
-        ctx.videoEl.addEventListener('play', this.onPlay);
-        ctx.videoEl.addEventListener('ended', this.onPlay);
-        ctx.videoEl.addEventListener('seeking', this.onSeeking);
-        ctx.videoEl.addEventListener('seeked', this.onSeeked);
-        ctx.videoEl.addEventListener('pause', this.onPause);
+        const signal = this.abort.signal;
+        ctx.videoEl.addEventListener('play', this.onPlay, { signal });
+        ctx.videoEl.addEventListener('ended', this.onPlay, { signal });
+        ctx.videoEl.addEventListener('seeking', this.onSeeking, { signal });
+        ctx.videoEl.addEventListener('seeked', this.onSeeked, { signal });
+        ctx.videoEl.addEventListener('pause', this.onPause, { signal });
     }
 
     /** Dışarıdan (ör. entegratörün kendi "telefonuna gönder" butonu, ya da docs demo'sundaki test butonu) manuel olarak göstermek için — "kaldığın yerden devam et" otomatik tetiklenme kuralları (minElapsed/minRemaining) BURADA uygulanmaz, çağıran taraf bilinçli olarak gösteriyor demektir. */
@@ -60,11 +62,7 @@ export class QrResume {
     }
 
     destroy(): void {
-        this.ctx.videoEl.removeEventListener('play', this.onPlay);
-        this.ctx.videoEl.removeEventListener('ended', this.onPlay);
-        this.ctx.videoEl.removeEventListener('seeking', this.onSeeking);
-        this.ctx.videoEl.removeEventListener('seeked', this.onSeeked);
-        this.ctx.videoEl.removeEventListener('pause', this.onPause);
+        this.abort.abort();
         if (this.seekTimeout) clearTimeout(this.seekTimeout);
         if (this.pauseTimeout) clearTimeout(this.pauseTimeout);
         this.remove();

@@ -34,6 +34,7 @@ export class Paywall {
     private lastTime = 0;
     private wall: HTMLElement | null = null;
     private badge: HTMLElement | null = null;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: PaywallPlayerContext,
@@ -42,10 +43,11 @@ export class Paywall {
         adoptStyle(ctx.overlayEl, 'paywall', css);
         this.unlocked = !!options.unlocked;
         const v = ctx.videoEl;
-        v.addEventListener('timeupdate', this.check);
-        v.addEventListener('seeking', this.onSeeking);
-        v.addEventListener('play', this.onPlay);
-        v.addEventListener('loadedmetadata', this.check);
+        const signal = this.abort.signal;
+        v.addEventListener('timeupdate', this.check, { signal });
+        v.addEventListener('seeking', this.onSeeking, { signal });
+        v.addEventListener('play', this.onPlay, { signal });
+        v.addEventListener('loadedmetadata', this.check, { signal });
         if (options.badge !== false && !this.unlocked) {
             const b = document.createElement('div');
             b.className = 'hp-paywall-badge';
@@ -89,11 +91,7 @@ export class Paywall {
     }
 
     destroy(): void {
-        const v = this.ctx.videoEl;
-        v.removeEventListener('timeupdate', this.check);
-        v.removeEventListener('seeking', this.onSeeking);
-        v.removeEventListener('play', this.onPlay);
-        v.removeEventListener('loadedmetadata', this.check);
+        this.abort.abort();
         this.hideWall();
         this.badge?.remove();
         this.badge = null;

@@ -21,6 +21,7 @@ export class GestureControls {
     private holdTimeout: ReturnType<typeof setTimeout> | null = null;
     private holdInterval: ReturnType<typeof setInterval> | null = null;
     private wasPaused = false;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: GesturePlayerContext,
@@ -39,12 +40,13 @@ export class GestureControls {
             'hp:bg-black/30 hp:text-white hp:text-xl hp:font-semibold hp:pointer-events-none';
         ctx.overlayContainerEl.appendChild(this.overlayEl);
 
-        ctx.videoEl.addEventListener('touchstart', this.onPressStart, { passive: false });
-        ctx.videoEl.addEventListener('touchend', this.onPressEnd);
-        ctx.videoEl.addEventListener('touchcancel', this.onPressLeave);
-        ctx.videoEl.addEventListener('mousedown', this.onPressStart);
-        ctx.videoEl.addEventListener('mouseup', this.onPressEnd);
-        ctx.videoEl.addEventListener('mouseleave', this.onPressLeave);
+        const signal = this.abort.signal;
+        ctx.videoEl.addEventListener('touchstart', this.onPressStart, { passive: false, signal });
+        ctx.videoEl.addEventListener('touchend', this.onPressEnd, { signal });
+        ctx.videoEl.addEventListener('touchcancel', this.onPressLeave, { signal });
+        ctx.videoEl.addEventListener('mousedown', this.onPressStart, { signal });
+        ctx.videoEl.addEventListener('mouseup', this.onPressEnd, { signal });
+        ctx.videoEl.addEventListener('mouseleave', this.onPressLeave, { signal });
     }
 
     /** HopePlayerElement'in kendi "ekrana tıkla → oynat/duraklat" tetikleyicisinin bir hold sırasında devre dışı kalması için — tek doğruluk kaynağı burası, ayrı bir zamanlayıcı tekrarlanmıyor. */
@@ -53,12 +55,7 @@ export class GestureControls {
     }
 
     destroy(): void {
-        this.ctx.videoEl.removeEventListener('touchstart', this.onPressStart);
-        this.ctx.videoEl.removeEventListener('touchend', this.onPressEnd);
-        this.ctx.videoEl.removeEventListener('touchcancel', this.onPressLeave);
-        this.ctx.videoEl.removeEventListener('mousedown', this.onPressStart);
-        this.ctx.videoEl.removeEventListener('mouseup', this.onPressEnd);
-        this.ctx.videoEl.removeEventListener('mouseleave', this.onPressLeave);
+        this.abort.abort();
         if (this.holdTimeout) clearTimeout(this.holdTimeout);
         if (this.holdInterval) clearInterval(this.holdInterval);
         this.overlayEl.remove();

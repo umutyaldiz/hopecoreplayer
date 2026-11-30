@@ -104,16 +104,18 @@ export class KeyboardController {
     private frameSamples: number[] = [];
     private lastMediaTime = -1;
     private frameCb: number | null = null;
+    private readonly abort = new AbortController();
 
     constructor(host: HTMLElement, video: HTMLVideoElement, toggleFullscreen: () => void) {
         this.host = host;
         this.video = video;
         this.toggleFullscreen = toggleFullscreen;
-        this.host.addEventListener('keydown', this.onKeyDown);
-        this.host.addEventListener('pointerdown', this.markActive);
-        this.host.addEventListener('focusin', this.markActive);
-        video.addEventListener('playing', this.measure);
-        video.addEventListener('loadstart', this.resetFrame);
+        const o = { signal: this.abort.signal };
+        this.host.addEventListener('keydown', this.onKeyDown, o);
+        this.host.addEventListener('pointerdown', this.markActive, o);
+        this.host.addEventListener('focusin', this.markActive, o);
+        video.addEventListener('playing', this.measure, o);
+        video.addEventListener('loadstart', this.resetFrame, o);
         this.setHotkeys(undefined);
     }
 
@@ -274,11 +276,7 @@ export class KeyboardController {
     destroy(): void {
         this.setGlobal(false);
         if (lastActive === this) lastActive = null;
-        this.host.removeEventListener('keydown', this.onKeyDown);
-        this.host.removeEventListener('pointerdown', this.markActive);
-        this.host.removeEventListener('focusin', this.markActive);
-        this.video.removeEventListener('playing', this.measure);
-        this.video.removeEventListener('loadstart', this.resetFrame);
+        this.abort.abort();
         if (this.frameCb !== null) (this.video as FrameVideo).cancelVideoFrameCallback?.(this.frameCb);
     }
 }

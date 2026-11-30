@@ -146,6 +146,7 @@ export class SettingsMenu {
     /** Menü açılıp kapanınca — HopePlayerElement açıkken kontrolleri otomatik gizlemez. */
     onOpenChange: ((open: boolean) => void) | null = null;
     private readonly panelObserver: MutationObserver;
+    private readonly abort = new AbortController();
     /** @internal */
     currentPanel: PanelId = 'main';
     private submenus: SettingsSubmenuDef[] = [];
@@ -174,7 +175,7 @@ export class SettingsMenu {
         this.badge.setAttribute('part', 'quality-badge');
         this.badge.setAttribute('aria-hidden', 'true');
         this.badge.hidden = true;
-        for (const ev of ['resize', 'loadedmetadata', 'emptied']) video.addEventListener(ev, this.updateBadge);
+        for (const ev of ['resize', 'loadedmetadata', 'emptied']) video.addEventListener(ev, this.updateBadge, { signal: this.abort.signal });
 
         this.panel = document.createElement('div');
         this.panel.className =
@@ -209,7 +210,7 @@ export class SettingsMenu {
             e.stopPropagation();
             this.toggle();
         });
-        document.addEventListener('click', this.onDocumentClick, true);
+        document.addEventListener('click', this.onDocumentClick, { capture: true, signal: this.abort.signal });
 
         this.renderMain();
     }
@@ -633,8 +634,7 @@ export class SettingsMenu {
     }
 
     destroy(): void {
-        document.removeEventListener('click', this.onDocumentClick, true);
-        for (const ev of ['resize', 'loadedmetadata', 'emptied']) this.video.removeEventListener(ev, this.updateBadge);
+        this.abort.abort();
         this.panelObserver.disconnect();
         this.quickObserver.disconnect();
     }

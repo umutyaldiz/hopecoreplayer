@@ -65,6 +65,7 @@ export class Heatmap {
     private readonly base: SVGPathElement;
     private readonly played: SVGPathElement;
     private destroyed = false;
+    private readonly abort = new AbortController();
     /** Tepe noktası: görünmez işaret — üzerine gelince "En çok izlenen an · 1:23". */
     private peak: HTMLElement | null = null;
 
@@ -88,15 +89,16 @@ export class Heatmap {
         el.hidden = true;
         ctx.seekBar.el.prepend(el);
 
-        ctx.videoEl.addEventListener('timeupdate', this.onTime);
-        ctx.videoEl.addEventListener('seeking', this.onTime);
+        const signal = this.abort.signal;
+        ctx.videoEl.addEventListener('timeupdate', this.onTime, { signal });
+        ctx.videoEl.addEventListener('seeking', this.onTime, { signal });
         // Oynarken her karede güncellenir — seek bar'daki ilerleme gibi akıcı.
-        ctx.videoEl.addEventListener('play', this.startLoop);
-        ctx.videoEl.addEventListener('pause', this.stopLoop);
-        ctx.videoEl.addEventListener('ended', this.stopLoop);
+        ctx.videoEl.addEventListener('play', this.startLoop, { signal });
+        ctx.videoEl.addEventListener('pause', this.stopLoop, { signal });
+        ctx.videoEl.addEventListener('ended', this.stopLoop, { signal });
         if (!ctx.videoEl.paused) this.startLoop();
-        ctx.videoEl.addEventListener('durationchange', this.onDuration);
-        ctx.videoEl.addEventListener('loadedmetadata', this.onDuration);
+        ctx.videoEl.addEventListener('durationchange', this.onDuration, { signal });
+        ctx.videoEl.addEventListener('loadedmetadata', this.onDuration, { signal });
 
         if (options.data?.length) this.setData(options.data);
         else if (options.src) void this.fetchData(options.src);
@@ -115,15 +117,8 @@ export class Heatmap {
 
     destroy(): void {
         this.destroyed = true;
-        const v = this.ctx.videoEl;
-        v.removeEventListener('timeupdate', this.onTime);
-        v.removeEventListener('seeking', this.onTime);
-        v.removeEventListener('durationchange', this.onDuration);
-        v.removeEventListener('loadedmetadata', this.onDuration);
+        this.abort.abort();
         this.peak?.remove();
-        v.removeEventListener('play', this.startLoop);
-        v.removeEventListener('pause', this.stopLoop);
-        v.removeEventListener('ended', this.stopLoop);
         this.stopLoop();
         this.el.remove();
     }

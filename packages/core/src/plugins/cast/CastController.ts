@@ -73,6 +73,7 @@ export class CastController {
     private savedAutoplay = false;
     private airplayActive = false;
     private destroyed = false;
+    private readonly abort = new AbortController();
     private remoteWatchId: number | null = null;
 
     constructor(
@@ -437,7 +438,7 @@ export class CastController {
             const available = e.availability === 'available';
             btn.hidden = !available || !this.options.airplay;
             if (!this.airplayActive) this.emit(available ? 'available' : 'unavailable', 'airplay');
-        }) as EventListener);
+        }) as EventListener, { signal: this.abort.signal });
         v.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', () => {
             const on = !!v.webkitCurrentPlaybackTargetIsWireless;
             if (on === this.airplayActive) return;
@@ -446,7 +447,7 @@ export class CastController {
             if (on) this.showOverlay(this.ctx.i18n.airplayPlaying);
             else this.hideOverlay();
             this.emit(on ? 'connected' : 'disconnected', 'airplay');
-        });
+        }, { signal: this.abort.signal });
     }
 
     // ── Remote Playback API ─────────────────────────────────────────────────
@@ -473,17 +474,17 @@ export class CastController {
             })
             .then((id) => (this.remoteWatchId = id))
             .catch(() => (btn.hidden = true));
-        remote.addEventListener('connecting', () => this.emit('connecting', 'remote'));
+        remote.addEventListener('connecting', () => this.emit('connecting', 'remote'), { signal: this.abort.signal });
         remote.addEventListener('connect', () => {
             btn.setAttribute('aria-pressed', 'true');
             this.showOverlay(this.ctx.i18n.castPlayingOn.replace('{device}', this.ctx.i18n.castDeviceFallback));
             this.emit('connected', 'remote');
-        });
+        }, { signal: this.abort.signal });
         remote.addEventListener('disconnect', () => {
             btn.setAttribute('aria-pressed', 'false');
             this.hideOverlay();
             this.emit('disconnected', 'remote');
-        });
+        }, { signal: this.abort.signal });
     }
 
     // ── "TV'de oynatılıyor" katmanı ─────────────────────────────────────────
@@ -530,6 +531,7 @@ export class CastController {
             this.detach();
         }
         if (requester === this) requester = null;
+        this.abort.abort();
         if (this.context && this.api) {
             const types = this.api.framework.CastContextEventType;
             this.context.removeEventListener(types.CAST_STATE_CHANGED, this.onCastState);

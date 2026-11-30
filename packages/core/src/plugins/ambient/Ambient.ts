@@ -40,6 +40,7 @@ export class Ambient {
     private inView = true;
     private lowBattery = false;
     private battery: BatteryLike | null = null;
+    private readonly abort = new AbortController();
     private readonly io: IntersectionObserver | null;
     private readonly ro: ResizeObserver | null;
     private readonly root: HTMLElement;
@@ -69,16 +70,17 @@ export class Ambient {
         this.setOptions(options);
 
         const v = ctx.videoEl;
-        v.addEventListener('play', this.onPlay);
-        v.addEventListener('pause', this.stop);
-        v.addEventListener('ended', this.stop);
-        v.addEventListener('loadeddata', this.drawQuick);
-        v.addEventListener('seeked', this.drawQuick);
-        v.addEventListener('emptied', this.clear);
-        document.addEventListener('visibilitychange', this.onPlay);
-        document.addEventListener('fullscreenchange', this.onPlay);
-        document.addEventListener('webkitfullscreenchange', this.onPlay);
-        v.addEventListener('webkitendfullscreen', this.onPlay);
+        const { signal } = this.abort;
+        v.addEventListener('play', this.onPlay, { signal });
+        v.addEventListener('pause', this.stop, { signal });
+        v.addEventListener('ended', this.stop, { signal });
+        v.addEventListener('loadeddata', this.drawQuick, { signal });
+        v.addEventListener('seeked', this.drawQuick, { signal });
+        v.addEventListener('emptied', this.clear, { signal });
+        document.addEventListener('visibilitychange', this.onPlay, { signal });
+        document.addEventListener('fullscreenchange', this.onPlay, { signal });
+        document.addEventListener('webkitfullscreenchange', this.onPlay, { signal });
+        v.addEventListener('webkitendfullscreen', this.onPlay, { signal });
         this.io = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(this.onIntersect) : null;
         this.io?.observe(ctx.hostEl);
         this.ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(this.fit) : null;
@@ -176,8 +178,8 @@ export class Ambient {
             .then((b) => {
                 if (!this.layer.isConnected) return;
                 this.battery = b;
-                b.addEventListener('levelchange', this.onBattery);
-                b.addEventListener('chargingchange', this.onBattery);
+                b.addEventListener('levelchange', this.onBattery, { signal: this.abort.signal });
+                b.addEventListener('chargingchange', this.onBattery, { signal: this.abort.signal });
                 this.onBattery();
             })
             .catch(() => {});
@@ -278,19 +280,7 @@ export class Ambient {
         this.stop();
         this.ctx.unregisterToggle(TOGGLE_KEY);
         this.anim?.cancel();
-        const v = this.ctx.videoEl;
-        v.removeEventListener('play', this.onPlay);
-        v.removeEventListener('pause', this.stop);
-        v.removeEventListener('ended', this.stop);
-        v.removeEventListener('loadeddata', this.drawQuick);
-        v.removeEventListener('seeked', this.drawQuick);
-        v.removeEventListener('emptied', this.clear);
-        document.removeEventListener('visibilitychange', this.onPlay);
-        document.removeEventListener('fullscreenchange', this.onPlay);
-        document.removeEventListener('webkitfullscreenchange', this.onPlay);
-        v.removeEventListener('webkitendfullscreen', this.onPlay);
-        this.battery?.removeEventListener('levelchange', this.onBattery);
-        this.battery?.removeEventListener('chargingchange', this.onBattery);
+        this.abort.abort();
         this.io?.disconnect();
         this.ro?.disconnect();
         this.layer.remove();

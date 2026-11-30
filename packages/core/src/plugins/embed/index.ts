@@ -177,6 +177,7 @@ export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () =>
     /** Sürücünün bildirdiği olaylar. */
     const on = {
         ready(duration: number, width?: number, height?: number): void {
+            if (!driver) return; // hazır olmadan kaldırıldı
             if (Number.isFinite(duration) && duration > 0) st.duration = duration;
             if (width && height) [st.width, st.height] = [width, height];
             st.readyState = 4;

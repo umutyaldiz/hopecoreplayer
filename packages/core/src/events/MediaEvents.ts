@@ -19,6 +19,7 @@ export class MediaEvents {
     private seekFrom: number | null = null;
     private buffering = false;
     private chapter = -1;
+    private ac: AbortController | null = null;
 
     constructor(
         private readonly host: HTMLElement,
@@ -111,27 +112,21 @@ export class MediaEvents {
 
     attach(): void {
         const v = this.video;
-        v.addEventListener('timeupdate', this.onTime);
-        v.addEventListener('volumechange', this.onVolume);
-        v.addEventListener('seeking', this.onSeeking);
-        v.addEventListener('seeked', this.onSeeked);
-        v.addEventListener('waiting', this.onWaiting);
-        v.addEventListener('playing', this.onPlaying);
-        v.addEventListener('pause', this.onPlaying);
-        v.addEventListener('loadedmetadata', this.onMeta);
-        v.addEventListener('emptied', this.onEmptied);
+        this.ac?.abort();
+        const o = { signal: (this.ac = new AbortController()).signal };
+        v.addEventListener('timeupdate', this.onTime, o);
+        v.addEventListener('volumechange', this.onVolume, o);
+        v.addEventListener('seeking', this.onSeeking, o);
+        v.addEventListener('seeked', this.onSeeked, o);
+        v.addEventListener('waiting', this.onWaiting, o);
+        v.addEventListener('playing', this.onPlaying, o);
+        v.addEventListener('pause', this.onPlaying, o);
+        v.addEventListener('loadedmetadata', this.onMeta, o);
+        v.addEventListener('emptied', this.onEmptied, o);
     }
 
     detach(): void {
-        const v = this.video;
-        v.removeEventListener('timeupdate', this.onTime);
-        v.removeEventListener('volumechange', this.onVolume);
-        v.removeEventListener('seeking', this.onSeeking);
-        v.removeEventListener('seeked', this.onSeeked);
-        v.removeEventListener('waiting', this.onWaiting);
-        v.removeEventListener('playing', this.onPlaying);
-        v.removeEventListener('pause', this.onPlaying);
-        v.removeEventListener('loadedmetadata', this.onMeta);
-        v.removeEventListener('emptied', this.onEmptied);
+        this.ac?.abort();
+        this.ac = null;
     }
 }

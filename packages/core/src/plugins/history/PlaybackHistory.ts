@@ -57,6 +57,8 @@ export class PlaybackHistory {
     private readonly minWatched: number;
     private readonly endMargin: number;
 
+    private readonly abort = new AbortController();
+
     constructor(
         private readonly ctx: HistoryPlayerContext,
         private readonly options: HistoryOptions
@@ -68,39 +70,29 @@ export class PlaybackHistory {
         this.skipNextRestore = ctx.linkTimePresent;
 
         const v = ctx.videoEl;
+        const { signal } = this.abort;
         if (this.volume) {
             this.restoreVolume();
-            v.addEventListener('volumechange', this.saveVolume);
+            v.addEventListener('volumechange', this.saveVolume, { signal });
         }
         if (this.position) {
-            v.addEventListener('loadstart', this.onLoadStart);
-            v.addEventListener('loadedmetadata', this.onLoadedMetadata);
-            v.addEventListener('timeupdate', this.onTimeUpdate);
-            v.addEventListener('pause', this.savePosition);
-            v.addEventListener('seeked', this.savePosition);
-            v.addEventListener('ended', this.onEnded);
-            window.addEventListener('pagehide', this.savePosition);
-            document.addEventListener('visibilitychange', this.onVisibility);
-            ctx.hostEl.addEventListener('hp:adstart', this.onAdStart);
-            ctx.hostEl.addEventListener('hp:adend', this.onAdEnd);
+            v.addEventListener('loadstart', this.onLoadStart, { signal });
+            v.addEventListener('loadedmetadata', this.onLoadedMetadata, { signal });
+            v.addEventListener('timeupdate', this.onTimeUpdate, { signal });
+            v.addEventListener('pause', this.savePosition, { signal });
+            v.addEventListener('seeked', this.savePosition, { signal });
+            v.addEventListener('ended', this.onEnded, { signal });
+            window.addEventListener('pagehide', this.savePosition, { signal });
+            document.addEventListener('visibilitychange', this.onVisibility, { signal });
+            ctx.hostEl.addEventListener('hp:adstart', this.onAdStart, { signal });
+            ctx.hostEl.addEventListener('hp:adend', this.onAdEnd, { signal });
             if (v.readyState >= 1) this.onLoadedMetadata();
         }
     }
 
     destroy(): void {
-        const v = this.ctx.videoEl;
         this.savePosition();
-        v.removeEventListener('volumechange', this.saveVolume);
-        v.removeEventListener('loadstart', this.onLoadStart);
-        v.removeEventListener('loadedmetadata', this.onLoadedMetadata);
-        v.removeEventListener('timeupdate', this.onTimeUpdate);
-        v.removeEventListener('pause', this.savePosition);
-        v.removeEventListener('seeked', this.savePosition);
-        v.removeEventListener('ended', this.onEnded);
-        window.removeEventListener('pagehide', this.savePosition);
-        document.removeEventListener('visibilitychange', this.onVisibility);
-        this.ctx.hostEl.removeEventListener('hp:adstart', this.onAdStart);
-        this.ctx.hostEl.removeEventListener('hp:adend', this.onAdEnd);
+        this.abort.abort();
         this.hideNotice();
     }
 

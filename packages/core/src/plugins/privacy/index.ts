@@ -55,6 +55,8 @@ export function fromCookiebot(c: { preferences?: boolean; statistics?: boolean; 
  */
 export function connectPrivacy(o: PrivacyOptions, apply: Apply): { ready: Promise<void>; disconnect: () => void } {
     const cleanups: Array<() => void> = [];
+    const ac = new AbortController();
+    cleanups.push(() => ac.abort());
     let resolve!: () => void;
     const ready = new Promise<void>((r) => (resolve = r));
     const answer = (consent: PrivacyConsent, source: string): void => {
@@ -80,8 +82,7 @@ export function connectPrivacy(o: PrivacyOptions, apply: Apply): { ready: Promis
         read();
         // Yeni sürümler OneTrustGroupsUpdated, eskiler consent.onetrust yayar; OnConsentChanged + yoklama yedek.
         for (const ev of ['OneTrustGroupsUpdated', 'consent.onetrust']) {
-            window.addEventListener(ev, read);
-            cleanups.push(() => window.removeEventListener(ev, read));
+            window.addEventListener(ev, read, { signal: ac.signal });
         }
         try {
             window.OneTrust?.OnConsentChanged?.(read);
@@ -99,8 +100,7 @@ export function connectPrivacy(o: PrivacyOptions, apply: Apply): { ready: Promis
         };
         read();
         for (const ev of ['CookiebotOnConsentReady', 'CookiebotOnAccept', 'CookiebotOnDecline']) {
-            window.addEventListener(ev, read);
-            cleanups.push(() => window.removeEventListener(ev, read));
+            window.addEventListener(ev, read, { signal: ac.signal });
         }
     }
 

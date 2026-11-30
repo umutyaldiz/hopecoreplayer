@@ -28,14 +28,16 @@ export class SmoothTime {
     /** Sürmekte olan sarmanın hedefi — sarma bitene kadar imleç bunda durur (ara değerler geri çekmesin). */
     private seekTo = -1;
     private readonly frames: boolean;
+    private readonly abort = new AbortController();
 
     constructor(video: HTMLMediaElement) {
         this.video = video as FrameVideo;
         this.frames = typeof this.video.requestVideoFrameCallback === 'function';
-        video.addEventListener('seeking', this.onSeeking);
+        const o = { signal: this.abort.signal };
+        video.addEventListener('seeking', this.onSeeking, o);
         if (!this.frames) return;
         this.handle = this.video.requestVideoFrameCallback!(this.onFrame);
-        video.addEventListener('play', this.onPlay);
+        video.addEventListener('play', this.onPlay, o);
     }
 
     private readonly onFrame = (now: number, meta: { mediaTime: number }): void => {
@@ -107,7 +109,6 @@ export class SmoothTime {
 
     destroy(): void {
         this.video.cancelVideoFrameCallback?.(this.handle);
-        this.video.removeEventListener('seeking', this.onSeeking);
-        this.video.removeEventListener('play', this.onPlay);
+        this.abort.abort();
     }
 }

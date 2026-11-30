@@ -38,6 +38,7 @@ export class SignLanguage {
     private button: HTMLButtonElement | null = null;
     private timer: ReturnType<typeof setInterval> | null = null;
     private loaded = false;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: SignLanguagePlayerContext,
@@ -70,11 +71,12 @@ export class SignLanguage {
         this.registerToggle();
 
         const v = ctx.videoEl;
-        v.addEventListener('play', this.onMainPlay);
-        v.addEventListener('pause', this.onMainPause);
-        v.addEventListener('seeked', this.resync);
-        v.addEventListener('ratechange', this.resync);
-        v.addEventListener('emptied', this.onMainPause);
+        const { signal } = this.abort;
+        v.addEventListener('play', this.onMainPlay, { signal });
+        v.addEventListener('pause', this.onMainPause, { signal });
+        v.addEventListener('seeked', this.resync, { signal });
+        v.addEventListener('ratechange', this.resync, { signal });
+        v.addEventListener('emptied', this.onMainPause, { signal });
         if (this.restore()) this.toggle(true, false);
     }
 
@@ -92,12 +94,7 @@ export class SignLanguage {
     }
 
     destroy(): void {
-        const v = this.ctx.videoEl;
-        v.removeEventListener('play', this.onMainPlay);
-        v.removeEventListener('pause', this.onMainPause);
-        v.removeEventListener('seeked', this.resync);
-        v.removeEventListener('ratechange', this.resync);
-        v.removeEventListener('emptied', this.onMainPause);
+        this.abort.abort();
         if (this.timer) clearInterval(this.timer);
         this.sign.pause();
         this.sign.removeAttribute('src');

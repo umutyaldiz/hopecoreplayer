@@ -10,18 +10,19 @@ export function enterBrowserFullscreen(host: HTMLElement, styleEl: Node, onExit:
     html.style.overflow = body.style.overflow = 'hidden';
     host.setAttribute('data-hp-fullscreen', '');
     let active = true;
+    const ac = new AbortController();
     const onKey = (e: KeyboardEvent): void => {
         if (e.key === 'Escape') exit();
     };
     const exit = (): void => {
         if (!active) return;
         active = false;
-        document.removeEventListener('keydown', onKey, true);
+        ac.abort();
         html.style.overflow = saved[0]!;
         body.style.overflow = saved[1]!;
         host.removeAttribute('data-hp-fullscreen');
         onExit();
     };
-    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('keydown', onKey, { capture: true, signal: ac.signal });
     return exit;
 }

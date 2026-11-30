@@ -39,6 +39,7 @@ export class Reactions {
     private lastTime = 0;
     private laneFreeAt: number[] = new Array<number>(LANES).fill(0);
     private onScreen = 0;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: ReactionsPlayerContext,
@@ -58,8 +59,8 @@ export class Reactions {
             this.button = btn;
         }
         this.registerToggle();
-        ctx.videoEl.addEventListener('timeupdate', this.onTime);
-        ctx.videoEl.addEventListener('seeking', this.onSeek);
+        ctx.videoEl.addEventListener('timeupdate', this.onTime, { signal: this.abort.signal });
+        ctx.videoEl.addEventListener('seeking', this.onSeek, { signal: this.abort.signal });
         this.lastTime = ctx.videoEl.currentTime;
     }
 
@@ -77,8 +78,7 @@ export class Reactions {
         this.button?.remove();
         this.layer.remove();
         this.ctx.unregisterToggle('reactions-comments');
-        this.ctx.videoEl.removeEventListener('timeupdate', this.onTime);
-        this.ctx.videoEl.removeEventListener('seeking', this.onSeek);
+        this.abort.abort();
     }
 
     private restore(): boolean {

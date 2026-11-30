@@ -24,6 +24,7 @@ export class TooltipController {
     private isOccluded: ((rect: DOMRect) => boolean) | null = null;
     /** Gösterim gecikmesi (SHOW_DELAY_MS) içinde bekleyen hedef — `currentTarget` yalnızca gerçekten gösterilince set ediliyor. */
     private pendingTarget: HTMLElement | null = null;
+    private readonly abort = new AbortController();
 
     constructor(private readonly mountEl: HTMLElement) {
         this.el = document.createElement('div');
@@ -43,23 +44,19 @@ export class TooltipController {
 
         mountEl.appendChild(this.el);
 
-        mountEl.addEventListener('mouseover', this.onMouseOver);
-        mountEl.addEventListener('mouseout', this.onMouseOut);
-        mountEl.addEventListener('focusin', this.onFocusIn);
-        mountEl.addEventListener('focusout', this.onFocusOut);
-        mountEl.addEventListener('pointerdown', this.hideNow);
-        mountEl.addEventListener('hp-tooltip-update', this.onUpdate);
+        const o = { signal: this.abort.signal };
+        mountEl.addEventListener('mouseover', this.onMouseOver, o);
+        mountEl.addEventListener('mouseout', this.onMouseOut, o);
+        mountEl.addEventListener('focusin', this.onFocusIn, o);
+        mountEl.addEventListener('focusout', this.onFocusOut, o);
+        mountEl.addEventListener('pointerdown', this.hideNow, o);
+        mountEl.addEventListener('hp-tooltip-update', this.onUpdate, o);
     }
 
     destroy(): void {
         if (this.showTimer) clearTimeout(this.showTimer);
         if (this.hideTimer) clearTimeout(this.hideTimer);
-        this.mountEl.removeEventListener('mouseover', this.onMouseOver);
-        this.mountEl.removeEventListener('mouseout', this.onMouseOut);
-        this.mountEl.removeEventListener('focusin', this.onFocusIn);
-        this.mountEl.removeEventListener('focusout', this.onFocusOut);
-        this.mountEl.removeEventListener('pointerdown', this.hideNow);
-        this.mountEl.removeEventListener('hp-tooltip-update', this.onUpdate);
+        this.abort.abort();
         this.el.remove();
     }
 

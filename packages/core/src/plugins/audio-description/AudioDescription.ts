@@ -32,6 +32,7 @@ export class AudioDescription {
     /** Betimlemeden önceki ses izi — kapatınca dönülür. */
     private previousTrack = -1;
     private source: 'stream' | 'file' | null = null;
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: AudioDescriptionContext,
@@ -45,8 +46,8 @@ export class AudioDescription {
         }
         this.enabled = saved === null ? !!options.default : saved === '1';
         const v = ctx.videoEl;
-        for (const ev of ['play', 'pause', 'seeking', 'seeked', 'ratechange', 'volumechange', 'waiting', 'playing'] as const) v.addEventListener(ev, this.sync);
-        v.addEventListener('emptied', this.onEmptied);
+        for (const ev of ['play', 'pause', 'seeking', 'seeked', 'ratechange', 'volumechange', 'waiting', 'playing'] as const) v.addEventListener(ev, this.sync, { signal: this.abort.signal });
+        v.addEventListener('emptied', this.onEmptied, { signal: this.abort.signal });
         this.apply();
     }
 
@@ -55,9 +56,7 @@ export class AudioDescription {
     }
 
     destroy(): void {
-        const v = this.ctx.videoEl;
-        for (const ev of ['play', 'pause', 'seeking', 'seeked', 'ratechange', 'volumechange', 'waiting', 'playing'] as const) v.removeEventListener(ev, this.sync);
-        v.removeEventListener('emptied', this.onEmptied);
+        this.abort.abort();
         this.stopFile();
         this.ctx.unregisterSubmenu(MENU);
     }

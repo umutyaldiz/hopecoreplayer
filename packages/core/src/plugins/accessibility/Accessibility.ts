@@ -95,6 +95,7 @@ export class Accessibility {
     private readonly touches = new Map<number, { x: number; y: number }>();
     private pinch: { dist: number; zoom: number } | null = null;
     private readonly quickButtons = new Map<QuickId, HTMLButtonElement>();
+    private readonly abort = new AbortController();
 
     constructor(
         private readonly ctx: AccessibilityPlayerContext,
@@ -106,31 +107,25 @@ export class Accessibility {
 
         this.restore();
         ctx.registerSubmenu(this.menu());
-        ctx.hostEl.addEventListener('keydown', this.onKeyDown, true);
+        const { signal } = this.abort;
+        ctx.hostEl.addEventListener('keydown', this.onKeyDown, { capture: true, signal });
         if (this.zoomLevels.length > 1) {
             // Video alanının tamamı (oynat butonu / altyazı katmanı videonun üstünde) — kontrollerden başlayan sürükleme hariç.
             const area = ctx.videoAreaEl;
-            area.addEventListener('pointerdown', this.onPointerDown);
-            area.addEventListener('pointermove', this.onPointerMove);
-            area.addEventListener('pointerup', this.onPointerUp);
-            area.addEventListener('pointercancel', this.onPointerUp);
-            window.addEventListener('resize', this.applyZoom);
+            area.addEventListener('pointerdown', this.onPointerDown, { signal });
+            area.addEventListener('pointermove', this.onPointerMove, { signal });
+            area.addEventListener('pointerup', this.onPointerUp, { signal });
+            area.addEventListener('pointercancel', this.onPointerUp, { signal });
+            window.addEventListener('resize', this.applyZoom, { signal });
         }
-        ctx.videoEl.addEventListener('play', this.resumeAudio);
+        ctx.videoEl.addEventListener('play', this.resumeAudio, { signal });
         this.applyAll();
     }
 
     destroy(): void {
         const v = this.ctx.videoEl;
         this.ctx.unregisterSubmenu(SUBMENU_KEY);
-        this.ctx.hostEl.removeEventListener('keydown', this.onKeyDown, true);
-        const area = this.ctx.videoAreaEl;
-        area.removeEventListener('pointerdown', this.onPointerDown);
-        area.removeEventListener('pointermove', this.onPointerMove);
-        area.removeEventListener('pointerup', this.onPointerUp);
-        area.removeEventListener('pointercancel', this.onPointerUp);
-        v.removeEventListener('play', this.resumeAudio);
-        window.removeEventListener('resize', this.applyZoom);
+        this.abort.abort();
         this.closeShortcuts();
         for (const btn of this.quickButtons.values()) btn.remove();
         this.quickButtons.clear();

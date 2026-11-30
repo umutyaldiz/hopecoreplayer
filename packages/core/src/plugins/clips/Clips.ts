@@ -63,6 +63,8 @@ export class Clips {
     private copyTimer: ReturnType<typeof setTimeout> | null = null;
     private readonly param: string;
 
+    private readonly abort = new AbortController();
+
     constructor(
         private readonly ctx: ClipPlayerContext,
         private readonly options: ClipOptions
@@ -74,8 +76,8 @@ export class Clips {
             const { btn } = ctx.addButton(ctx.i18n.clip, SCISSORS_ICON, () => (this.editor ? this.close() : this.open()));
             this.button = btn;
         }
-        ctx.videoEl.addEventListener('timeupdate', this.onTime);
-        ctx.videoEl.addEventListener('seeking', this.onSeeking);
+        ctx.videoEl.addEventListener('timeupdate', this.onTime, { signal: this.abort.signal });
+        ctx.videoEl.addEventListener('seeking', this.onSeeking, { signal: this.abort.signal });
         if (options.readParam !== false) this.applyParam();
     }
 
@@ -103,8 +105,7 @@ export class Clips {
         this.close();
         this.exitClip(false);
         this.button?.remove();
-        this.ctx.videoEl.removeEventListener('timeupdate', this.onTime);
-        this.ctx.videoEl.removeEventListener('seeking', this.onSeeking);
+        this.abort.abort();
     }
 
     private url(): string {

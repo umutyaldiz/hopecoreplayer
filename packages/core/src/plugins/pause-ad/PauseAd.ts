@@ -51,6 +51,8 @@ export class PauseAd {
     private open = false;
     private destroyed = false;
 
+    private readonly abort = new AbortController();
+
     constructor(
         private readonly ctx: PauseAdPlayerContext,
         private readonly options: PauseAdOptions
@@ -100,8 +102,8 @@ export class PauseAd {
         ctx.hostEl.appendChild(this.adHost);
 
         this.refreshLabels();
-        ctx.videoEl.addEventListener('pause', this.onPause);
-        ctx.videoEl.addEventListener('play', this.onPlay);
+        ctx.videoEl.addEventListener('pause', this.onPause, { signal: this.abort.signal });
+        ctx.videoEl.addEventListener('play', this.onPlay, { signal: this.abort.signal });
     }
 
     refreshLabels(): void {
@@ -113,8 +115,7 @@ export class PauseAd {
     destroy(): void {
         this.destroyed = true;
         if (this.delayTimer) clearTimeout(this.delayTimer);
-        this.ctx.videoEl.removeEventListener('pause', this.onPause);
-        this.ctx.videoEl.removeEventListener('play', this.onPlay);
+        this.abort.abort();
         this.googletag?.pubads().removeEventListener?.('slotRenderEnded', this.onRenderEnded);
         if (this.slot) this.googletag?.destroySlots([this.slot]);
         this.setShift(0);

@@ -30,6 +30,7 @@ export class Segments {
     private chapters: Chapter[] = [];
     private chapterEls: HTMLElement[] = [];
     private hoverIndex = -1;
+    private readonly abort = new AbortController();
     private readonly tooltipEl: HTMLDivElement;
     private readonly titleEl: HTMLDivElement;
     private readonly timeEl: HTMLDivElement;
@@ -50,16 +51,15 @@ export class Segments {
         // Popup zamanı zaten gösteriyor — seek bar'ın varsayılan hover zamanı ikinci kez yazmasın.
         ctx.seekBar.suppressHoverTime('segments', true);
 
-        ctx.seekBar.el.addEventListener('pointermove', this.onPointerMove);
-        ctx.seekBar.el.addEventListener('pointerleave', this.onPointerLeave);
-        ctx.videoEl.addEventListener('loadedmetadata', this.onLoadedMetadata);
+        const signal = this.abort.signal;
+        ctx.seekBar.el.addEventListener('pointermove', this.onPointerMove, { signal });
+        ctx.seekBar.el.addEventListener('pointerleave', this.onPointerLeave, { signal });
+        ctx.videoEl.addEventListener('loadedmetadata', this.onLoadedMetadata, { signal });
         if (ctx.videoEl.readyState >= 1) this.onLoadedMetadata();
     }
 
     destroy(): void {
-        this.ctx.videoEl.removeEventListener('loadedmetadata', this.onLoadedMetadata);
-        this.ctx.seekBar.el.removeEventListener('pointermove', this.onPointerMove);
-        this.ctx.seekBar.el.removeEventListener('pointerleave', this.onPointerLeave);
+        this.abort.abort();
         this.ctx.seekBar.clearChapters();
         this.ctx.seekBar.suppressHoverTime('segments', false);
         this.tooltipEl.remove();

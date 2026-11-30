@@ -149,6 +149,7 @@ export class ControlBar {
     private barMetaEl: HTMLDivElement | null = null;
     private spacerEl!: HTMLDivElement;
     private readonly resizeObserver: ResizeObserver;
+    private readonly abort = new AbortController();
     private readonly liveBadge: HTMLButtonElement;
     private readonly liveText: HTMLSpanElement;
     private adMode = false;
@@ -343,16 +344,17 @@ export class ControlBar {
         this.resizeObserver = new ResizeObserver(() => this.updateLayout());
         this.resizeObserver.observe(this.el);
 
-        video.addEventListener('play', this.renderPlayState);
-        video.addEventListener('pause', this.renderPlayState);
-        video.addEventListener('timeupdate', this.renderTime);
-        video.addEventListener('loadedmetadata', this.renderTime);
-        video.addEventListener('durationchange', this.renderTime);
-        video.addEventListener('progress', this.renderTime);
+        const o = { signal: this.abort.signal };
+        video.addEventListener('play', this.renderPlayState, o);
+        video.addEventListener('pause', this.renderPlayState, o);
+        video.addEventListener('timeupdate', this.renderTime, o);
+        video.addEventListener('loadedmetadata', this.renderTime, o);
+        video.addEventListener('durationchange', this.renderTime, o);
+        video.addEventListener('progress', this.renderTime, o);
         // Kaynak değişince süre NaN'a döner ama durationchange gelmez — önceki videonun "0:00 / 0:15"u kalmasın.
-        video.addEventListener('emptied', this.renderTime);
-        for (const ev of LOADING_START_EVENTS) video.addEventListener(ev, this.onLoadingStart);
-        for (const ev of LOADING_END_EVENTS) video.addEventListener(ev, this.onLoadingEnd);
+        video.addEventListener('emptied', this.renderTime, o);
+        for (const ev of LOADING_START_EVENTS) video.addEventListener(ev, this.onLoadingStart, o);
+        for (const ev of LOADING_END_EVENTS) video.addEventListener(ev, this.onLoadingEnd, o);
         this.renderPlayState();
         this.renderTime();
     }
@@ -872,16 +874,7 @@ export class ControlBar {
     };
 
     destroy(): void {
-        this.timeLabel.removeEventListener('click', this.onTimeClick);
-        this.video.removeEventListener('play', this.renderPlayState);
-        this.video.removeEventListener('pause', this.renderPlayState);
-        this.video.removeEventListener('timeupdate', this.renderTime);
-        this.video.removeEventListener('loadedmetadata', this.renderTime);
-        this.video.removeEventListener('durationchange', this.renderTime);
-        this.video.removeEventListener('progress', this.renderTime);
-        this.video.removeEventListener('emptied', this.renderTime);
-        for (const ev of LOADING_START_EVENTS) this.video.removeEventListener(ev, this.onLoadingStart);
-        for (const ev of LOADING_END_EVENTS) this.video.removeEventListener(ev, this.onLoadingEnd);
+        this.abort.abort();
         if (this.loadingTimer) clearTimeout(this.loadingTimer);
         if (this.loadingOffTimer) clearTimeout(this.loadingOffTimer);
         this.resizeObserver.disconnect();
