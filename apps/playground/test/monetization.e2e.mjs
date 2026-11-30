@@ -140,7 +140,8 @@ async function testRewardedMp4(browser) {
     await page.waitForTimeout(100);
     await clickDialog(page, 'Reklamı izle');
     await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('video').currentSrc.endsWith('/sample.mp4'), null, { timeout: 4000 }).catch(() => {});
-    await page.waitForTimeout(400);
+    // Yeni dosyanın meta verisi gelince kaldığı yere sarılır — yavaş WebKit'te 400 ms yetmeyebiliyor.
+    await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('video').currentTime >= 3.9, null, { timeout: 5000 }).catch(() => {});
     s = await state(page);
     const t = await root(page, () => document.getElementById('player').shadowRoot.querySelector('video').currentTime);
     const toasts = await root(page, () => window.__toasts);
