@@ -2852,3 +2852,7 @@ button.hp-context-menu-item:focus-visible {
 .media-layer video[data-embed-started] {
     opacity: 0;
 }
+/* iframe içeriği pencere içinde pencereye alınamaz. */
+.hp-root:has(video[data-embed]) [data-ctrl='pip'] {
+    display: none !important;
+}

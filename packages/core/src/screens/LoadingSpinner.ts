@@ -11,7 +11,10 @@ export class LoadingSpinner {
     private readonly abort = new AbortController();
     private showTimer: ReturnType<typeof setTimeout> | null = null;
     private hideTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Görünür olmaya başladığı an (opaklık verildiğinde) — en az görünme süresi buradan sayılır. */
     private shownAt = 0;
+    /** Gecikme doldu, gösterge açılıyor ya da açık. */
+    private showing = false;
 
     constructor(video: HTMLVideoElement) {
         this.el = document.createElement('div');
@@ -30,7 +33,7 @@ export class LoadingSpinner {
 
     /** Görünür mü (solarken de sayılır). */
     get visible(): boolean {
-        return this.shownAt > 0;
+        return this.showing;
     }
 
     private readonly show = (): void => {
@@ -41,14 +44,16 @@ export class LoadingSpinner {
             this.el.style.opacity = '1';
             return;
         }
-        if (this.showTimer || this.shownAt) return;
+        if (this.showTimer || this.showing) return;
         this.showTimer = setTimeout(() => {
             this.showTimer = null;
-            this.shownAt = performance.now();
+            this.showing = true;
             this.el.classList.remove('hp:hidden');
-            // Bir kare sonra: display değişimiyle aynı karede opacity geçişi başlamaz.
+            // Bir kare sonra: display değişimiyle aynı karede opacity geçişi başlamaz; süre de gerçekten görününce başlar.
             requestAnimationFrame(() => {
-                if (this.shownAt) this.el.style.opacity = '1';
+                if (!this.showing) return;
+                this.shownAt = performance.now();
+                this.el.style.opacity = '1';
             });
         }, SHOW_DELAY_MS);
     };
@@ -58,13 +63,20 @@ export class LoadingSpinner {
             clearTimeout(this.showTimer);
             this.showTimer = null;
         }
-        if (!this.shownAt || this.hideTimer) return;
+        if (!this.showing || this.hideTimer) return;
+        if (!this.shownAt) {
+            // Henüz görünmeden veri geldi: hiç gösterme.
+            this.showing = false;
+            this.el.classList.add('hp:hidden');
+            return;
+        }
         const wait = Math.max(0, MIN_VISIBLE_MS - (performance.now() - this.shownAt));
         this.hideTimer = setTimeout(() => {
             this.el.style.opacity = '0';
             this.hideTimer = setTimeout(() => {
                 this.hideTimer = null;
                 this.shownAt = 0;
+                this.showing = false;
                 // Görünmezken dönme animasyonu da durur.
                 this.el.classList.add('hp:hidden');
             }, FADE_MS);

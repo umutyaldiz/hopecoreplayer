@@ -26,8 +26,6 @@ interface State {
     rate: number;
     readyState: number;
     loaded: number;
-    width: number;
-    height: number;
     error: { code: number; message: string } | null;
 }
 
@@ -76,8 +74,6 @@ export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () =>
         rate: 1,
         readyState: 0,
         loaded: 0,
-        width: 16,
-        height: 9,
         error: null,
     };
     let driver: Driver | null = null;
@@ -113,8 +109,9 @@ export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () =>
         networkState: { get: () => (st.readyState ? 1 : 2) },
         error: { get: () => st.error },
         currentSrc: { get: () => source.url },
-        videoWidth: { get: () => st.width },
-        videoHeight: { get: () => st.height },
+        // Gerçek çözünürlük bilinmiyor — 0: kalite rozeti çıkmaz.
+        videoWidth: { value: 0 },
+        videoHeight: { value: 0 },
         buffered: { get: () => ranges(st.loaded * (st.duration || 0)) },
         seekable: { get: () => ranges(st.duration || 0) },
         // Kare geri çağrısı yok — seek bar saatle ilerler.
@@ -176,10 +173,9 @@ export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () =>
 
     /** Sürücünün bildirdiği olaylar. */
     const on = {
-        ready(duration: number, width?: number, height?: number): void {
+        ready(duration: number): void {
             if (!driver) return; // hazır olmadan kaldırıldı
             if (Number.isFinite(duration) && duration > 0) st.duration = duration;
-            if (width && height) [st.width, st.height] = [width, height];
             st.readyState = 4;
             driver!.setVolume(st.volume);
             driver!.setMuted(st.muted);
@@ -373,8 +369,6 @@ export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () =>
             setMuted(m: boolean): Promise<boolean>;
             setPlaybackRate(r: number): Promise<number>;
             getDuration(): Promise<number>;
-            getVideoWidth(): Promise<number>;
-            getVideoHeight(): Promise<number>;
             getCurrentTime(): Promise<number>;
             destroy(): Promise<void>;
             ready(): Promise<void>;
@@ -391,7 +385,7 @@ export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () =>
         const p = new w.Vimeo!.Player(iframe);
         const quiet = (x: Promise<unknown>): void => void x.catch(() => {});
         await p.ready();
-        const [duration, width, height] = await Promise.all([p.getDuration(), p.getVideoWidth(), p.getVideoHeight()]);
+        const duration = await p.getDuration();
         p.on('play', (d) => ev.playing(d.seconds ?? 0));
         p.on('pause', (d) => ev.paused(d.seconds ?? 0));
         p.on('ended', () => ev.ended());
@@ -415,6 +409,6 @@ export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () =>
             },
             () => {}
         );
-        ev.ready(duration, width, height);
+        ev.ready(duration);
     }
 }
