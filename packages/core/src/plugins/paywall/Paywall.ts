@@ -1,3 +1,4 @@
+import { makeModal } from '../../utils/modal';
 import type { PaywallAction, PaywallOptions } from '../../types';
 import type { HopeLocaleStrings } from '../../i18n/types';
 import { formatTime } from '../../utils/format-time';
@@ -229,6 +230,7 @@ export class Paywall {
         // Altındaki videoya / kontrollere tıklama geçmesin.
         for (const ev of ['pointerdown', 'click', 'dblclick'] as const) wall.addEventListener(ev, (e) => e.stopPropagation());
         this.ctx.overlayEl.appendChild(wall);
+        makeModal(wall);
         this.wall = wall;
         this.ctx.blockChrome();
         (actions.firstElementChild as HTMLElement | null)?.focus({ preventScroll: true });

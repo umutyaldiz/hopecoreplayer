@@ -55,6 +55,9 @@ jobs:
       - name: Published types resolve under node16 / nodenext / bundler
         run: npm run test:types
 
+      - name: Unit tests
+        run: npm run test:unit
+
       - name: Typecheck all workspaces
         run: npm run typecheck
 

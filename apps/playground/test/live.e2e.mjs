@@ -518,6 +518,11 @@ async function testLiveDvrSeekBar(browser) {
         await page.waitForTimeout(150);
         s = await state();
         ok(Math.abs(s.t - 115) < 1 && s.behind, `%25'e tıklayınca pencere içinde 115. saniyeye gidildi, rozet "geride" ${JSON.stringify(s)}`);
+        // Atlamada thumb 100 ms kayar — yavaş makinede (Docker WebKit) bitmesini bekle.
+        for (let i = 0; i < 15 && Math.abs(s.thumb - 0.25) >= 0.04; i++) {
+            await page.waitForTimeout(100);
+            s = await state();
+        }
         ok(Math.abs(s.thumb - 0.25) < 0.04, `geride → thumb pencerede doğru yerde (${s.thumb})`);
         await page.mouse.click(box.x + box.w - 1, box.y);
         await page.waitForTimeout(150);

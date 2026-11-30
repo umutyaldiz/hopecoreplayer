@@ -6,6 +6,28 @@ export interface HopeLocaleStrings {
     unmute: string;
     volume: string;
     seekBar: string;
+    /** BCP 47 dil kodu — süre / sayı biçimleme (Intl) ve dir için. */
+    lang: string;
+    /** Player kapsayıcısının erişilebilir adı. */
+    videoPlayer: string;
+    audioPlayer: string;
+    /** Seek bar'ın sesli okunuşu: "1 dakika 5 saniye / 10 dakika". */
+    seekValueText: (current: string, duration: string) => string;
+    /** Ekran okuyucu duyuruları. */
+    srPlaying: string;
+    srPaused: string;
+    srMuted: string;
+    srUnmuted: string;
+    srVolume: (percent: number) => string;
+    srSpeed: (rate: string) => string;
+    srCaptionsOn: (label: string) => string;
+    srCaptionsOff: string;
+    srFullscreenOn: string;
+    srFullscreenOff: string;
+    srPipOn: string;
+    srPipOff: string;
+    srQuality: (label: string) => string;
+    srSeeked: (time: string) => string;
     settings: string;
     pip: string;
     /** Kompakt düzende gizlenen kontrolleri açan buton. */
@@ -336,6 +358,10 @@ export interface HopeLocaleStrings {
     a11yKeyCaptions: string;
     a11yKeyFullscreen: string;
     a11yKeyFrame: string;
+    a11yKeyPip: string;
+    a11yKeyStartEnd: string;
+    a11yKeyJump: string;
+    a11yKeySpeed: string;
     a11yKeyZoom: string;
     a11yKeyPan: string;
     a11yKeyShortcuts: string;

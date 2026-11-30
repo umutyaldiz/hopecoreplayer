@@ -7,3 +7,4 @@ export function installSegments(ctx: SegmentsPlayerContext, items: SegmentItem[]
 
 export { Segments };
 export type { SegmentsPlayerContext };
+export { loadChapters, parseVttChapters, parseJsonChapters } from './chapters';

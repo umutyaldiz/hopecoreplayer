@@ -1,3 +1,4 @@
+import { applyShortcut } from '../keyboard/keys';
 import { SeekBar, LIVE_EDGE_TOLERANCE_SEC } from './SeekBar';
 import { VolumePanel, type VolumePanelAdHooks } from './VolumePanel';
 import { SettingsMenu, type SettingsCaptionOption, type SettingsQualityOption } from './SettingsMenu';
@@ -40,6 +41,15 @@ function skipButton(direction: 'back' | 'forward', part: string): { btn: HTMLBut
     btn.appendChild(num);
     btn.style.display = 'none';
     return { btn, num };
+}
+
+/** Değişmeyen değeri yeniden yazma (timeupdate saniyede ~4 kez gelir). */
+function setText(el: HTMLElement, text: string): void {
+    if (el.textContent !== text) el.textContent = text;
+}
+function setDisplay(el: HTMLElement, shown: boolean): void {
+    const v = shown ? '' : 'none';
+    if (el.style.display !== v) el.style.display = v;
 }
 
 function setButtonLabel(btn: HTMLButtonElement, label: string): void {
@@ -508,6 +518,15 @@ export class ControlBar {
         this.onSkip?.(delta);
     }
 
+    /** Kısayollar değişince buton ipuçları + aria-keyshortcuts. */
+    setShortcuts(keys: { play: string[]; captions: string[]; pip: string[]; fullscreen: string[]; mute: string[] }): void {
+        applyShortcut(this.playButton, keys.play);
+        applyShortcut(this.captionsButton, keys.captions);
+        applyShortcut(this.pipButton, keys.pip);
+        applyShortcut(this.fullscreenButton, keys.fullscreen);
+        this.volumePanel.setShortcut(keys.mute);
+    }
+
     refreshLabels(): void {
         this.renderPlayState();
         this.renderCaptionsButton();
@@ -778,14 +797,14 @@ export class ControlBar {
     /** Reklamda ve (istenirse) canlı yayında seek bar gizli. */
     private applySeekBarVisibility(): void {
         const hidden = this.adMode || (this.hideLiveSeekBar && this.video.duration === Infinity);
-        this.seekBar.el.style.display = hidden ? 'none' : '';
+        setDisplay(this.seekBar.el, !hidden);
     }
 
     private readonly renderTime = (): void => {
         const isLive = this.video.duration === Infinity;
         this.applySeekBarVisibility();
-        this.timeLabel.style.display = this.adMode || isLive ? 'none' : '';
-        this.liveBadge.style.display = !this.adMode && isLive ? '' : 'none';
+        setDisplay(this.timeLabel, !(this.adMode || isLive));
+        setDisplay(this.liveBadge, !this.adMode && isLive);
 
         if (!isLive) {
             this.lastLiveBehind = null;
@@ -795,9 +814,9 @@ export class ControlBar {
                 // Görünen tam saniyelerden: ⌊süre⌋ − ⌊geçen⌋ — iki modda gösterilen değerlerin toplamı her zaman görünen süreyi tutar.
                 const total = Number.isFinite(duration) ? Math.floor(duration) : 0;
                 const remaining = Math.max(0, total - Math.floor(current));
-                this.timeLabel.textContent = `-${formatTime(remaining)} / ${formatTime(duration)}`;
+                setText(this.timeLabel, `-${formatTime(remaining)} / ${formatTime(duration)}`);
             } else {
-                this.timeLabel.textContent = `${formatTime(current)} / ${formatTime(duration)}`;
+                setText(this.timeLabel, `${formatTime(current)} / ${formatTime(duration)}`);
             }
             return;
         }

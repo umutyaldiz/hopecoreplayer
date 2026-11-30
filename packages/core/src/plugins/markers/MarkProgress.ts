@@ -1,3 +1,4 @@
+import { makeModal } from '../../utils/modal';
 import { createIcon } from '../../icons/Icon';
 import type { MarkerItem, MarkerPingOptions, MarkerPopupOptions, MarkersOptions } from '../../types';
 import type { HopeLocaleStrings } from '../../i18n/types';
@@ -304,7 +305,11 @@ export class MarkProgress {
         return overlay;
     }
 
+    private releaseModal: (() => void) | null = null;
+
     private hidePopup(): void {
+        this.releaseModal?.();
+        this.releaseModal = null;
         this.popupEl?.classList.add('hp:hidden');
         this.popupEl?.classList.remove('hp:flex');
     }
@@ -373,5 +378,7 @@ export class MarkProgress {
 
         el.classList.remove('hp:hidden');
         el.classList.add('hp:flex');
+        this.releaseModal?.();
+        this.releaseModal = makeModal(el);
     }
 }

@@ -4,7 +4,7 @@ Tags: video player, hls, video ads, vast, audio player
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.17.0
+Stable tag: 1.18.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -96,6 +96,9 @@ The plugin bundles the player and does not contact other services by default. Th
 
 == Changelog ==
 
+= 1.18.0 =
+* Player 1.18.0: YouTube and Vimeo addresses play with the player's own controls, chapters from a WebVTT or JSON file, 55 interface languages (including right-to-left), screen reader announcements, customisable keyboard shortcuts and Windows high contrast support.
+
 = 1.17.0 =
 * Player 1.17.0: full WebVTT subtitle styling and positioning (STYLE, REGION, line / position / size / align, karaoke) and theme variables for every surface of the player.
 
@@ -109,6 +112,9 @@ The plugin bundles the player and does not contact other services by default. Th
 * First WordPress.org release, with player 1.14.1: block, shortcode, settings page, optional core Video block replacement.
 
 == Upgrade Notice ==
+
+= 1.18.0 =
+YouTube and Vimeo with the player's controls, chapters from a file, 55 languages, better screen reader support.
 
 = 1.17.0 =
 Styled and positioned WebVTT subtitles, theme variables for every surface.

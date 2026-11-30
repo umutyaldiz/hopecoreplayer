@@ -28,9 +28,9 @@ export class MiniProgress {
 
         video.addEventListener('play', this.sync);
         video.addEventListener('pause', this.sync);
-        video.addEventListener('timeupdate', this.render);
-        video.addEventListener('progress', this.render);
-        video.addEventListener('durationchange', this.render);
+        video.addEventListener('timeupdate', this.renderIdle);
+        video.addEventListener('progress', this.renderIdle);
+        video.addEventListener('durationchange', this.renderIdle);
     }
 
     setVisible(visible: boolean): void {
@@ -45,9 +45,9 @@ export class MiniProgress {
         this.smooth.destroy();
         this.video.removeEventListener('play', this.sync);
         this.video.removeEventListener('pause', this.sync);
-        this.video.removeEventListener('timeupdate', this.render);
-        this.video.removeEventListener('progress', this.render);
-        this.video.removeEventListener('durationchange', this.render);
+        this.video.removeEventListener('timeupdate', this.renderIdle);
+        this.video.removeEventListener('progress', this.renderIdle);
+        this.video.removeEventListener('durationchange', this.renderIdle);
         this.el.remove();
     }
 
@@ -70,6 +70,11 @@ export class MiniProgress {
         if (this.rafId !== null) cancelAnimationFrame(this.rafId);
         this.rafId = null;
     }
+
+    /** Döngü çalışırken olay çizimi gereksiz. */
+    private readonly renderIdle = (): void => {
+        if (this.rafId === null) this.render();
+    };
 
     private readonly render = (): void => {
         const duration = this.video.duration;

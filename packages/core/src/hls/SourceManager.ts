@@ -1,3 +1,4 @@
+import { embedProvider } from './embed';
 import type { HlsConfig } from 'hls.js';
 import type { HopeCmcdOptions, HopeDashOptions, HopeDrmOptions, HopeHlsOptions, QualityLimitOptions } from '../types';
 
@@ -29,11 +30,11 @@ export interface HlsQualityLevel {
 type HlsModule = typeof import('hls.js');
 type HlsInstance = InstanceType<HlsModule['default']>;
 
-type MediaSourceType = 'hls' | 'dash' | 'mp4' | 'unknown';
+type MediaSourceType = 'hls' | 'dash' | 'mp4' | 'youtube' | 'vimeo' | 'unknown';
 
 /** Hangi yoldan oynatılıyor — `reason` native'e neden düşüldüğünü açıklar (ör. CORS). */
 export interface PlaybackEngineInfo {
-    engine: 'native' | 'native-hls' | 'hls.js' | 'dash.js';
+    engine: 'native' | 'native-hls' | 'hls.js' | 'dash.js' | 'youtube' | 'vimeo';
     /** Şifreli içerikte kullanılan anahtar sistemi (ör. `com.widevine.alpha`). */
     drm?: string;
     /** hls.js ile oynarken hangi paket (`options.hls.build`). */
@@ -73,6 +74,9 @@ export function detectSourceType(src: string, type?: string): MediaSourceType {
         ?.split(';')[0]
         ?.trim()
         .toLowerCase();
+
+    const embed = embedProvider(src, type);
+    if (embed) return embed;
 
     // HLS / M3U8
     if (
@@ -121,6 +125,8 @@ export interface SourceManagerCallbacks {
     onLevelsChanged(levels: HlsQualityLevel[], activeIndex: number): void;
     /** Ekrana gelen kalite değişti (HLS / DASH; `auto`: ABR seçti). */
     onRendition?(level: { height: number; bitrate: number | null }, auto: boolean): void;
+    /** HLS yayını bölüm dosyası bildirdi (EXT-X-SESSION-DATA com.apple.hls.chapters). */
+    onChaptersUrl?(url: string): void;
     /** Yeni bir kaynak yüklenmeye başladı. */
     onSourceLoad?(src: string, format: 'hls' | 'dash' | 'native'): void;
     /** Boş liste = kaynak değişti, önceki izler kalmasın. */
@@ -152,6 +158,8 @@ export class SourceManager {
     /** Native HLS denemesi sürerken (ilk loadedmetadata'ya kadar) — başarısız olursa hls.js'e geçilir. */
     private nativeHlsProbe: (() => void) | null = null;
     private engineInfo: PlaybackEngineInfo = { engine: 'native' };
+    /** YouTube / Vimeo iframe'ini kaldırır, video elemanını geri verir. */
+    private embedCleanup: (() => void) | null = null;
     private hlsOptions: HopeHlsOptions = {};
     private streamTextTracks = new Map<string, StreamTextTrack>();
     /** Safari native HLS ses izi dinleyicilerini kaldırır. */
@@ -224,6 +232,19 @@ export class SourceManager {
 
         if (sourceType === 'dash') {
             await this.attachDash(src);
+            return;
+        }
+
+        if (sourceType === 'youtube' || sourceType === 'vimeo') {
+            this.engineInfo = { engine: sourceType };
+            const { attachEmbed, parseEmbed } = await import('../plugins/embed');
+            const embed = parseEmbed(src, type);
+            if (this.last?.src !== src) return;
+            if (!embed) {
+                this.callbacks.onFatalError('unsupported');
+                return;
+            }
+            this.embedCleanup = attachEmbed(this.video, embed);
             return;
         }
 
@@ -465,8 +486,10 @@ export class SourceManager {
 
         const levels = (): HlsQualityLevel[] => hls.levels.map((level, index) => ({ index, height: level.height, bitrate: level.bitrate }));
 
-        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
             parsed = true;
+            const uri = data.sessionData?.['com.apple.hls.chapters']?.URI;
+            if (uri) this.callbacks.onChaptersUrl?.(new URL(uri, hls.url ?? location.href).href);
             this.callbacks.onLevelsChanged(levels(), hls.currentLevel);
         });
 
@@ -629,6 +652,8 @@ export class SourceManager {
     }
 
     destroy(): void {
+        this.embedCleanup?.();
+        this.embedCleanup = null;
         this.airplayCleanup?.();
         this.airplayCleanup = null;
         this.nativeHlsProbe?.();

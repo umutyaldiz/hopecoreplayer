@@ -1,4 +1,26 @@
 import { vodSeekTarget } from '../utils/seek-by';
+import type { HotkeyAction, HotkeysOptions } from '../types';
+import { matchesKey, parseKey, type KeySpec } from './keys';
+
+/** Varsayılan kısayollar. */
+export const DEFAULT_HOTKEYS: Record<HotkeyAction, string[]> = {
+    togglePlay: [' ', 'k'],
+    seekBack: ['ArrowLeft', 'j'],
+    seekForward: ['ArrowRight', 'l'],
+    volumeUp: ['ArrowUp'],
+    volumeDown: ['ArrowDown'],
+    toggleMute: ['m'],
+    toggleFullscreen: ['f'],
+    toggleCaptions: ['c'],
+    togglePip: ['i'],
+    frameBack: [','],
+    frameForward: ['.'],
+    seekStart: ['Home'],
+    seekEnd: ['End'],
+    seekPercent: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+    speedDown: ['<'],
+    speedUp: ['>'],
+};
 
 /** Kare hızı bilinmezse. */
 const FALLBACK_FPS = 30;
@@ -67,6 +89,14 @@ export class KeyboardController {
     interceptTogglePlay: (() => boolean) | null = null;
     /** `C`: altyazıyı aç / kapat (altyazı yoksa `false` döner, tuş serbest kalır). */
     onToggleCaptions: (() => boolean) | null = null;
+    /** `I`: pencere içinde pencere (desteklenmiyorsa false). */
+    onTogglePip: (() => boolean) | null = null;
+    /** Home / End / rakamla konuma atlandı (sn). */
+    onJump: ((time: number) => void) | null = null;
+    /** Kısayollar değişti — buton ipuçları / aria-keyshortcuts yenilenir. */
+    onHotkeysChange: (() => void) | null = null;
+    /** `<` / `>` ile gezilen hızlar. */
+    rates: number[] = [0.5, 0.75, 1, 1.25, 1.5, 2];
     /** `options.frameRate`; verilmezse oynarken ölçülür. */
     frameRate: number | null = null;
     /** Oynarken ölçülen kare süresi (sn). */
@@ -84,6 +114,7 @@ export class KeyboardController {
         this.host.addEventListener('focusin', this.markActive);
         video.addEventListener('playing', this.measure);
         video.addEventListener('loadstart', this.resetFrame);
+        this.setHotkeys(undefined);
     }
 
     private readonly markActive = (): void => {
@@ -143,67 +174,102 @@ export class KeyboardController {
         v.currentTime = Math.min(end, Math.max(0, v.currentTime + direction * this.frameDuration));
     }
 
+    /** Etkin tuş eşlemesi (options.hotkeys ile değişir). */
+    private bindings: { action: HotkeyAction; spec: KeySpec }[] = [];
+    private keyMap: Record<HotkeyAction, string[]> = { ...DEFAULT_HOTKEYS };
+
+    /** options.hotkeys: eylem → tuş(lar); false eylemi kapatır, hotkeys: false hepsini. */
+    setHotkeys(hotkeys: HotkeysOptions | undefined): void {
+        const map = {} as Record<HotkeyAction, string[]>;
+        for (const action of Object.keys(DEFAULT_HOTKEYS) as HotkeyAction[]) {
+            const custom = hotkeys === false ? false : hotkeys?.[action];
+            map[action] = custom === false ? [] : custom === undefined ? DEFAULT_HOTKEYS[action] : Array.isArray(custom) ? custom : [custom];
+        }
+        this.keyMap = map;
+        // Açık Shift'li tanımlar önce denenir ("Shift+ArrowRight" düz "ArrowRight"tan önce).
+        this.bindings = (Object.keys(map) as HotkeyAction[])
+            .flatMap((action) => map[action].map((raw) => ({ action, spec: parseKey(raw) })))
+            .sort((x, y) => Number(y.spec.shift === true) - Number(x.spec.shift === true));
+        this.onHotkeysChange?.();
+    }
+
+    /** Bir eylemin tuşları (yardım listesi, aria-keyshortcuts, tooltip). */
+    keysFor(action: HotkeyAction): string[] {
+        return this.keyMap[action];
+    }
+
     private readonly onKeyDown = (e: KeyboardEvent): void => {
         if (e.defaultPrevented) return;
         // Odaktaki bir butonda Space/Enter butonun kendisini çalıştırsın (ör. süre etiketi, ayarlar) — oynat/durdur değil.
         const target = e.composedPath()[0];
         if ((e.key === ' ' || e.key === 'Enter') && target instanceof HTMLButtonElement) return;
-        const duration = this.video.duration;
+        const hit = this.bindings.find((b) => matchesKey(b.spec, e));
+        if (hit && this.run(hit.action, e)) e.preventDefault();
+    };
 
-        switch (e.key) {
-            case ' ':
-            case 'k':
-                if (this.interceptTogglePlay?.()) {
-                    e.preventDefault();
-                    break;
-                }
-                if (this.video.paused) void this.video.play();
-                else this.video.pause();
-                e.preventDefault();
-                break;
-            case 'ArrowRight':
-            case 'l':
+    /** Eylemi çalıştırır; tuş kullanıldıysa true. */
+    private run(action: HotkeyAction, e: KeyboardEvent): boolean {
+        const v = this.video;
+        const duration = v.duration;
+        switch (action) {
+            case 'togglePlay':
+                if (this.interceptTogglePlay?.()) return true;
+                if (v.paused) void v.play();
+                else v.pause();
+                return true;
+            case 'seekForward':
                 if (Number.isFinite(duration)) {
-                    this.video.currentTime = vodSeekTarget(this.video, Math.min(duration, this.video.currentTime + this.seekStep));
+                    v.currentTime = vodSeekTarget(v, Math.min(duration, v.currentTime + this.seekStep));
                     this.onSeek?.(this.seekStep);
                 }
-                e.preventDefault();
-                break;
-            case 'ArrowLeft':
-            case 'j':
-                this.video.currentTime = Math.max(0, this.video.currentTime - this.seekStep);
+                return true;
+            case 'seekBack':
+                v.currentTime = Math.max(0, v.currentTime - this.seekStep);
                 this.onSeek?.(-this.seekStep);
-                e.preventDefault();
-                break;
-            case 'ArrowUp':
-                this.video.volume = Math.min(1, this.video.volume + 0.1);
-                this.video.muted = false;
-                e.preventDefault();
-                break;
-            case 'ArrowDown':
-                this.video.volume = Math.max(0, this.video.volume - 0.1);
-                e.preventDefault();
-                break;
-            case 'm':
-                this.video.muted = !this.video.muted;
-                e.preventDefault();
-                break;
-            case 'f':
+                return true;
+            case 'volumeUp':
+                v.volume = Math.min(1, v.volume + 0.1);
+                v.muted = false;
+                return true;
+            case 'volumeDown':
+                v.volume = Math.max(0, v.volume - 0.1);
+                return true;
+            case 'toggleMute':
+                v.muted = !v.muted;
+                return true;
+            case 'toggleFullscreen':
                 this.toggleFullscreen();
-                e.preventDefault();
-                break;
-            case 'c':
-                if (e.ctrlKey || e.metaKey || e.altKey) break;
-                if (this.onToggleCaptions?.()) e.preventDefault();
-                break;
-            case ',':
-            case '.':
-                if (e.ctrlKey || e.metaKey || e.altKey || this.video.readyState < 1) break;
-                this.stepFrame(e.key === '.' ? 1 : -1);
-                e.preventDefault();
-                break;
+                return true;
+            case 'toggleCaptions':
+                return !!this.onToggleCaptions?.();
+            case 'togglePip':
+                return !!this.onTogglePip?.();
+            case 'frameForward':
+            case 'frameBack':
+                if (v.readyState < 1) return false;
+                this.stepFrame(action === 'frameForward' ? 1 : -1);
+                return true;
+            case 'seekStart':
+            case 'seekEnd':
+            case 'seekPercent': {
+                if (!Number.isFinite(duration) || duration <= 0) return false;
+                const digit = Number(e.key);
+                const t = action === 'seekStart' ? 0 : action === 'seekEnd' ? duration : Number.isInteger(digit) ? (duration * digit) / 10 : NaN;
+                if (!Number.isFinite(t)) return false;
+                v.currentTime = vodSeekTarget(v, t);
+                this.onJump?.(t);
+                return true;
+            }
+            case 'speedUp':
+            case 'speedDown': {
+                const rates = [...this.rates].sort((x, y) => x - y);
+                const r = v.playbackRate;
+                const next = action === 'speedUp' ? rates.find((x) => x > r + 0.001) : [...rates].reverse().find((x) => x < r - 0.001);
+                if (next !== undefined) v.playbackRate = next;
+                return true;
+            }
         }
-    };
+    }
 
     destroy(): void {
         this.setGlobal(false);

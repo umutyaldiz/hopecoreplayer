@@ -1,7 +1,7 @@
 {
   "name": "hopecoreplayer",
   "private": true,
-  "version": "1.17.0",
+  "version": "1.18.0",
   "description": "HopePlayer — dependency-free (except hls.js), TypeScript, Shadow DOM + Tailwind video player core",
   "repository": {
     "type": "git",
@@ -27,6 +27,7 @@
     "test:wp": "node packages/wordpress/test/wp.e2e.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test:types": "node tests/consumer-types/run.mjs",
+    "test:unit": "node scripts/unit-test.mjs",
     "test:ads": "node apps/playground/test/ads.e2e.mjs",
     "test:prebid": "node apps/playground/test/prebid-consent.e2e.mjs",
     "test:interaction": "node apps/playground/test/interaction.e2e.mjs",

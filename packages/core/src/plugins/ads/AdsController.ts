@@ -68,6 +68,8 @@ function tagConfigFor(options: AdsOptions, type: AdBreakType): string | string[]
 
 /** Google IMA SDK ile doğrudan konuşan reklam çekirdeği (preroll/midroll/postroll, VMAP, retry, Prebid, SCTE-35). */
 export class AdsController {
+    /** Paylaşılan video / host üzerindeki dinleyiciler — destroy'da hepsi birden kalkar. */
+    private readonly abort = new AbortController();
     private ima: typeof google.ima | null = null;
     private adDisplayContainer: google.ima.AdDisplayContainer | null = null;
     private adsLoader: google.ima.AdsLoader | null = null;
@@ -273,7 +275,7 @@ export class AdsController {
             return;
         }
         // 'play': kapı varsa oynatma isteği onPrerollPlayIntent'ten gelir (kapı 'play' olayını yutuyor).
-        if (!this.ctx.prerollGate) this.ctx.videoEl.addEventListener('play', () => this.fireInitialRequest(), { once: true });
+        if (!this.ctx.prerollGate) this.ctx.videoEl.addEventListener('play', () => this.fireInitialRequest(), { once: true, signal: this.abort.signal });
     }
 
     private fireInitialRequest(): void {
@@ -316,6 +318,7 @@ export class AdsController {
     }
 
     destroy(): void {
+        this.abort.abort();
         if (this.ctx.prerollGate) {
             this.ctx.prerollGate.onPlayIntent = null;
             this.ctx.prerollGate.onTimeout = null;

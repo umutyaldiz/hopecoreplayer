@@ -12,7 +12,7 @@ export type HopeThemePreset =
     | 'mono';
 
 /** Kaynak biçimi: `hls` (.m3u8), `dash` (.mpd), `mp4` ya da dosya uzantısı (`webm`, `mov`, `mp3`…) — bkz. `sourcePriority`. */
-export type HopeSourceFormat = 'hls' | 'dash' | 'mp4' | 'webm' | (string & {});
+export type HopeSourceFormat = 'hls' | 'dash' | 'mp4' | 'webm' | 'youtube' | 'vimeo' | (string & {});
 
 export interface HopeSourceOption {
     src: string;
@@ -2063,6 +2063,13 @@ export interface HopePlayerOptions {
      * Varsayılan false (kısayollar yalnızca player odaktayken).
      */
     globalShortcuts?: boolean;
+    /**
+     * Klavye kısayollarını değiştir: eylem → tuş ya da tuş listesi ("k", "Shift+ArrowRight", "Space"); `false` eylemi,
+     * `hotkeys: false` tüm kısayolları kapatır. Verilmeyen eylemler varsayılanda kalır.
+     */
+    hotkeys?: HotkeysOptions;
+    /** Telefonda / tablette yatay bir video tam ekrana girince ekranı yatay kilitler (destekleyen tarayıcılarda). Varsayılan true. */
+    orientationLock?: boolean;
     /** `,` / `.` ile kare kare ilerlemede kare hızı (fps). Verilmezse oynarken ölçülür, ölçülemezse 30. */
     frameRate?: number;
     /** HLS oynatma ayarları — motor seçimi, hls.js config'i (buffer/ABR/düşük gecikme), kimlik bilgisi. */
@@ -2113,6 +2120,12 @@ export interface HopePlayerOptions {
     markers?: MarkersOptions;
     /** Seekbar üzerinde bölüm/segment bantları. */
     segments?: SegmentItem[];
+    /**
+     * Bölümler dosyadan: WebVTT bölüm dosyası ya da JSON (podcast `{ chapters: [...] }`, Apple HLS bölüm JSON'u,
+     * `[{ start, end, text }]`). Verilmezse HLS yayınındaki `com.apple.hls.chapters` oturum verisi kullanılır;
+     * `false` onu da kapatır. `segments` verilmişse o kullanılır.
+     */
+    chapters?: string | false;
     /** Altyazıdan üretilen, aranabilir ve tıklayınca o ana giden transkript paneli. */
     transcript?: boolean | TranscriptOptions;
     /** Seek bar üzerinde "en çok izlenen" yoğunluk eğrisi — değerler dizisi ya da HeatmapOptions. */
@@ -2387,3 +2400,25 @@ export interface HopeSubtitleInfo {
     srclang?: string;
     active: boolean;
 }
+
+/** Klavye kısayolu eylemleri. */
+export type HotkeyAction =
+    | 'togglePlay'
+    | 'seekBack'
+    | 'seekForward'
+    | 'volumeUp'
+    | 'volumeDown'
+    | 'toggleMute'
+    | 'toggleFullscreen'
+    | 'toggleCaptions'
+    | 'togglePip'
+    | 'frameBack'
+    | 'frameForward'
+    | 'seekStart'
+    | 'seekEnd'
+    | 'seekPercent'
+    | 'speedDown'
+    | 'speedUp';
+
+/** options.hotkeys — bkz. HopePlayerOptions.hotkeys. */
+export type HotkeysOptions = false | Partial<Record<HotkeyAction, string | string[] | false>>;

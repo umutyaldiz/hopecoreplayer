@@ -2791,3 +2791,64 @@ button.hp-context-menu-item:focus-visible {
         transition: none;
     }
 }
+
+/* ── Windows yüksek kontrast (forced-colors): sistem renkleri; şeffaf / bulanık yüzeyler görünür kenarlık alır ── */
+@media (forced-colors: active) {
+    .hp-chip,
+    .hp-chip-panel {
+        border: 1px solid ButtonText;
+        background: ButtonFace;
+        color: ButtonText;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        forced-color-adjust: none;
+    }
+    .hp-chip:focus-visible,
+    .hp-seekbar:focus-visible,
+    .hp-vol-slider:focus-visible {
+        outline: 2px solid Highlight;
+    }
+    .hp-seek-track,
+    .hp-vol-track {
+        background: GrayText;
+        forced-color-adjust: none;
+    }
+    .hp-seek-buffer {
+        background: CanvasText;
+        opacity: 0.5;
+    }
+    .hp-seek-played,
+    .hp-vol-fill,
+    .hp-seek-thumb,
+    .hp-vol-thumb {
+        background: Highlight;
+        forced-color-adjust: none;
+    }
+}
+
+/* ── Sağdan sola diller (ar, he, fa…): kontroller aynalanır; zaman çizgisi, kaydırıcılar ve süre metni soldan sağa kalır ── */
+.hp-root[dir='rtl'] :is(.hp-seekbar, .hp-vol-slider, [part='time-display'], .hp-mini-progress) {
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+
+/* ── YouTube / Vimeo (gömülü kaynak): iframe videonun arkasında; tıklamalar player'a gelir, poster oynayınca kalkar ── */
+.hp-embed {
+    position: absolute;
+    inset: 0;
+    background: #000;
+}
+.hp-embed iframe,
+.hp-embed > div {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    pointer-events: none;
+}
+.media-layer video[data-embed] {
+    position: relative;
+    background: transparent;
+}
+.media-layer video[data-embed-started] {
+    opacity: 0;
+}

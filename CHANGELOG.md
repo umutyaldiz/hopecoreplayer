@@ -12,7 +12,7 @@ From 1.1.0 on, the project follows [Semantic Versioning](https://semver.org/) st
 
 During the initial 1.0.x line, new features were released as patch versions; that ends with 1.1.0.
 
-## [Unreleased]
+## [1.18.0] — 2026-11-30
 
 ### Changed
 
@@ -20,10 +20,25 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ### Added
 
+- **YouTube and Vimeo with the player's own controls** — give a YouTube (`youtube.com/watch?v=…`, `youtu.be/…`, `/shorts/…`) or Vimeo (`vimeo.com/123`, unlisted `vimeo.com/123/abc`) address as `src`. The provider's player runs in an iframe behind the video, without its own controls; play, pause, seek, volume, speed, keyboard shortcuts, the seek bar, theme and events all work as with a normal video. YouTube uses the cookie-less `youtube-nocookie.com` domain, Vimeo plays with `dnt=1`. The start time in the address (`?t=90`, `#t=1m30s`) is kept. The provider code loads only when such an address is opened.
+- **Chapters from a file — `chapters`** — a WebVTT chapters file or JSON (the podcast `{ chapters: [...] }` format, Apple's HLS chapter JSON, or `[{ start, end, text }]`) splits the seek bar into named parts. HLS streams that announce chapters (`EXT-X-SESSION-DATA` `com.apple.hls.chapters`) are picked up automatically; `chapters: false` turns that off. `segments` still wins when both are set.
+- **55 interface languages** — `locale` now accepts German, French, Spanish, Italian, Portuguese (and Brazilian), Dutch, Polish, Russian, Ukrainian, Arabic, Hebrew, Persian, Hindi, Japanese, Korean, Chinese (simplified and traditional) and about 35 more. Only Turkish and English are in the main bundle; any other language downloads as a small separate file when it is picked, so first-load size does not change. A language that is not in the list falls back to English, or — where Chrome's built-in Translator is ready on the device — is translated from English on the fly. Plugin texts in the new languages are English for now.
+- **Right-to-left languages** — with Arabic, Hebrew, Persian or Urdu the controls are mirrored (`dir="rtl"`); the seek bar, volume slider and time display keep running left to right.
+- **Screen reader announcements** — play, pause, mute, volume, speed, captions, quality, fullscreen and picture-in-picture changes made by the viewer are announced in a live region (changes made by the page on load are not). Volume and speed changes are announced once after a short pause, not on every step.
+- **Seek bar reads time in words** — screen readers say "1 minute 5 seconds of 10 minutes" instead of a raw number of seconds (`aria-valuetext`, in the player's language); on live streams "LIVE" or how far behind live. The volume slider reads its percentage in the player's language.
+- **Player has a role and a name** — `<hope-player>` gets `role="group"` and `aria-label="Video player"` (or "Audio player"), unless the page sets its own.
+- **Customisable keyboard shortcuts — `hotkeys`** — change any key (`hotkeys: { togglePlay: 'p', seekForward: ['l', 'Shift+ArrowRight'] }`), turn one off (`toggleMute: false`) or all of them (`hotkeys: false`). The tooltip key badges, `aria-keyshortcuts` and the shortcut list (`?`) follow the changes.
+- **New shortcuts** — `Home` / `End` go to the start / end, `0`–`9` jump to 0–90 % of the video (the new position is announced), `<` / `>` change the speed through the speed menu's steps, `I` toggles picture-in-picture. Shortcuts no longer fire with Ctrl / Alt / Cmd held, so browser shortcuts like Ctrl+F stay with the browser.
+- **Phone fullscreen turns the screen sideways** — entering fullscreen with a landscape video on a phone or tablet locks the screen to landscape where the browser allows it (Android Chrome), and releases it on exit. `orientationLock: false` turns it off.
+- **Windows high contrast mode** — buttons, panels and the seek bar use system colors and get visible borders under `forced-colors`.
+- **Dialogs keep focus inside** — while the shortcut list, age gate, paywall, rewarded-ad dialog or a marker popup is open, the rest of the player is `inert`, so Tab, clicks and screen readers cannot reach the controls behind it.
 - **Seek bar: short slide on jumps** — clicks, keyboard seeks and the ±10 s buttons move the thumb to its new place with a 100 ms ease instead of a hard jump; there is no transition while playing or dragging, and none with "reduce motion".
 
 ### Fixed
 
+- **Server-side rendering** — importing `@hopeplayer/core` in Node (Astro, Nuxt, SvelteKit, plain SSR) threw `HTMLElement is not defined`. The package can now be imported on the server; the element is registered only in the browser.
+- **Listeners left behind** — the playlist kept a `timeupdate` listener on the video after it was removed, and the ad plugin could leave a `play` listener behind when removed before playback; both are now cleaned up.
+- **Less work per update** — the thin progress line skips event-driven redraws while its own frame loop is running, and the time display skips writing values that did not change.
 - **Smooth seek bar in Firefox** — Firefox updates the video position only once per video frame (every 40 ms at 25 fps), so on a 60 Hz screen the seek bar and the thin progress line stood still for two frames and jumped on the third. Between those updates the position is now estimated from the elapsed time (never more than 0.1 s ahead, never stepping back), so the bar moves a little on every screen frame, as in Chrome and Safari. The thumb is also positioned with finer precision.
 - **Seek bar follows the picture in Safari** — after a click on the seek bar (and when playback starts), Safari starts its clock about 0.4 s before the first new frame appears. The thumb used to run ahead of a frozen picture and then wait for it, which looked like a jump followed by a slide. The seek bar now follows the frame actually on screen (`requestVideoFrameCallback`, also used in Chrome and Firefox): it waits at the clicked spot until the picture moves, then stays within one frame of it. It also moves at a steady speed: Safari draws 24 fps video on a 60 Hz screen at uneven intervals, and the thumb no longer copies that unevenness (it never runs faster than the video). While a seek is in progress the thumb stays on the seek target. Audio-only content is unchanged.
 - **Seek bar no longer jumps while the controls fade out** — the per-frame drawing stopped the moment the controls started to hide, so during the 200 ms fade the thumb moved in 250 ms steps. It now keeps drawing until the fade has finished.

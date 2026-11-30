@@ -1,3 +1,4 @@
+import { parseKey, matchesKey, type KeySpec } from '../keyboard/keys';
 // Eklentileri kurar / kaldırır; eklenenleri izler ve temizler, hataları yakalar.
 import { createIcon } from '../icons/Icon';
 import { PluginAds } from './PluginAds';
@@ -57,39 +58,12 @@ interface Instance {
 }
 
 /** `Shift+W` gibi kısayol. */
-interface KeySpec {
-    key: string;
-    shift: boolean | null;
-    alt: boolean;
-    ctrl: boolean;
-    meta: boolean;
-}
-
 export interface PluginShortcut {
     keys: string[];
     description: string;
 }
 
 const resolve = (label: PluginLabel): string => (typeof label === 'function' ? label() : label);
-
-function parseKey(spec: string): KeySpec {
-    const parts = spec.split('+');
-    // "Shift++" gibi: son parça boşsa tuş "+".
-    const key = (parts.pop() || '+').toLowerCase();
-    const mods = parts.map((p) => p.toLowerCase());
-    const letter = /^[a-z]$/.test(key);
-    return { key, shift: mods.includes('shift') ? true : letter ? false : null, alt: mods.includes('alt'), ctrl: mods.includes('ctrl') || mods.includes('control'), meta: mods.includes('meta') || mods.includes('cmd') };
-}
-
-function matches(spec: KeySpec, e: KeyboardEvent): boolean {
-    return (
-        e.key.toLowerCase() === spec.key &&
-        e.altKey === spec.alt &&
-        e.ctrlKey === spec.ctrl &&
-        e.metaKey === spec.meta &&
-        (spec.shift === null || e.shiftKey === spec.shift)
-    );
-}
 
 export class PluginHost {
     private readonly instances = new Map<string, Instance>();
@@ -242,7 +216,7 @@ export class PluginHost {
         const target = e.composedPath()[0];
         if (target instanceof HTMLElement && (target.isContentEditable || /^(input|textarea|select)$/i.test(target.tagName))) return;
         for (const s of this.shortcutList) {
-            if (matches(s.spec, e)) {
+            if (matchesKey(s.spec, e)) {
                 e.preventDefault();
                 s.handler(e);
                 return;

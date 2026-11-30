@@ -1,3 +1,7 @@
+import { makeModal } from '../../utils/modal';
+import { DEFAULT_HOTKEYS } from '../../keyboard/KeyboardController';
+import { keyLabel } from '../../keyboard/keys';
+import type { HotkeyAction } from '../../types';
 import type { AccessibilityFilter, AccessibilityOptions, AccessibilityState } from '../../types';
 import type { HopeLocaleStrings } from '../../i18n/types';
 import type { SettingsSubmenuDef, SettingsSubmenuItem } from '../../controls/SettingsMenu';
@@ -16,6 +20,8 @@ export interface AccessibilityPlayerContext {
     addQuickButton(btn: HTMLButtonElement, getDef: () => SettingsSubmenuDef, getParents: () => SettingsSubmenuDef[]): void;
     /** Klavyeyle sarma adımı (sn) — kısayol listesinde gösterilir. */
     seekStep(): number;
+    /** Kısayol eylemlerinin güncel tuşları (options.hotkeys). */
+    keysFor?(action: HotkeyAction): string[];
     /** Eklentilerin kısayolları (listeye eklenir). */
     extraShortcuts?(): Array<{ keys: string[]; description: string }>;
 }
@@ -524,15 +530,21 @@ export class Accessibility {
         close.addEventListener('click', () => this.closeShortcuts());
         head.append(title, close);
 
-        const rows: [string[], string][] = [
-            [['Space', 'K'], t.a11yKeyPlay],
-            [['←', '→', 'J', 'L'], t.a11yKeySeek(this.ctx.seekStep())],
-            [['↑', '↓'], t.a11yKeyVolume],
-            [['M'], t.a11yKeyMute],
-            [['C'], t.a11yKeyCaptions],
-            [['F'], t.a11yKeyFullscreen],
-            [[',', '.'], t.a11yKeyFrame],
-        ];
+        const keys = (...actions: HotkeyAction[]): string[] => actions.flatMap((a) => (this.ctx.keysFor?.(a) ?? DEFAULT_HOTKEYS[a]).map(keyLabel));
+        const digits = keys('seekPercent');
+        const rows = ([
+            [keys('togglePlay'), t.a11yKeyPlay],
+            [keys('seekBack', 'seekForward'), t.a11yKeySeek(this.ctx.seekStep())],
+            [keys('volumeUp', 'volumeDown'), t.a11yKeyVolume],
+            [keys('toggleMute'), t.a11yKeyMute],
+            [keys('toggleCaptions'), t.a11yKeyCaptions],
+            [keys('toggleFullscreen'), t.a11yKeyFullscreen],
+            [keys('togglePip'), t.a11yKeyPip],
+            [keys('frameBack', 'frameForward'), t.a11yKeyFrame],
+            [keys('seekStart', 'seekEnd'), t.a11yKeyStartEnd],
+            [digits.length === 10 ? [`${digits[0]}–${digits[9]}`] : digits, t.a11yKeyJump],
+            [keys('speedDown', 'speedUp'), t.a11yKeySpeed],
+        ] as [string[], string][]).filter(([k]) => k.length);
         if (this.zoomLevels.length > 1) {
             rows.push([['+', '−', '0'], t.a11yKeyZoom]);
             rows.push([['Shift', '+', '←↑↓→'], t.a11yKeyPan]);
@@ -573,6 +585,7 @@ export class Accessibility {
             }
         });
         this.ctx.videoAreaEl.appendChild(el);
+        makeModal(el);
         this.shortcutsEl = el;
         close.focus({ preventScroll: true });
     }

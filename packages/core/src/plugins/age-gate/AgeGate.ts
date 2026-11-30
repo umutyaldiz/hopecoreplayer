@@ -1,3 +1,4 @@
+import { makeModal } from '../../utils/modal';
 import type { AgeGateOptions, AgeGateSubmit, AgeGroup, HopePlayerOptions } from '../../types';
 import type { GatePlayerContext } from '../shared/GatePlayerContext';
 import { adoptStyle } from '../../utils/plugin-style';
@@ -187,6 +188,7 @@ export class AgeGate {
         // Altındaki videoya / kontrollere tıklama ve kısayol geçmesin.
         for (const ev of ['pointerdown', 'click', 'dblclick', 'keydown'] as const) wrap.addEventListener(ev, (e) => e.stopPropagation());
         this.ctx.overlayContainerEl.appendChild(wrap);
+        makeModal(wrap);
         this.wrap = wrap;
         this.ctx.blockChrome();
         if (!this.ctx.videoEl.paused) this.ctx.videoEl.pause();

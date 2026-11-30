@@ -1,3 +1,4 @@
+import { durationText } from '../utils/duration-text';
 import type { HopeLocaleStrings } from '../i18n/types';
 import { formatTime } from '../utils/format-time';
 import { vodSeekTarget } from '../utils/seek-by';
@@ -577,7 +578,22 @@ export class SeekBar {
         this.attr('aria-valuemin', String(Math.floor(tl.start)));
         this.attr('aria-valuemax', String(Math.floor(tl.end)));
         this.attr('aria-valuenow', String(Math.floor(this.video.currentTime)));
+        this.attr('aria-valuetext', this.valueText(tl));
     };
+
+    private valueKey = '';
+    private valueTextCache = '';
+    /** "1 dakika 5 saniye / 10 dakika"; canlıda "CANLI" ya da uçtan geride kalan süre. */
+    private valueText(tl: { start: number; end: number; live: boolean }): string {
+        const now = Math.floor(this.scrubTime ?? this.video.currentTime);
+        const lang = this.labels.lang;
+        const key = `${now}|${Math.floor(tl.end)}|${tl.live}|${lang}`;
+        if (key === this.valueKey) return this.valueTextCache;
+        this.valueKey = key;
+        if (tl.live) this.valueTextCache = this.atLiveEdge(tl) ? this.labels.live : `${this.labels.live} -${durationText(tl.end - now, lang)}`;
+        else this.valueTextCache = this.labels.seekValueText(durationText(now, lang), durationText(tl.end, lang));
+        return this.valueTextCache;
+    }
 
     /** 0–1 arası oranda, çizginin ortasına bir işaret noktası ekler (markers, etkileşimli öğeler, A-B döngü). */
     addMarker(ratio: number, extraClass = '', label?: string): HTMLDivElement {
@@ -624,6 +640,7 @@ export class SeekBar {
 
     refreshLabels(): void {
         this.el.setAttribute('aria-label', this.labels.seekBar);
+        this.valueKey = '';
     }
 
     destroy(): void {

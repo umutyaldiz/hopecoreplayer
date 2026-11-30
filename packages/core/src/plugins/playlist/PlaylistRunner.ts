@@ -38,6 +38,8 @@ const DEFAULTS: Required<Omit<PlaylistOptions, 'items' | 'adTagPreroll' | 'ui'>>
 
 /** Tek player üzerinde sıralı oynatma listesi (startMode, loop, hata fallback zinciri). */
 export class PlaylistRunner {
+    /** Paylaşılan video / host üzerindeki dinleyiciler — destroy'da hepsi birden kalkar. */
+    private readonly abort = new AbortController();
     private readonly options: Required<Omit<PlaylistOptions, 'items' | 'adTagPreroll' | 'ui'>>;
     private readonly items: PlayableItem[];
 
@@ -104,9 +106,7 @@ export class PlaylistRunner {
     destroy(): void {
         if (this.destroyed) return;
         this.destroyed = true;
-        this.ctx.videoEl.removeEventListener('ended', this.onEnded);
-        this.ctx.videoEl.removeEventListener('error', this.onError);
-        this.ctx.videoEl.removeEventListener('play', this.onUserPlay);
+        this.abort.abort();
         this.ui.root.remove();
     }
 
@@ -161,10 +161,11 @@ export class PlaylistRunner {
     // ── player events ──
 
     private bindPlayerEvents(): void {
-        this.ctx.videoEl.addEventListener('ended', this.onEnded);
-        this.ctx.videoEl.addEventListener('error', this.onError);
-        this.ctx.videoEl.addEventListener('play', this.onUserPlay);
-        this.ctx.videoEl.addEventListener('timeupdate', this.onTimeUpdate);
+        const opts = { signal: this.abort.signal };
+        this.ctx.videoEl.addEventListener('ended', this.onEnded, opts);
+        this.ctx.videoEl.addEventListener('error', this.onError, opts);
+        this.ctx.videoEl.addEventListener('play', this.onUserPlay, opts);
+        this.ctx.videoEl.addEventListener('timeupdate', this.onTimeUpdate, opts);
     }
 
     private readonly onUserPlay = (): void => {
@@ -178,7 +179,7 @@ export class PlaylistRunner {
                 host.removeEventListener('hp:adend', resume);
                 if (!this.destroyed && this.ctx.videoEl.ended) this.onEnded();
             };
-            host.addEventListener('hp:adend', resume);
+            host.addEventListener('hp:adend', resume, { signal: this.abort.signal });
             return;
         }
         if (this.startPendingAfterCurrent && !this.playlistActive) {

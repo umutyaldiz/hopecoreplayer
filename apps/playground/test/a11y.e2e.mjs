@@ -111,12 +111,106 @@ async function testHostTabindex(browser) {
     await page.close();
 }
 
+const say = (page) => page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('.video-area > [role="status"]')?.textContent ?? null);
+const press = async (page, key) => {
+    await page.evaluate(() => document.getElementById('player').focus());
+    await page.keyboard.press(key);
+    await page.waitForTimeout(450);
+};
+
+async function testAnnouncements(browser) {
+    console.log('\n[4] Ekran okuyucu: kapsayıcı rolü / adı, seek bar sesli okunuşu, kullanıcı değişikliklerinin duyurulması');
+    const page = await open(browser);
+    await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('video').duration > 0, null, { timeout: 8000 });
+    const host = await page.evaluate(() => {
+        const el = document.getElementById('player');
+        return { role: el.getAttribute('role'), label: el.getAttribute('aria-label') };
+    });
+    ok(host.role === 'group' && host.label === 'Video oynatıcı', `<hope-player role="group" aria-label="Video oynatıcı"> (${JSON.stringify(host)})`);
+    const vt = await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('.hp-seekbar').getAttribute('aria-valuetext'));
+    ok(/saniye|dakika/.test(vt ?? '') && vt.includes(' / '), `seek bar aria-valuetext okunur süre: "${vt}"`);
+    ok((await say(page)) === '', 'sayfa açılırken duyuru yok');
+
+    await press(page, 'm');
+    const muted = await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').muted);
+    ok((await say(page)) === (muted ? 'Ses kapatıldı' : 'Ses açıldı'), `M → "${await say(page)}"`);
+
+    await press(page, '5');
+    const half = await page.evaluate(() => {
+        const v = document.getElementById('player').shadowRoot.querySelector('video');
+        return Math.abs(v.currentTime - v.duration / 2) < 1.5;
+    });
+    ok(half, '5 → videonun %50 noktası');
+    ok(/^Konum /.test((await say(page)) ?? ''), `rakamla atlama duyuruluyor: "${await say(page)}"`);
+
+    await press(page, 'Home');
+    ok((await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').currentTime)) < 1, 'Home → başa');
+
+    await press(page, '>');
+    const rate = await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').playbackRate);
+    ok(rate === 1.25 && (await say(page)) === 'Hız 1,25x', `> → hız ${rate}, "${await say(page)}"`);
+    await press(page, '<');
+    ok((await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').playbackRate)) === 1, '< → hız 1');
+
+    const keys = await page.evaluate(() => {
+        const r = document.getElementById('player').shadowRoot;
+        const play = r.querySelector('[part="play-button"]') ?? r.querySelector('button[data-shortcut="K"]');
+        return { play: play?.getAttribute('aria-keyshortcuts'), mute: r.querySelector('[part="volume-button"]').getAttribute('aria-keyshortcuts') };
+    });
+    ok(keys.play === 'Space K' && keys.mute === 'M', `aria-keyshortcuts: oynat "${keys.play}", ses "${keys.mute}"`);
+    await page.close();
+}
+
+async function testHotkeys(browser) {
+    console.log('\n[5] options.hotkeys: tuşlar değişir, kapatılan eylem çalışmaz, ipuçları güncellenir');
+    const page = await open(browser);
+    await page.evaluate(() => {
+        const el = document.getElementById('player');
+        el.options = { ...el.options, hotkeys: { togglePlay: 'p', toggleMute: false, seekForward: 'Shift+ArrowRight' } };
+    });
+    await page.waitForTimeout(600);
+    const before = await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').muted);
+    await press(page, 'm');
+    ok((await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').muted)) === before, 'kapatılan M çalışmıyor');
+    const paused = await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').paused);
+    await press(page, 'p');
+    ok((await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').paused)) !== paused, 'P oynat / duraklat');
+    const tips = await page.evaluate(() => {
+        const r = document.getElementById('player').shadowRoot;
+        const play = r.querySelector('button[aria-keyshortcuts="P"]');
+        return { play: play?.dataset.shortcut, mute: r.querySelector('[part="volume-button"]').hasAttribute('aria-keyshortcuts') };
+    });
+    ok(tips.play === 'P' && !tips.mute, `ipuçları: oynat "${tips.play}", ses kısayolu kaldırıldı`);
+    await page.evaluate(() => {
+        const el = document.getElementById('player');
+        el.options = { ...el.options, hotkeys: false };
+    });
+    await page.waitForTimeout(400);
+    const p2 = await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').paused);
+    await press(page, 'k');
+    ok((await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').paused)) === p2, 'hotkeys: false → K çalışmıyor');
+    await page.close();
+}
+
+async function testSsrImport() {
+    console.log('\n[6] SSR: paket Node\'da (DOM yokken) içe aktarılabiliyor');
+    try {
+        const m = await import('@hopeplayer/core');
+        ok(typeof m.HopePlayerElement === 'function', 'import("@hopeplayer/core") Node\'da çalışıyor');
+    } catch (e) {
+        ok(false, `Node import hatası: ${e.message}`);
+    }
+}
+
 (async () => {
     const browser = await launchBrowser({ autoplay: true });
     try {
         await testStates(browser);
         await testKeyboard(browser);
         await testHostTabindex(browser);
+        await testAnnouncements(browser);
+        await testHotkeys(browser);
+        await testSsrImport();
     } finally {
         await browser.close();
     }

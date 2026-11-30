@@ -55,7 +55,7 @@ export class SmoothTime {
     private readonly hold = (): void => {
         // Geri gitme koruması yeni konumdan başlar (sarılan yerin biraz öncesine ait ilk kare imleci geri çekmesin).
         this.last = this.video.currentTime;
-        if (!this.frames || !(this.video as HTMLVideoElement).videoWidth) return;
+        if (!this.frames || typeof this.video.requestVideoFrameCallback !== 'function' || !(this.video as HTMLVideoElement).videoWidth) return;
         this.frameMedia = -1;
         this.holdBase = this.video.currentTime;
         this.holdUntil = performance.now() + 1500;

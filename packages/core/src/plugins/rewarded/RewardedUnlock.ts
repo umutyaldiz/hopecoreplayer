@@ -1,3 +1,4 @@
+import { makeModal } from '../../utils/modal';
 import type { RewardedResult, RewardedUnlockOptions } from '../../types';
 import type { HopeLocaleStrings } from '../../i18n/types';
 import { LOCK_SVG } from '../../controls/SettingsMenu';
@@ -251,6 +252,7 @@ export class RewardedUnlock {
                 else this.dismiss();
             });
             this.ctx.overlayEl.appendChild(d);
+            makeModal(d);
             this.dialog = d;
         }
         const d = this.dialog;

@@ -1,3 +1,5 @@
+import { applyShortcut } from '../keyboard/keys';
+import { percentText } from '../utils/duration-text';
 import { createIcon } from '../icons/Icon';
 import type { HopeLocaleStrings } from '../i18n/types';
 
@@ -81,7 +83,6 @@ export class VolumePanel {
         this.button.className =
             'hp-chip hp:flex hp:items-center hp:justify-center hp:w-[var(--hp-ctrl-btn-size)] hp:h-[var(--hp-ctrl-btn-size)] hp:cursor-pointer';
         this.button.setAttribute('aria-label', labels.mute);
-        this.button.dataset.shortcut = 'M';
 
         this.iconEl = createIcon(VOLUME_SVG, 'hp-vol-icon hp:text-[length:var(--hp-ctrl-icon-size)]');
         this.button.appendChild(this.iconEl);
@@ -295,7 +296,7 @@ export class VolumePanel {
         this.sliderFill.style.transform = vertical ? `scaleY(${v})` : `scaleX(${v})`;
         this.slider.style.setProperty('--hp-vol', String(v));
         this.slider.setAttribute('aria-valuenow', String(Math.round(v * 100)));
-        this.slider.setAttribute('aria-valuetext', `${Math.round(v * 100)}%`);
+        this.slider.setAttribute('aria-valuetext', percentText(Math.round(v * 100) / 100, this.labels.lang));
         if (this.percent) {
             this.button.style.setProperty('--hp-vol', String(v));
             const value = `${Math.round(v * 100)}%`;
@@ -346,6 +347,10 @@ export class VolumePanel {
     /** Reklam modu açılıp/kapanınca (`ControlBar.setAdMode`) görüntüyü hemen ad/içerik ses kaynağına göre tazeler — `volumechange` event'i beklemeden. */
     refreshForAdMode(): void {
         this.render();
+    }
+
+    setShortcut(keys: string[]): void {
+        applyShortcut(this.button, keys);
     }
 
     destroy(): void {
