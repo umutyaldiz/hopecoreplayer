@@ -583,43 +583,49 @@ async function testHlsFatalErrorScreen(browser) {
 }
 
 async function testNativeHlsFallsBackToHlsJs(browser) {
-    console.log('\n[4d] Kod 4 (Safari): native HLS "oynatırım" deyip oynatamazsa hata ekranı açılmadan hls.js\'e geçiliyor mu?');
+    console.log('\n[4d] Safari: HLS varsayılanda hls.js (kalite menüsü); DRM (FairPlay) ve engine: "native" ile kendi oynatıcısı');
     if (!only(['chromium', 'firefox'], 'Playwright WebKit derlemesinde HLS yok (MSE de Apple yerel HLS oynatıcısı da yok); gerçek Safari ayrıca doğrulanır')) return;
-    // Native-önce yolu yalnızca Safari/iOS'ta — Safari tarayıcı kimliğiyle.
     const page = await browser.newPage({
         viewport: { width: 800, height: 600 },
         userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15',
     });
-    // İlk istek = native deneme → bozuk yanıt (kod 4); sonraki istekler = hls.js → geçerli playlist.
-    let manifestRequests = 0;
-    await page.route('https://hls.example.test/**', (route) => {
-        if (route.request().url().endsWith('.m3u8')) {
-            manifestRequests++;
-            if (manifestRequests === 1) return route.fulfill({ status: 200, contentType: 'application/vnd.apple.mpegurl', body: 'bozuk' });
-            return route.fulfill({ status: 200, contentType: 'application/vnd.apple.mpegurl', body: '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nseg0.ts\n#EXT-X-ENDLIST\n' });
-        }
-        return route.fulfill({ status: 404, body: '' });
-    });
-    await page.addInitScript(() => {
-        // Native HLS "var" desin (bazı Android tarayıcıları/WebView'lar gibi).
-        const orig = HTMLMediaElement.prototype.canPlayType;
-        HTMLMediaElement.prototype.canPlayType = function (t) {
-            return /mpegurl/i.test(t) ? 'maybe' : orig.call(this, t);
-        };
-    });
+    await page.route('https://hls.example.test/**', (route) =>
+        route.fulfill({ status: 200, contentType: 'application/vnd.apple.mpegurl', body: '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nseg0.ts\n#EXT-X-ENDLIST\n' })
+    );
     await page.goto(`${BASE}/`);
     await page.waitForFunction(() => document.getElementById('player')?.shadowRoot?.querySelector('video'));
-    await page.evaluate(() => {
-        document.getElementById('player').options = { src: 'https://hls.example.test/live/index.m3u8', muted: true };
-    });
-    await page.waitForFunction(() => (document.getElementById('player').shadowRoot.querySelector('video').getAttribute('src') || '').startsWith('blob:'), { timeout: 8000 }).catch(() => {});
-    await page.waitForTimeout(500);
-    const r = await page.evaluate(() => {
-        const root = document.getElementById('player').shadowRoot;
-        return { src: (root.querySelector('video').getAttribute('src') || '').slice(0, 5), errorScreen: root.querySelector('[part="error-screen"]').hasAttribute('data-visible') };
-    });
-    ok(r.src === 'blob:', `native başarısız olunca hls.js'e geçildi (src=${r.src}…, manifest isteği: ${manifestRequests})`);
-    ok(!r.errorScreen, 'geçiş sırasında hata ekranı GÖSTERİLMEDİ');
+    // Her çağrıda farklı adres — aynı kaynak yeniden yüklenmez.
+    let n = 0;
+    const engineFor = async (extra) => {
+        n++;
+        // İlk karar kaydedilir: kendi oynatıcısı bu sahte yayını oynatamayınca yedek olarak hls.js'e geçilebilir.
+        return page.evaluate(
+            ({ extra, n }) =>
+                new Promise((res) => {
+                    const el = document.getElementById('player');
+                    el.options = { src: `https://hls.example.test/live/index.m3u8?v=${n}`, muted: true, ...extra };
+                    const t0 = performance.now();
+                    const poll = () => {
+                        const e = el.playbackEngine;
+                        if ((e?.engine === 'hls.js' || e?.engine === 'native-hls') && el.shadowRoot.querySelector('video').src) return res(e);
+                        if (performance.now() - t0 > 3000) return res(e);
+                        setTimeout(poll, 5);
+                    };
+                    setTimeout(poll, 5);
+                }),
+            { extra, n }
+        );
+    };
+    const auto = await engineFor({});
+    ok(auto.engine === 'hls.js', `Safari + MSE, varsayılan → hls.js (${JSON.stringify(auto)})`);
+    // Kendi HLS oynatıcısı olmayan tarayıcıda (Firefox) bu iki yol yok — hls.js'te kalınır.
+    const canNative = await page.evaluate(() => document.createElement('video').canPlayType('application/vnd.apple.mpegurl') !== '');
+    if (canNative) {
+        const drm = await engineFor({ drm: { fairplay: { licenseUrl: 'https://license.example.test/fps', certificateUrl: 'https://license.example.test/cert' } } });
+        ok(drm.engine === 'native-hls' && drm.reason === 'apple-native', `Safari + DRM → kendi oynatıcısı (${JSON.stringify(drm)})`);
+        const native = await engineFor({ hls: { engine: 'native' } });
+        ok(native.engine === 'native-hls' && native.reason === 'option', `engine: 'native' → kendi oynatıcısı (${JSON.stringify(native)})`);
+    }
     await page.close();
 }
 

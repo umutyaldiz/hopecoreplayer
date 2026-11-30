@@ -43,8 +43,8 @@ export interface PlaybackEngineInfo {
 }
 
 /**
- * Safari (macOS) ve iOS/iPadOS'ta native HLS tercih edilir (AirPlay, pil, iPhone video tam ekranı).
- * Diğerlerinde (Chrome artık native HLS'e "maybe" diyor) hls.js — native oynatıcı kalite seviyelerini vermez.
+ * Safari (macOS) ve iOS/iPadOS — yalnızca DRM'li (FairPlay) HLS'te native oynatıcı seçilir; diğer her şey MSE
+ * varsa hls.js (native oynatıcı kalite seviyelerini vermez). AirPlay hls.js'te de çalışır (bkz. airplayBridge).
  */
 function prefersNativeHls(): boolean {
     if (typeof navigator === 'undefined') return false;
@@ -243,13 +243,14 @@ export class SourceManager {
             this.loadNativeHls(src, 'option');
             return;
         }
-        // Safari / iOS: native HLS (başarısız olursa probeNativeHls hls.js'e geçer). MSE yoksa da tek yol native.
-        // `engine: 'hls.js'` bunu atlar — Safari'de de kalite/ses menüsü için hls.js (iOS 17.1+ ManagedMediaSource).
-        // SCTE-35 açıkken MSE varsa hls.js: yerel oynatıcı CUE-OUT gibi etiketleri vermez (yalnızca DATERANGE).
-        if (engine !== 'hls.js' && canNative && (prefersNativeHls() || !hasMse()) && !(this.scte35 && engine === 'auto' && hasMse())) {
+        // Varsayılan: MSE varsa her yerde hls.js — Safari'de de (iOS 17.1+ ManagedMediaSource): kalite / ses menüsü,
+        // SCTE-35 etiketleri. Native HLS yalnızca MSE yoksa (eski iOS) ya da Safari'de DRM (FairPlay) verildiyse.
+        // `engine: 'hls.js'` hep hls.js; `engine: 'native'` yukarıda.
+        const fairPlay = prefersNativeHls() && hasDrm(this.drm);
+        if (engine !== 'hls.js' && canNative && (!hasMse() || fairPlay)) {
             await this.prepareNativeDrm();
             if (this.last?.src !== src) return;
-            this.loadNativeHls(src, prefersNativeHls() ? 'apple-native' : 'no-mse');
+            this.loadNativeHls(src, fairPlay ? 'apple-native' : 'no-mse');
             return;
         }
 
@@ -443,6 +444,8 @@ export class SourceManager {
             // Yalnızca İNDİREMEME (CORS/ağ/zaman aşımı) — bozuk manifest'i native de oynatamaz.
             const loadFailed = [Hls.ErrorDetails.MANIFEST_LOAD_ERROR, Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT].includes(data.details);
             if (!parsed && loadFailed && this.video.canPlayType('application/vnd.apple.mpegurl') !== '') {
+                this.airplayCleanup?.();
+                this.airplayCleanup = null;
                 hls.destroy();
                 this.hls = null;
                 this.loadNativeHls(src, 'hlsjs-failed');
@@ -500,8 +503,50 @@ export class SourceManager {
             this.callbacks.onCues(id, data.cues as VTTCue[]);
         });
 
+        this.airplayBridge(hls, Hls.Events.MEDIA_ATTACHED, src);
         hls.attachMedia(this.video);
         hls.loadSource(src);
+    }
+
+    private airplayCleanup: (() => void) | null = null;
+    /**
+     * Safari: hls.js (MSE) ile oynarken AirPlay. Videoya HLS adresiyle yedek <source> eklenir — AirPlay seçilince
+     * Safari cihaza onu verir; hls.js indirmeyi durdurur, AirPlay bitince yeniden bağlanıp aynı yerden devam eder.
+     */
+    private airplayBridge(hls: HlsInstance, attachedEvent: string, src: string): void {
+        this.airplayCleanup?.();
+        this.airplayCleanup = null;
+        if (typeof window === 'undefined' || !('WebKitPlaybackTargetAvailabilityEvent' in window)) return;
+        const v = this.video as HTMLVideoElement & { webkitCurrentPlaybackTargetIsWireless?: boolean };
+        const addSource = (): void => {
+            if (this.hls !== hls) return;
+            v.querySelector('source[data-hp-airplay]')?.remove();
+            const s = document.createElement('source');
+            s.type = 'application/x-mpegURL';
+            s.src = src;
+            s.setAttribute('data-hp-airplay', '');
+            v.appendChild(s);
+            // ManagedMediaSource açılırken hls.js true yapar; yedek kaynak eklenince AirPlay serbest.
+            v.disableRemotePlayback = false;
+        };
+        const onWireless = (): void => {
+            if (this.hls !== hls) return;
+            if (v.webkitCurrentPlaybackTargetIsWireless) {
+                hls.stopLoad();
+                return;
+            }
+            const t = v.currentTime;
+            if (!hls.media) hls.attachMedia(v);
+            hls.startLoad(t);
+        };
+        const bus = hls as unknown as { on(e: string, f: () => void): void; off(e: string, f: () => void): void };
+        bus.on(attachedEvent, addSource);
+        v.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', onWireless);
+        this.airplayCleanup = () => {
+            bus.off(attachedEvent, addSource);
+            v.removeEventListener('webkitcurrentplaybacktargetiswirelesschanged', onWireless);
+            v.querySelector('source[data-hp-airplay]')?.remove();
+        };
     }
 
     private buildHlsConfig(drmConfig: Partial<HlsConfig>): Partial<HlsConfig> {
@@ -584,6 +629,8 @@ export class SourceManager {
     }
 
     destroy(): void {
+        this.airplayCleanup?.();
+        this.airplayCleanup = null;
         this.nativeHlsProbe?.();
         this.nativeAudioCleanup?.();
         this.scte35Cleanup?.();

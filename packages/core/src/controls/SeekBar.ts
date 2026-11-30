@@ -2,6 +2,7 @@ import type { HopeLocaleStrings } from '../i18n/types';
 import { formatTime } from '../utils/format-time';
 import { vodSeekTarget } from '../utils/seek-by';
 import { haptic } from '../utils/anim';
+import { SmoothTime } from '../utils/smooth-time';
 
 /**
  * Div tabanlı scrubber (role="slider"). Çizim transform ile (layout tetiklemez), oynarken rAF döngüsü.
@@ -47,6 +48,7 @@ export class SeekBar {
     private readonly thumbEl: HTMLDivElement;
     private readonly hoverDotEl: HTMLDivElement;
     private readonly video: HTMLVideoElement;
+    private readonly smooth: SmoothTime;
     private readonly labels: HopeLocaleStrings;
     private dragging = false;
     private readonly markerEls: HTMLDivElement[] = [];
@@ -56,6 +58,7 @@ export class SeekBar {
 
     constructor(video: HTMLVideoElement, labels: HopeLocaleStrings) {
         this.video = video;
+        this.smooth = new SmoothTime(video);
         this.labels = labels;
 
         this.el = document.createElement('div');
@@ -356,6 +359,7 @@ export class SeekBar {
         // İşaret duraklatmadan önce: pause olayını dinleyenler bunun sürükleme olduğunu bilsin.
         this.notifyScrub();
         if (this.resumeAfterScrub) this.video.pause();
+        this.markJump();
         this.seekToRatio(this.ratioFromEvent(e));
         this.el.addEventListener('pointermove', this.onPointerMove);
         this.el.addEventListener('pointerup', this.onPointerUp);
@@ -365,8 +369,24 @@ export class SeekBar {
 
     private readonly onPointerMove = (e: PointerEvent): void => {
         if (!this.dragging) return;
+        // Sürüklemede imleç parmağı anında izler — tıklamanın yumuşak geçişi kalkar.
+        this.endJump();
         this.seekToRatio(this.ratioFromEvent(e));
     };
+
+    /** Sıçramalar (tıklama, klavye, atlama butonları) 100 ms'lik geçişle — oynarken / sürüklerken geçiş yok. */
+    private jumpTimer: ReturnType<typeof setTimeout> | null = null;
+    private prevShown = -1;
+    private markJump(): void {
+        if (this.jumpTimer) clearTimeout(this.jumpTimer);
+        this.el.setAttribute('data-jump', '');
+        this.jumpTimer = setTimeout(() => this.endJump(), 160);
+    }
+    private endJump(): void {
+        if (this.jumpTimer) clearTimeout(this.jumpTimer);
+        this.jumpTimer = null;
+        this.el.removeAttribute('data-jump');
+    }
 
     /** Bırakma, iptal (ör. iOS sistem hareketi) ya da yakalamanın kaybı — sürükleme biter, oynatma sürer. */
     private readonly onPointerUp = (e: PointerEvent): void => {
@@ -454,12 +474,20 @@ export class SeekBar {
     get isShown(): boolean {
         return this.shown;
     }
+    private hideTimer: ReturnType<typeof setTimeout> | null = null;
     setShown(shown: boolean): void {
         if (shown === this.shown) return;
         this.shown = shown;
+        if (this.hideTimer) clearTimeout(this.hideTimer);
+        this.hideTimer = null;
         if (!shown) {
-            if (this.rafId !== null) cancelAnimationFrame(this.rafId);
-            this.rafId = null;
+            // Kontroller 200 ms'de söner — o sürede de her karede çiz (yoksa çubuk sönerken sıçrıyordu).
+            this.hideTimer = setTimeout(() => {
+                this.hideTimer = null;
+                if (this.shown || this.rafId === null) return;
+                cancelAnimationFrame(this.rafId);
+                this.rafId = null;
+            }, 300);
             return;
         }
         this.render();
@@ -514,10 +542,13 @@ export class SeekBar {
 
         // Canlıda, canlı konumdayken thumb sağ uçta — rozet "canlı" derken seek bar "geride" göstermesin.
         if (this.scrubTime !== null && !this.dragging && this.holdSettled(this.scrubTime)) this.scrubTime = null;
-        const shown = this.scrubTime ?? this.video.currentTime;
+        const shown = this.scrubTime ?? this.smooth.get();
+        // Yalnızca gerçek sarmada (klavye, ±10 sn) — ilk çizim / canlı pencere değişimi kaymasın.
+        if (this.prevShown >= 0 && !this.dragging && this.video.seeking && Math.abs(shown - this.prevShown) > 0.5) this.markJump();
+        this.prevShown = shown;
         const playedRatio = tl.live && this.atLiveEdge(tl) && this.scrubTime === null ? 1 : toRatio(shown);
         // `translate` (transform DEĞİL): CSS'teki `scale` transform'u da ölçekleyip konumu kaydırırdı.
-        this.put(this.thumbEl, 'translate', `calc(${this.xAtRatio(playedRatio).toFixed(1)}px - 50%) 0`);
+        this.put(this.thumbEl, 'translate', `calc(${this.xAtRatio(playedRatio).toFixed(2)}px - 50%) 0`);
 
         let bufferedEnd = 0;
         for (let i = 0; i < this.video.buffered.length; i++) {
@@ -597,6 +628,9 @@ export class SeekBar {
 
     destroy(): void {
         if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+        if (this.hideTimer) clearTimeout(this.hideTimer);
+        if (this.jumpTimer) clearTimeout(this.jumpTimer);
+        this.smooth.destroy();
         this.resizeObserver.disconnect();
         this.el.removeEventListener('pointermove', this.onHoverMove);
         this.el.removeEventListener('pointerleave', this.onHoverLeave);

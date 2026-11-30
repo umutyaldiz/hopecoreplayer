@@ -415,12 +415,17 @@ export class CastController {
 
     // ── AirPlay (Safari) ────────────────────────────────────────────────────
 
+    /** hls.js / dash.js ile oynuyor ve videoya AirPlay yedek kaynağı eklenmemiş (SourceManager.airplayBridge). */
+    private mseWithoutAirplay(): boolean {
+        return this.ctx.isMse() && !this.ctx.videoEl.querySelector('source[data-hp-airplay]');
+    }
+
     private initAirPlay(): void {
         if (this.airplayBtn || !('WebKitPlaybackTargetAvailabilityEvent' in window)) return;
         const v = this.ctx.videoEl as HTMLVideoElement & { webkitShowPlaybackTargetPicker?: () => void; webkitCurrentPlaybackTargetIsWireless?: boolean };
         v.setAttribute('x-webkit-airplay', 'allow');
         const { btn } = this.button(this.ctx.i18n.airplayButton, 'airplay', () => {
-            if (this.ctx.isMse()) {
+            if (this.mseWithoutAirplay()) {
                 this.ctx.log({ message: 'AirPlay: this source plays through hls.js (MSE) — use hls.engine: "auto" / "native" on Safari for AirPlay' });
                 return;
             }
@@ -452,7 +457,7 @@ export class CastController {
         if (this.remoteBtn || !remote) return;
         v.disableRemotePlayback = false;
         const { btn } = this.button(this.ctx.i18n.castButton, 'cast', () => {
-            if (this.ctx.isMse()) {
+            if (this.mseWithoutAirplay()) {
                 this.ctx.log({ message: 'Remote playback: hls.js (MSE) sources cannot be sent to the device' });
                 return;
             }
@@ -463,7 +468,7 @@ export class CastController {
         remote
             .watchAvailability((available) => {
                 // Google Cast butonu görünüyorsa aynı işi yapan ikinci butonu gösterme.
-                btn.hidden = !available || this.ctx.isMse() || !!(this.castBtn && !this.castBtn.hidden);
+                btn.hidden = !available || this.mseWithoutAirplay() || !!(this.castBtn && !this.castBtn.hidden);
                 if (remote.state === 'disconnected') this.emit(available ? 'available' : 'unavailable', 'remote');
             })
             .then((id) => (this.remoteWatchId = id))

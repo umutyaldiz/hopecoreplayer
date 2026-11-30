@@ -12,6 +12,22 @@ From 1.1.0 on, the project follows [Semantic Versioning](https://semver.org/) st
 
 During the initial 1.0.x line, new features were released as patch versions; that ends with 1.1.0.
 
+## [Unreleased]
+
+### Changed
+
+- **HLS plays through hls.js on Safari and iOS 17.1+ too (`hls.engine: 'auto'`)** — so the quality menu, audio tracks, buffer settings and SCTE-35 tags work the same as in other browsers. The browser's own HLS player is now used only where there is no MSE (iOS before 17.1) and on Safari when DRM (FairPlay) is set. **AirPlay keeps working:** while hls.js plays, the player adds the stream address to the video as a fallback source; Safari hands it to the TV when AirPlay is picked, hls.js stops loading meanwhile and resumes from the same spot afterwards. `hls: { engine: 'native' }` restores the previous behaviour.
+
+### Added
+
+- **Seek bar: short slide on jumps** — clicks, keyboard seeks and the ±10 s buttons move the thumb to its new place with a 100 ms ease instead of a hard jump; there is no transition while playing or dragging, and none with "reduce motion".
+
+### Fixed
+
+- **Smooth seek bar in Firefox** — Firefox updates the video position only once per video frame (every 40 ms at 25 fps), so on a 60 Hz screen the seek bar and the thin progress line stood still for two frames and jumped on the third. Between those updates the position is now estimated from the elapsed time (never more than 0.1 s ahead, never stepping back), so the bar moves a little on every screen frame, as in Chrome and Safari. The thumb is also positioned with finer precision.
+- **Seek bar follows the picture in Safari** — after a click on the seek bar (and when playback starts), Safari starts its clock about 0.4 s before the first new frame appears. The thumb used to run ahead of a frozen picture and then wait for it, which looked like a jump followed by a slide. The seek bar now follows the frame actually on screen (`requestVideoFrameCallback`, also used in Chrome and Firefox): it waits at the clicked spot until the picture moves, then stays within one frame of it. It also moves at a steady speed: Safari draws 24 fps video on a 60 Hz screen at uneven intervals, and the thumb no longer copies that unevenness (it never runs faster than the video). While a seek is in progress the thumb stays on the seek target. Audio-only content is unchanged.
+- **Seek bar no longer jumps while the controls fade out** — the per-frame drawing stopped the moment the controls started to hide, so during the 200 ms fade the thumb moved in 250 ms steps. It now keeps drawing until the fade has finished.
+
 ## [1.17.0] — 2026-11-29
 
 ### Added

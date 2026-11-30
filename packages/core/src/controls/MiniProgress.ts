@@ -1,3 +1,5 @@
+import { SmoothTime } from '../utils/smooth-time';
+
 /**
  * Kontroller gizliyken video alanının en altında, kenardan kenara ince
  * ilerleme çizgisi (`options.miniProgress`). Görünürlüğü HopePlayerElement
@@ -10,8 +12,10 @@ export class MiniProgress {
     private readonly playedEl: HTMLDivElement;
     private visible = false;
     private rafId: number | null = null;
+    private readonly smooth: SmoothTime;
 
     constructor(private readonly video: HTMLVideoElement) {
+        this.smooth = new SmoothTime(video);
         this.el = document.createElement('div');
         this.el.className = 'hp-mini-progress';
         this.el.setAttribute('part', 'mini-progress');
@@ -38,6 +42,7 @@ export class MiniProgress {
 
     destroy(): void {
         this.stop();
+        this.smooth.destroy();
         this.video.removeEventListener('play', this.sync);
         this.video.removeEventListener('pause', this.sync);
         this.video.removeEventListener('timeupdate', this.render);
@@ -72,7 +77,7 @@ export class MiniProgress {
         const hasDuration = Number.isFinite(duration) && duration > 0;
         this.el.toggleAttribute('data-disabled', !hasDuration);
         if (!this.visible || !hasDuration) return;
-        this.playedEl.style.transform = `scaleX(${Math.min(1, this.video.currentTime / duration)})`;
+        this.playedEl.style.transform = `scaleX(${Math.min(1, this.smooth.get() / duration)})`;
         const { buffered } = this.video;
         let end = 0;
         for (let i = 0; i < buffered.length; i++) {

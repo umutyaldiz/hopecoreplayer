@@ -1634,8 +1634,10 @@ export interface RedirectScreenOptions {
 /** `options.hls` — HLS (.m3u8) oynatma ayarları. */
 export interface HopeHlsOptions {
     /**
-     * `'auto'` (varsayılan): Safari/iOS'ta tarayıcının kendi HLS oynatıcısı, diğerlerinde hls.js.
-     * `'hls.js'`: MSE/ManagedMediaSource varsa her yerde hls.js — Safari'de de kalite/ses menüsü ve buffer ayarları.
+     * `'auto'` (varsayılan): MSE / ManagedMediaSource varsa her yerde hls.js — Safari ve iOS 17.1+ dahil (kalite / ses
+     * menüsü, AirPlay yedek kaynakla çalışır). Tarayıcının kendi HLS oynatıcısı yalnızca MSE yoksa (eski iOS) ya da
+     * Safari'de DRM (FairPlay) verildiyse.
+     * `'hls.js'`: MSE varsa her zaman hls.js (DRM'li Safari'de de).
      * `'native'`: tarayıcı destekliyorsa her zaman kendi HLS oynatıcısı.
      */
     engine?: 'auto' | 'hls.js' | 'native';

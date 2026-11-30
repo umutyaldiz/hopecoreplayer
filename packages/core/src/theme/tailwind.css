@@ -1229,6 +1229,20 @@ button.hp-context-menu-item:focus-visible {
 .hp-seekbar[data-no-duration] .hp-seek-thumb {
     display: none;
 }
+/* Sıçramada (tıklama, klavye, atlama butonları) kısa geçiş; oynarken ve sürüklerken yok (SeekBar data-jump). */
+.hp-seekbar[data-jump] .hp-seek-thumb {
+    transition:
+        scale 150ms ease,
+        translate 100ms ease-out;
+}
+.hp-seekbar[data-jump] :is(.hp-seek-played, .hp-chapter-played) {
+    transition: transform 100ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+    .hp-seekbar[data-jump] :is(.hp-seek-thumb, .hp-seek-played, .hp-chapter-played) {
+        transition: none;
+    }
+}
 /* İmlecin altındaki küçük nokta: hover kalınlığındaki çizgiye sığar; beyaz
    (accent) oynatılmış kısım üstünde de seçilsin diye ince koyu kontur. */
 .hp-seek-hover-dot {
