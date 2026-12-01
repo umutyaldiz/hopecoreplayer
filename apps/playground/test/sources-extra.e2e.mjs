@@ -140,6 +140,15 @@ async function testLocales(browser) {
     await page.waitForFunction(() => document.getElementById('player').getAttribute('aria-label') === 'Videoplayer' || document.getElementById('player').shadowRoot.querySelector('button[aria-keyshortcuts~="K"]')?.getAttribute('aria-label') !== 'Play', null, { timeout: 6000 }).catch(() => {});
     const de = await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('button[aria-keyshortcuts~="K"]')?.getAttribute('aria-label'));
     ok(!!de && de !== 'Play' && de !== 'Oynat', `locale: 'de' → oynat düğmesi "${de}"`);
+    // Uzun Almanca etiketler: ayarlar paneli taşmaz, "Kapalı" Almanca.
+    const menu = await page.evaluate(async () => {
+        const r = document.getElementById('player').shadowRoot;
+        r.querySelector('.hp-settings button').click();
+        await new Promise((res) => setTimeout(res, 300));
+        const rows = [...r.querySelectorAll('.hp-settings .hp-chip-panel button')].filter((b) => b.offsetParent);
+        return { overflow: rows.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent), text: rows.map((b) => b.textContent).join(' | ') };
+    });
+    ok(menu.overflow.length === 0 && !/\bOff\b/.test(menu.text), `ayarlar menüsü Almancada sığıyor (${menu.text})`);
     await page.evaluate(() => {
         const el = document.getElementById('player');
         el.options = { ...el.options, locale: 'ar' };

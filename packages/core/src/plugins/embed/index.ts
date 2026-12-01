@@ -251,6 +251,10 @@ export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () =>
             st.rate = r;
             emit('ratechange');
         },
+        /** Durduran olmayan sorun — player'ın hata kaydına. */
+        warn(message: string): void {
+            video.dispatchEvent(new CustomEvent('hp-internal:embed-warning', { detail: message }));
+        },
         error(message: string): void {
             stopTicker();
             st.error = { code: 4, message };
@@ -376,7 +380,8 @@ export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () =>
         const w = window as unknown as { Vimeo?: { Player: new (el: HTMLIFrameElement) => VimeoPlayer } };
         if (!w.Vimeo?.Player) await loadScript('https://player.vimeo.com/api/player.js');
         const iframe = document.createElement('iframe');
-        const q = new URLSearchParams({ controls: '0', dnt: '1', playsinline: '1', autopause: '0', title: '0', byline: '0', portrait: '0', keyboard: '0' });
+        // muted: iOS sesli başlatmayı ancak iframe'e dokunulunca izin verir — sessiz başlangıç adreste de bildirilir.
+        const q = new URLSearchParams({ controls: '0', dnt: '1', playsinline: '1', autopause: '0', title: '0', byline: '0', portrait: '0', keyboard: '0', muted: st.muted ? '1' : '0' });
         if (src.hash) q.set('h', src.hash);
         iframe.src = `https://player.vimeo.com/video/${encodeURIComponent(src.id)}?${q}${src.start ? `#t=${Math.floor(src.start)}s` : ''}`;
         iframe.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
@@ -384,7 +389,8 @@ export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () =>
         el.replaceWith(iframe);
         const p = new w.Vimeo!.Player(iframe);
         const quiet = (x: Promise<unknown>): void => void x.catch(() => {});
-        await p.ready();
+        const slow = setTimeout(() => ev.warn('Vimeo: player not ready after 15 s'), 15000);
+        await p.ready().finally(() => clearTimeout(slow));
         const duration = await p.getDuration();
         p.on('play', (d) => ev.playing(d.seconds ?? 0));
         p.on('pause', (d) => ev.paused(d.seconds ?? 0));
@@ -399,7 +405,24 @@ export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () =>
         p.on('error', () => ev.error('Vimeo error'));
         ready(
             {
-                play: () => quiet(p.play()),
+                play: () =>
+                    void p.play().catch((e: { name?: string }) => {
+                        // Sesli başlatma engellendi (iOS): sessiz dene; o da olmazsa duraklatılmış görün.
+                        if (e?.name === 'NotAllowedError' && !st.muted) {
+                            ev.volume(st.volume, true);
+                            ev.warn('Vimeo: playback with sound was blocked, started muted');
+                            void p
+                                .setMuted(true)
+                                .then(() => p.play())
+                                .catch((e2: { name?: string }) => {
+                                    ev.paused(st.time);
+                                    ev.warn(`Vimeo: playback blocked (${e2?.name ?? e2})`);
+                                });
+                            return;
+                        }
+                        ev.paused(st.time);
+                        ev.warn(`Vimeo: playback blocked (${e?.name ?? e})`);
+                    }),
                 pause: () => quiet(p.pause()),
                 seek: (t) => quiet(p.setCurrentTime(t)),
                 setVolume: (v) => quiet(p.setVolume(v)),

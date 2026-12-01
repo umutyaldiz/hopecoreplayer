@@ -4,7 +4,7 @@ Tags: video player, hls, video ads, vast, audio player
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.18.0
+Stable tag: 1.18.1
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -119,9 +119,12 @@ Open-source libraries bundled into the player (loaded only when needed):
 
 == Changelog ==
 
-= 1.18.0 =
+= 1.18.1 =
 * Security: the aspect ratio (block, shortcode and advanced JSON) is now rebuilt from numbers only before it reaches the inline style.
 * Readme: source code and build steps for the bundled player.
+* Player 1.18.1: the settings menu fits longer languages, Vimeo starts on iPhone and iPad.
+
+= 1.18.0 =
 * Player 1.18.0: YouTube and Vimeo addresses play with the player's own controls, chapters from a WebVTT or JSON file, 55 interface languages (including right-to-left), screen reader announcements, customisable keyboard shortcuts and Windows high contrast support.
 
 = 1.17.0 =
@@ -137,6 +140,9 @@ Open-source libraries bundled into the player (loaded only when needed):
 * First WordPress.org release, with player 1.14.1: block, shortcode, settings page, optional core Video block replacement.
 
 == Upgrade Notice ==
+
+= 1.18.1 =
+Security fix for the aspect ratio setting; settings menu and Vimeo fixes.
 
 = 1.18.0 =
 YouTube and Vimeo with the player's controls, chapters from a file, 55 languages, better screen reader support.

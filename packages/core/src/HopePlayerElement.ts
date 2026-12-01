@@ -380,6 +380,7 @@ export class HopePlayerElement extends ElementBase {
         this.videoEl.addEventListener('error', this.onMediaError);
         this.videoEl.addEventListener('durationchange', this.onDurationForReconnect);
         this.videoEl.addEventListener('hp-internal:subtitle-error', this.onSubtitleError);
+        this.videoEl.addEventListener('hp-internal:embed-warning', (e) => this.log.add({ source: 'player', message: String((e as CustomEvent).detail) }));
         for (const ev of ['enterpictureinpicture', 'leavepictureinpicture'] as const) {
             this.videoEl.addEventListener(ev, () =>
                 this.dispatchEvent(new CustomEvent('hp:pip', { detail: { state: ev === 'enterpictureinpicture' ? 'enter' : 'exit', mode: 'native' } }))
@@ -2841,6 +2842,9 @@ export class HopePlayerElement extends ElementBase {
         this.centerPlayButton.setAttribute('aria-label', this.i18n.play);
         this.syncHostLabel();
         this.controlBar.refreshLabels();
+        // Menüye yazılmış "Kapalı" / "Otomatik" yeni dilde yeniden yazılsın (dil dosyası sonradan inebilir).
+        if (this.selectCaption) this.rebuildCaptions(this.activeCaptionLabel);
+        if (this.hlsQualitiesShown) this.onHlsLevelsChanged(this.lastHlsLevels, this.lastHlsActive);
         this.captionRenderer.refreshLabels(this.i18n);
         if (this.captionTrackActive) this.controlBar.settingsMenu.setCaptionAppearance(this.buildCaptionAppearance());
         this.errorScreen.refreshLabels();

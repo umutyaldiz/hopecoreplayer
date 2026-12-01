@@ -179,7 +179,7 @@ export class SettingsMenu {
 
         this.panel = document.createElement('div');
         this.panel.className =
-            'hp-chip hp-chip-panel hp:hidden hp:absolute hp:bottom-full hp:right-0 hp:mb-2 hp:w-48 hp:max-h-64 hp:overflow-y-auto hp:text-sm hp:py-1';
+            'hp-chip hp-chip-panel hp:hidden hp:absolute hp:bottom-full hp:right-0 hp:mb-2 hp:w-max hp:min-w-48 hp:max-w-[min(18rem,calc(100vw_-_1rem))] hp:max-h-64 hp:overflow-y-auto hp:text-sm hp:py-1';
         // Alt menüye geçince içerik yüksekliği değişir — yerleşimi yeniden hesapla.
         this.panelObserver = new MutationObserver(this.fitToPlayer);
         this.panelObserver.observe(this.panel, { childList: true });
@@ -456,7 +456,7 @@ export class SettingsMenu {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className =
-            'hp:flex hp:items-center hp:justify-between hp:w-full hp:px-3 hp:py-2 hp:text-left hp:bg-transparent hp:border-0 hp:cursor-pointer hp:text-on-surface hp:hover:bg-on-surface/10 hp:active:bg-on-surface/15';
+            'hp:flex hp:items-center hp:justify-between hp:gap-4 hp:w-full hp:px-3 hp:py-2 hp:text-left hp:bg-transparent hp:border-0 hp:cursor-pointer hp:text-on-surface hp:hover:bg-on-surface/10 hp:active:bg-on-surface/15';
         const labelEl = document.createElement('span');
         labelEl.textContent = label;
         const valueEl = document.createElement('span');
