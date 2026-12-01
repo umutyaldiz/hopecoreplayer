@@ -14,11 +14,14 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ## [1.18.1] — 2026-12-01
 
+### Removed
+
+- **Vimeo addresses** — added in 1.18.0, but on iPhone and iPad Vimeo's own player showed an error instead of the video, and hiding Vimeo's controls works only on paid Vimeo plans. A Vimeo address is now treated like any other URL (it does not play). YouTube addresses keep working everywhere.
+
 ### Fixed
 
 - **Settings menu fits longer languages** — the menu had a fixed width, so German ("Wiedergabegeschwindigkeit") ran out of the panel and Russian wrapped. It now grows with its content (up to 18 rem, never wider than the screen) and keeps a gap between the label and the value.
 - **"Off" / "Auto" in the right language** — after switching to one of the languages that download separately, the captions "Off" and quality "Auto" entries stayed in English until the menu was rebuilt. They now follow the language as soon as it loads.
-- **Vimeo on iPhone and iPad** — iOS lets an embedded player start with sound only when the iframe itself is tapped, so Vimeo silently refused to start from the player's controls and the player looked stuck "playing". Vimeo now starts muted in that case (the volume button shows it), and if even that is refused the player shows the paused state and writes the reason to the debug log.
 
 ## [1.18.0] — 2026-11-30
 

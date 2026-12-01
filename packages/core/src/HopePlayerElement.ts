@@ -380,7 +380,6 @@ export class HopePlayerElement extends ElementBase {
         this.videoEl.addEventListener('error', this.onMediaError);
         this.videoEl.addEventListener('durationchange', this.onDurationForReconnect);
         this.videoEl.addEventListener('hp-internal:subtitle-error', this.onSubtitleError);
-        this.videoEl.addEventListener('hp-internal:embed-warning', (e) => this.log.add({ source: 'player', message: String((e as CustomEvent).detail) }));
         for (const ev of ['enterpictureinpicture', 'leavepictureinpicture'] as const) {
             this.videoEl.addEventListener(ev, () =>
                 this.dispatchEvent(new CustomEvent('hp:pip', { detail: { state: ev === 'enterpictureinpicture' ? 'enter' : 'exit', mode: 'native' } }))

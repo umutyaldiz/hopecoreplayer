@@ -1,9 +1,7 @@
-/** YouTube / Vimeo adresi — gömülü oynatıcıyla, player'ın kontrolleriyle çalınır (plugins/embed). */
+/** YouTube adresi — gömülü oynatıcıyla, player'ın kontrolleriyle çalınır (plugins/embed). */
 export interface EmbedSource {
-    provider: 'youtube' | 'vimeo';
+    provider: 'youtube';
     id: string;
-    /** Gizli (unlisted) Vimeo videosunun anahtarı. */
-    hash?: string;
     /** Başlangıç saniyesi (`t=90` / `#t=1m30s`). */
     start?: number;
     url: string;
@@ -30,10 +28,6 @@ export function parseEmbed(src: string, type?: string): EmbedSource | null {
     if (host === 'youtu.be' || host === 'youtube.com' || host === 'youtube-nocookie.com' || t === 'video/youtube') {
         const id = host === 'youtu.be' ? u.pathname.slice(1) : (u.searchParams.get('v') ?? /^\/(?:embed|shorts|live|v)\/([^/?#]+)/.exec(u.pathname)?.[1]);
         return id && /^[\w-]{6,}$/.test(id) ? { provider: 'youtube', id, start: startOf(u), url: src } : null;
-    }
-    if (host === 'vimeo.com' || host === 'player.vimeo.com' || t === 'video/vimeo') {
-        const m = /^\/(?:video\/)?(\d+)(?:\/([\da-f]+))?/.exec(u.pathname);
-        return m ? { provider: 'vimeo', id: m[1]!, hash: m[2] ?? u.searchParams.get('h') ?? undefined, start: startOf(u), url: src } : null;
     }
     return null;
 }

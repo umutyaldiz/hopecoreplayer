@@ -2,7 +2,7 @@ import type { EmbedSource } from './parse';
 
 export { parseEmbed, type EmbedSource } from './parse';
 
-/** Gömülü oynatıcının (YouTube / Vimeo) ortak sürücüsü. */
+/** Gömülü oynatıcının (YouTube) sürücüsü. */
 interface Driver {
     play(): void;
     pause(): void;
@@ -50,7 +50,7 @@ function loadScript(src: string): Promise<void> {
 const ranges = (end: number): TimeRanges => ({ length: end > 0 ? 1 : 0, start: () => 0, end: () => end }) as TimeRanges;
 
 /**
- * YouTube / Vimeo'yu player'ın kendi kontrolleriyle oynatır: iframe video elemanının arkasına konur, video elemanının
+ * YouTube'u player'ın kendi kontrolleriyle oynatır: iframe video elemanının arkasına konur, video elemanının
  * oynatma özellikleri (currentTime, play, paused…) iframe'e yönlendirilir ve olayları yayınlanır. Dönen fonksiyon geri alır.
  */
 export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () => void {
@@ -251,10 +251,6 @@ export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () =>
             st.rate = r;
             emit('ratechange');
         },
-        /** Durduran olmayan sorun — player'ın hata kaydına. */
-        warn(message: string): void {
-            video.dispatchEvent(new CustomEvent('hp-internal:embed-warning', { detail: message }));
-        },
         error(message: string): void {
             stopTicker();
             st.error = { code: 4, message };
@@ -273,8 +269,7 @@ export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () =>
         ticker = null;
     };
 
-    const create = source.provider === 'youtube' ? youtube : vimeo;
-    create(mount, source, on, (d, p) => {
+    youtube(mount, source, on, (d, p) => {
         if (destroyed) return d.destroy();
         driver = d;
         poll = p;
@@ -361,77 +356,5 @@ export function attachEmbed(video: HTMLVideoElement, source: EmbedSource): () =>
                 onError: (e: { data: number }) => ev.error(`YouTube error ${e.data}`),
             },
         });
-    }
-
-    async function vimeo(el: HTMLElement, src: EmbedSource, ev: On, ready: (d: Driver, poll: () => void) => void): Promise<void> {
-        type VimeoPlayer = {
-            on(e: string, cb: (d: Record<string, number>) => void): void;
-            play(): Promise<void>;
-            pause(): Promise<void>;
-            setCurrentTime(t: number): Promise<number>;
-            setVolume(v: number): Promise<number>;
-            setMuted(m: boolean): Promise<boolean>;
-            setPlaybackRate(r: number): Promise<number>;
-            getDuration(): Promise<number>;
-            getCurrentTime(): Promise<number>;
-            destroy(): Promise<void>;
-            ready(): Promise<void>;
-        };
-        const w = window as unknown as { Vimeo?: { Player: new (el: HTMLIFrameElement) => VimeoPlayer } };
-        if (!w.Vimeo?.Player) await loadScript('https://player.vimeo.com/api/player.js');
-        const iframe = document.createElement('iframe');
-        // muted: iOS sesli başlatmayı ancak iframe'e dokunulunca izin verir — sessiz başlangıç adreste de bildirilir.
-        const q = new URLSearchParams({ controls: '0', dnt: '1', playsinline: '1', autopause: '0', title: '0', byline: '0', portrait: '0', keyboard: '0', muted: st.muted ? '1' : '0' });
-        if (src.hash) q.set('h', src.hash);
-        iframe.src = `https://player.vimeo.com/video/${encodeURIComponent(src.id)}?${q}${src.start ? `#t=${Math.floor(src.start)}s` : ''}`;
-        iframe.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
-        iframe.title = 'Vimeo';
-        el.replaceWith(iframe);
-        const p = new w.Vimeo!.Player(iframe);
-        const quiet = (x: Promise<unknown>): void => void x.catch(() => {});
-        const slow = setTimeout(() => ev.warn('Vimeo: player not ready after 15 s'), 15000);
-        await p.ready().finally(() => clearTimeout(slow));
-        const duration = await p.getDuration();
-        p.on('play', (d) => ev.playing(d.seconds ?? 0));
-        p.on('pause', (d) => ev.paused(d.seconds ?? 0));
-        p.on('ended', () => ev.ended());
-        p.on('timeupdate', (d) => ev.time(d.seconds!, d.duration));
-        p.on('progress', (d) => ev.progress(d.percent ?? 0));
-        p.on('bufferstart', () => void p.getCurrentTime().then((t) => ev.buffering(t)));
-        p.on('bufferend', () => void p.getCurrentTime().then((t) => ev.playing(t)));
-        p.on('seeked', (d) => ev.time(d.seconds!, d.duration));
-        p.on('volumechange', (d) => ev.volume(d.volume!, d.volume === 0));
-        p.on('playbackratechange', (d) => ev.rate(d.playbackRate!));
-        p.on('error', () => ev.error('Vimeo error'));
-        ready(
-            {
-                play: () =>
-                    void p.play().catch((e: { name?: string }) => {
-                        // Sesli başlatma engellendi (iOS): sessiz dene; o da olmazsa duraklatılmış görün.
-                        if (e?.name === 'NotAllowedError' && !st.muted) {
-                            ev.volume(st.volume, true);
-                            ev.warn('Vimeo: playback with sound was blocked, started muted');
-                            void p
-                                .setMuted(true)
-                                .then(() => p.play())
-                                .catch((e2: { name?: string }) => {
-                                    ev.paused(st.time);
-                                    ev.warn(`Vimeo: playback blocked (${e2?.name ?? e2})`);
-                                });
-                            return;
-                        }
-                        ev.paused(st.time);
-                        ev.warn(`Vimeo: playback blocked (${e?.name ?? e})`);
-                    }),
-                pause: () => quiet(p.pause()),
-                seek: (t) => quiet(p.setCurrentTime(t)),
-                setVolume: (v) => quiet(p.setVolume(v)),
-                setMuted: (m) => quiet(p.setMuted(m)),
-                setRate: (r) => quiet(p.setPlaybackRate(r)),
-                destroy: () => quiet(p.destroy()),
-            },
-            () => {}
-        );
-        ev.ready(duration);
     }
 }

@@ -12,7 +12,7 @@ export type HopeThemePreset =
     | 'mono';
 
 /** Kaynak biçimi: `hls` (.m3u8), `dash` (.mpd), `mp4` ya da dosya uzantısı (`webm`, `mov`, `mp3`…) — bkz. `sourcePriority`. */
-export type HopeSourceFormat = 'hls' | 'dash' | 'mp4' | 'webm' | 'youtube' | 'vimeo' | (string & {});
+export type HopeSourceFormat = 'hls' | 'dash' | 'mp4' | 'webm' | 'youtube' | (string & {});
 
 export interface HopeSourceOption {
     src: string;

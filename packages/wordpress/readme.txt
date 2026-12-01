@@ -122,7 +122,7 @@ Open-source libraries bundled into the player (loaded only when needed):
 = 1.18.1 =
 * Security: the aspect ratio (block, shortcode and advanced JSON) is now rebuilt from numbers only before it reaches the inline style.
 * Readme: source code and build steps for the bundled player.
-* Player 1.18.1: the settings menu fits longer languages, Vimeo starts on iPhone and iPad.
+* Player 1.18.1: the settings menu fits longer languages; Vimeo addresses are no longer supported (YouTube stays).
 
 = 1.18.0 =
 * Player 1.18.0: YouTube and Vimeo addresses play with the player's own controls, chapters from a WebVTT or JSON file, 55 interface languages (including right-to-left), screen reader announcements, customisable keyboard shortcuts and Windows high contrast support.
@@ -142,7 +142,7 @@ Open-source libraries bundled into the player (loaded only when needed):
 == Upgrade Notice ==
 
 = 1.18.1 =
-Security fix for the aspect ratio setting; settings menu and Vimeo fixes.
+Security fix for the aspect ratio setting; settings menu fix; Vimeo support removed.
 
 = 1.18.0 =
 YouTube and Vimeo with the player's controls, chapters from a file, 55 languages, better screen reader support.

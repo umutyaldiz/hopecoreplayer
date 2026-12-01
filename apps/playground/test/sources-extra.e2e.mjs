@@ -1,4 +1,4 @@
-// HopeCorePlayer — YouTube / Vimeo kaynağı (player'ın kendi kontrolleriyle), bölüm dosyaları, ek diller ve sağdan sola.
+// HopeCorePlayer — YouTube kaynağı (player'ın kendi kontrolleriyle), bölüm dosyaları, ek diller ve sağdan sola.
 // İnternete çıkılmaz: YouTube iframe API'si sahte bir betikle, bölüm dosyaları page.route ile verilir.
 // Playground çalışıyor olmalı (npm run dev --workspace=apps/playground, port HOPE_TEST_PORT ya da 5183).
 import { launchBrowser } from './_browser.mjs';

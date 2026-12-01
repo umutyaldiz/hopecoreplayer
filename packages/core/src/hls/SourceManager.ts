@@ -30,11 +30,11 @@ export interface HlsQualityLevel {
 type HlsModule = typeof import('hls.js');
 type HlsInstance = InstanceType<HlsModule['default']>;
 
-type MediaSourceType = 'hls' | 'dash' | 'mp4' | 'youtube' | 'vimeo' | 'unknown';
+type MediaSourceType = 'hls' | 'dash' | 'mp4' | 'youtube' | 'unknown';
 
 /** Hangi yoldan oynatılıyor — `reason` native'e neden düşüldüğünü açıklar (ör. CORS). */
 export interface PlaybackEngineInfo {
-    engine: 'native' | 'native-hls' | 'hls.js' | 'dash.js' | 'youtube' | 'vimeo';
+    engine: 'native' | 'native-hls' | 'hls.js' | 'dash.js' | 'youtube';
     /** Şifreli içerikte kullanılan anahtar sistemi (ör. `com.widevine.alpha`). */
     drm?: string;
     /** hls.js ile oynarken hangi paket (`options.hls.build`). */
@@ -158,7 +158,7 @@ export class SourceManager {
     /** Native HLS denemesi sürerken (ilk loadedmetadata'ya kadar) — başarısız olursa hls.js'e geçilir. */
     private nativeHlsProbe: (() => void) | null = null;
     private engineInfo: PlaybackEngineInfo = { engine: 'native' };
-    /** YouTube / Vimeo iframe'ini kaldırır, video elemanını geri verir. */
+    /** YouTube iframe'ini kaldırır, video elemanını geri verir. */
     private embedCleanup: (() => void) | null = null;
     private hlsOptions: HopeHlsOptions = {};
     private streamTextTracks = new Map<string, StreamTextTrack>();
@@ -235,7 +235,7 @@ export class SourceManager {
             return;
         }
 
-        if (sourceType === 'youtube' || sourceType === 'vimeo') {
+        if (sourceType === 'youtube') {
             this.engineInfo = { engine: sourceType };
             const { attachEmbed, parseEmbed } = await import('../plugins/embed');
             const embed = parseEmbed(src, type);

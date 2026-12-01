@@ -2832,7 +2832,7 @@ button.hp-context-menu-item:focus-visible {
     unicode-bidi: isolate;
 }
 
-/* ── YouTube / Vimeo (gömülü kaynak): iframe videonun arkasında; tıklamalar player'a gelir, poster oynayınca kalkar ── */
+/* ── YouTube (gömülü kaynak): iframe videonun arkasında; tıklamalar player'a gelir, poster oynayınca kalkar ── */
 .hp-embed {
     position: absolute;
     inset: 0;
