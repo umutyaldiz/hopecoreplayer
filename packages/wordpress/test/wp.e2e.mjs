@@ -272,6 +272,34 @@ async function testAudioAndPlaylist(browser) {
     await page.close();
 }
 
+async function testStyleInjection(browser) {
+    console.log('\n[8] Güvenlik: en-boy oranı satır içi stile CSS sokamıyor (inceleme bulgusu)');
+    const block = (attrs) => `<!-- wp:hopecoreplayer/player ${JSON.stringify({ src: '/media/sample-30s.mp4', ...attrs })} /-->`;
+    const cases = [
+        ['kısa kod, kodlanmış iki nokta', '[hopeplayer src="/media/sample-30s.mp4" aspect_ratio="16&#58;9;background:red"]', null],
+        ['kısa kod, düz CSS', '[hopeplayer src="/media/sample-30s.mp4" aspect_ratio="1;background:url(x)"]', null],
+        ['blok, kodlanmış iki nokta', block({ aspectRatio: '16&#x3a;9;background&#58;red' }), null],
+        ['blok, gelişmiş JSON', block({ advanced: JSON.stringify({ aspectRatio: '2;background:red' }) }), null],
+        ['geçerli oran (kısa kod)', '[hopeplayer src="/media/sample-30s.mp4" aspect_ratio="21:9"]', '21 / 9'],
+        ['geçerli oran (blok)', block({ aspectRatio: '2.35' }), '2.35'],
+    ];
+    const page = await browser.newPage();
+    for (const [name, content, expected] of cases) {
+        const url = post(`Style ${name}`, content);
+        const res = await page.goto(url);
+        const html = await res.text();
+        const tag = /<hope-player[^>]*>/.exec(html)?.[0] ?? '';
+        const style = /style="([^"]*)"/.exec(tag)?.[1] ?? '';
+        const opts = JSON.parse((/data-hp-options="([^"]*)"/.exec(tag)?.[1] ?? '{}').replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+        const bg = await page.evaluate(() => getComputedStyle(document.querySelector('hope-player')).backgroundColor);
+        // İzinli olanlar dışında stil boş kalmalı: oran (sayılar) ve vurgu rengi (#hex).
+        const rest = style.replace(/--hp-aspect-ratio:\s*[\d. /]+/, '').replace(/--hp-color-accent:\s*#[0-9a-f]{3,8}/i, '').replace(/[;\s]/g, '');
+        const ratioOk = expected ? style.includes(`--hp-aspect-ratio: ${expected}`) && opts.aspectRatio === expected : !('aspectRatio' in opts);
+        ok(!!tag && rest === '' && bg !== 'rgb(255, 0, 0)' && ratioOk, `${name}: style="${style}" aspectRatio=${JSON.stringify(opts.aspectRatio)}`);
+    }
+    await page.close();
+}
+
 const browser = await launchBrowser();
 try {
     await testAudioAndPlaylist(browser);
@@ -282,6 +310,7 @@ try {
     await testCoreVideo(browser);
     await testEditor(browser);
     await testSettingsPage(browser);
+    await testStyleInjection(browser);
     const log = debugLog().trim();
     ok(!log, `PHP uyarısı / hatası yok${log ? `:\n${log.slice(-1500)}` : ''}`);
 } finally {

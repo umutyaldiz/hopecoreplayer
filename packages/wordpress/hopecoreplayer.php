@@ -12,6 +12,8 @@
  * License URI:       https://opensource.org/licenses/MIT
  * Text Domain:       hopecoreplayer
  *
+ * assets/player/ is generated from https://github.com/umutyaldiz/hopecoreplayer (packages/core/src) — build steps in readme.txt.
+ *
  * @package HopeCorePlayer
  */
 

@@ -86,6 +86,29 @@ The plugin bundles the player and does not contact other services by default. Th
 * **GeoJS** (get.geojs.io) — only with the `geoChecker` advanced option, to read the viewer's country. Terms: https://www.geojs.io/
 * Your own media, subtitle and stream URLs are loaded from the servers you enter.
 
+== Source code and building ==
+
+The plugin's own PHP, the block editor script (`blocks/player/index.js`) and `assets/frontend.js` are plain, unminified source files.
+
+The player in `assets/player/` is generated (bundled and minified) from the open-source HopeCorePlayer repository:
+
+* Source code: https://github.com/umutyaldiz/hopecoreplayer
+* Player source: `packages/core/src` (TypeScript) — every file in `assets/player/` is built from it.
+* WordPress plugin source: `packages/wordpress`.
+
+To build it yourself (Node.js 20 or newer):
+
+1. `git clone https://github.com/umutyaldiz/hopecoreplayer.git && cd hopecoreplayer`
+2. `npm ci`
+3. `npm run build:core` — compiles `packages/core/src` with Vite into `packages/core/dist`.
+4. `npm run build:wp` — copies the player into `packages/wordpress/assets/player` and writes the plugin zip to `packages/wordpress/dist`.
+
+Open-source libraries bundled into the player (loaded only when needed):
+
+* hls.js 1.7.4 (Apache-2.0) — HLS streams; files `assets/player/chunks/hls-*.js` and `hlsLight-*.js`. Source: https://github.com/video-dev/hls.js
+* dash.js 5.3.0 (BSD-3-Clause) — MPEG-DASH streams; file `assets/player/chunks/dash-*.js`. Source: https://github.com/Dash-Industry-Forum/dash.js
+* qrcode-generator 2.0.4 (MIT) — QR code for "continue on your phone"; file `assets/player/chunks/qrResume-*.js`. Source: https://github.com/kazuhikoarase/qrcode-generator
+
 == Screenshots ==
 
 1. The player on a post.
@@ -97,6 +120,8 @@ The plugin bundles the player and does not contact other services by default. Th
 == Changelog ==
 
 = 1.18.0 =
+* Security: the aspect ratio (block, shortcode and advanced JSON) is now rebuilt from numbers only before it reaches the inline style.
+* Readme: source code and build steps for the bundled player.
 * Player 1.18.0: YouTube and Vimeo addresses play with the player's own controls, chapters from a WebVTT or JSON file, 55 interface languages (including right-to-left), screen reader announcements, customisable keyboard shortcuts and Windows high contrast support.
 
 = 1.17.0 =

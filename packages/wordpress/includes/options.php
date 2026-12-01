@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Builds the <hope-player> options from settings + block / shortcode attributes.
  *
@@ -6,6 +7,26 @@
  */
 
 defined( 'ABSPATH' ) || exit;
+
+/**
+ * Aspect ratio from user input, rebuilt from numbers only: "16:9" / "16/9" → "16 / 9", "2.35" → "2.35".
+ * Anything else (text, CSS, character references) → empty string.
+ *
+ * @param mixed $value Block / shortcode / advanced JSON value.
+ * @return string
+ */
+function hopecoreplayer_aspect_ratio( $value ) {
+	if ( is_int( $value ) || is_float( $value ) ) {
+		return ( is_finite( $value ) && $value > 0 && $value < 100 ) ? (string) round( $value, 4 ) : '';
+	}
+	if ( ! is_string( $value ) || ! preg_match( '/^\s*(\d{1,4}(?:\.\d{1,4})?)\s*(?:[:\/]\s*(\d{1,4}(?:\.\d{1,4})?))?\s*$/', $value, $m ) ) {
+		return '';
+	}
+	if ( (float) $m[1] <= 0 || ( isset( $m[2] ) && (float) $m[2] <= 0 ) ) {
+		return '';
+	}
+	return isset( $m[2] ) ? $m[1] . ' / ' . $m[2] : $m[1];
+}
 
 /** Decodes a JSON object string; anything else gives an empty array. */
 function hopecoreplayer_json_object( $json ) {
@@ -210,8 +231,9 @@ function hopecoreplayer_build_options( array $a ) {
 	if ( ! empty( $a['theme'] ) && array_key_exists( $a['theme'], hopecoreplayer_theme_choices() ) ) {
 		$opts['theme'] = $a['theme'];
 	}
-	if ( ! empty( $a['aspectRatio'] ) ) {
-		$opts['aspectRatio'] = sanitize_text_field( $a['aspectRatio'] );
+	$ratio = hopecoreplayer_aspect_ratio( $a['aspectRatio'] ?? '' );
+	if ( '' !== $ratio ) {
+		$opts['aspectRatio'] = $ratio;
 	}
 
 	$subtitles = hopecoreplayer_rows( $a['subtitles'] ?? array(), array( 'src' => 'url', 'label' => 'text', 'srclang' => 'text', 'default' => 'bool' ), 'src' );

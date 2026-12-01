@@ -22,9 +22,15 @@ function hopecoreplayer_markup( array $options, $wrapper = '', $accent = '' ) {
 	wp_enqueue_script_module( '@hopecoreplayer/frontend' );
 	wp_enqueue_style( 'hopecoreplayer-player-style' );
 
+	// Advanced JSON and the hopecoreplayer_options filter can set it too — rebuilt from numbers before it reaches the style.
+	$ratio = hopecoreplayer_aspect_ratio( $options['aspectRatio'] ?? '' );
+	if ( '' === $ratio ) {
+		unset( $options['aspectRatio'] );
+	} else {
+		$options['aspectRatio'] = $ratio;
+	}
 	$json   = wp_json_encode( $options, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 	$css    = array();
-	$ratio  = isset( $options['aspectRatio'] ) ? str_replace( ':', ' / ', (string) $options['aspectRatio'] ) : '';
 	$accent = sanitize_hex_color( $accent ? $accent : hopecoreplayer_settings()['accent'] );
 	if ( $ratio ) {
 		$css[] = '--hp-aspect-ratio: ' . $ratio;
