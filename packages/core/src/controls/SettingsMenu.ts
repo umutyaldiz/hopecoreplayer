@@ -405,6 +405,8 @@ export class SettingsMenu {
         const anchor = this.el.getBoundingClientRect();
         const drop = !!this.el.closest('.hp-top-bar');
         this.panel.toggleAttribute('data-drop', drop);
+        // Düğme player'ın sol yarısındaysa (sağdan sola dil) panel sola hizalı açılır — dışarı taşmasın.
+        this.panel.toggleAttribute('data-start', b.left + b.width / 2 < a.left + a.width / 2);
         Object.assign(this.panel.style, { top: '', bottom: '', marginTop: '', marginBottom: '' });
 
         const content = this.panel.scrollHeight;

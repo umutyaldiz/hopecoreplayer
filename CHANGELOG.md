@@ -12,6 +12,12 @@ From 1.1.0 on, the project follows [Semantic Versioning](https://semver.org/) st
 
 During the initial 1.0.x line, new features were released as patch versions; that ends with 1.1.0.
 
+## [Unreleased]
+
+### Fixed
+
+- **Settings menu stays inside the player in right-to-left languages** — with Arabic, Hebrew, Persian or Urdu the controls are mirrored and the settings button moves to the left, but the menu still opened towards the left and ran off the player. The menu now opens towards the side where there is room (based on where the button actually is), on wide players and in the compact top bar on phones.
+
 ## [1.18.1] — 2026-12-01
 
 ### Removed

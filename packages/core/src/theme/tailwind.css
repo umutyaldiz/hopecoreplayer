@@ -2538,6 +2538,15 @@ button.hp-context-menu-item:focus-visible {
 .hp-settings .hp-chip-panel[data-drop] {
     transform-origin: top right;
 }
+/* Düğme sol yarıdaysa (sağdan sola dil): panel sola hizalı, animasyon sol köşeden. */
+.hp-settings .hp-chip-panel[data-start] {
+    right: auto;
+    left: 0;
+    transform-origin: bottom left;
+}
+.hp-settings .hp-chip-panel[data-start][data-drop] {
+    transform-origin: top left;
+}
 @keyframes hp-menu-in {
     from {
         opacity: 0;

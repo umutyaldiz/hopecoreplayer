@@ -159,6 +159,26 @@ async function testLocales(browser) {
         return { dir: r.querySelector('.hp-root').getAttribute('dir'), seek: getComputedStyle(r.querySelector('.hp-seekbar')).direction };
     });
     ok(ar.dir === 'rtl' && ar.seek === 'ltr', `locale: 'ar' → dir=rtl, seek bar soldan sağa (${JSON.stringify(ar)})`);
+    // Sağdan solda ayarlar düğmesi solda — panel player'ın dışına taşmamalı.
+    const inside = async () =>
+        page.evaluate(async () => {
+            const el = document.getElementById('player');
+            const r = el.shadowRoot;
+            const panel = r.querySelector('.hp-settings .hp-chip-panel');
+            // Önceki adım menüyü açık bırakmış olabilir — kapalıysa aç.
+            if (panel.classList.contains('hp:hidden')) r.querySelector('.hp-settings button').click();
+            await new Promise((res) => setTimeout(res, 300));
+            const p = panel.getBoundingClientRect();
+            const box = el.getBoundingClientRect();
+            r.querySelector('.hp-settings button').click();
+            return { left: Math.round(p.left - box.left), right: Math.round(box.right - p.right) };
+        });
+    const wide = await inside();
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.waitForTimeout(400);
+    const narrow = await inside();
+    await page.setViewportSize({ width: 900, height: 600 });
+    ok(wide.left >= 0 && wide.right >= 0 && narrow.left >= 0 && narrow.right >= 0, `Arapçada ayarlar paneli player'ın içinde (geniş ${JSON.stringify(wide)}, dar ${JSON.stringify(narrow)})`);
     await page.evaluate(() => {
         const el = document.getElementById('player');
         el.options = { ...el.options, locale: 'xx-unknown' };
