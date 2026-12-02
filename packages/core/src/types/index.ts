@@ -2055,6 +2055,13 @@ export interface HopePlayerOptions {
     showRemainingTime?: boolean;
     /** Oynat butonunun yanında geri/ileri sarma butonları. `true` = 10 sn geri + 10 sn ileri. Varsayılan kapalı. */
     skipButtons?: boolean | SkipButtonsOptions;
+    /**
+     * Dar player'da (480 px altı) sade alt satır: ±10 sn butonları gizlenir (dokunmatikte onların yerine videonun sağına /
+     * soluna çift dokunarak sarılır, `tapGestures` verilmediyse); buton kutuları yerine alttan koyu geçiş, kenara yakın
+     * butonlar. Geniş player etkilenmez. Varsayılan `'always'` (fare ya da dokunmatik); `true` = yalnızca dokunmatik
+     * ekranda; `false` = önceki düzen.
+     */
+    mobileLayout?: boolean | 'always';
     /** ←/→ ve J/L klavye kısayollarıyla kaç saniye sarılır. Varsayılan 5. */
     keyboardSeekStep?: number;
     /**

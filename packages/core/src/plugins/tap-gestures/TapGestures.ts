@@ -38,6 +38,12 @@ export class TapGestures {
     private lastPointer: TapPointerType | null = null;
     private pendingTimer: ReturnType<typeof setTimeout> | null = null;
     private chain: { gesture: TapGesture; region: TapRegion; pointer: TapPointerType; until: number } | null = null;
+    /**
+     * Tek dokunuş beklemeden uygulanır (yalnızca kontrolleri açıp kapatıyorsa — mobil düzen); çift dokunuş gelirse
+     * sarılır ve tek dokunuşun etkisi geri alınır (aynı işlev bir kez daha).
+     */
+    immediateSingle = false;
+    private undoSingle: (() => void) | null = null;
 
     constructor(
         private readonly ctx: TapGesturesPlayerContext,
@@ -85,16 +91,26 @@ export class TapGestures {
         const match = candidates.find((g) => TAP_COUNTS[g.type] === this.count);
         // Bu bölgede daha uzun bir hareket (ör. üçlü dokunuş) yoksa beklemeden tetikle.
         if (match && this.count >= maxCount) {
+            this.undoSingle?.();
+            this.undoSingle = null;
             this.fire(match, region, pointer);
             return true;
+        }
+        if (this.immediateSingle && this.count === 1) {
+            singleTap();
+            this.undoSingle = singleTap;
         }
         const count = this.count;
         this.pendingTimer = setTimeout(() => {
             this.pendingTimer = null;
             const late = candidates.find((g) => TAP_COUNTS[g.type] === count);
             this.count = 0;
-            if (late) this.fire(late, region, pointer);
-            else if (count === 1) singleTap();
+            const undo = this.undoSingle;
+            this.undoSingle = null;
+            if (late) {
+                undo?.();
+                this.fire(late, region, pointer);
+            } else if (count === 1 && !undo) singleTap();
         }, TAP_WINDOW_MS);
         return true;
     }
@@ -141,6 +157,7 @@ export class TapGestures {
 
     private reset(): void {
         this.clearPending();
+        this.undoSingle = null;
         this.count = 0;
         this.chain = null;
         this.lastRegion = null;

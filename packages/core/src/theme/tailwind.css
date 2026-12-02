@@ -400,6 +400,38 @@ button.hp-chip:active {
 [part='control-bar'][data-compact] .hp-seek-marker {
     top: calc(100% - var(--hp-seek-track-h) / 2);
 }
+/* Seek bar alta yaslı: nokta dinlenirken de çizginin ortasında (kendi kutusunun altına değil). */
+[part='control-bar'][data-compact] .hp-seek-thumb {
+    top: auto;
+    bottom: calc(var(--hp-seek-track-h) / 2 - var(--hp-seek-thumb-size) / 2);
+}
+
+/* ── Mobil düzen (options.mobileLayout, ControlBar data-mobile = kompakt + dokunmatik): sade alt satır ── */
+[part='control-bar'][data-mobile] {
+    --hp-ctrl-btn-size: 38px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0));
+    padding-top: 18px;
+}
+[part='control-bar'][data-mobile] > :not(.hp-seekbar) {
+    padding-inline: 4px;
+}
+/* ±10 butonları yerine sağa / sola çift dokunma (tapGestures). */
+[part='control-bar'][data-mobile] .hp-skip-btn {
+    display: none !important;
+}
+[part='control-bar'][data-mobile] .hp-group {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    padding-inline: 0;
+    gap: 0;
+}
+[part='control-bar'][data-mobile] [part='time-display'] {
+    font-size: 12.5px;
+    margin-inline-start: 2px;
+}
 
 /* Video alanı: 16:9; panelli plugin'ler (playlist/story) bunun altına eklenir. */
 .video-area {

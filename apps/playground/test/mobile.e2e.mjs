@@ -733,6 +733,104 @@ async function testCaptionsDropToBottom(browser) {
     await context.close();
 }
 
+async function testMobileLayout(browser) {
+    console.log('\n[12] mobileLayout (varsayılan): dar + dokunmatikte ±10 yok, kenara yakın tek satır, nokta çizgide, çift dokunma sarar');
+    const state = (page) =>
+        page.evaluate(() => {
+            const root = document.getElementById('player').shadowRoot;
+            const host = root.host.getBoundingClientRect();
+            const c = (q) => {
+                const r = root.querySelector(q)?.getBoundingClientRect();
+                return r ? r.top + r.height / 2 : NaN;
+            };
+            const play = root.querySelector("[part='play-pause-button']").getBoundingClientRect();
+            const fs = root.querySelector("[data-ctrl='fullscreen']").getBoundingClientRect();
+            return {
+                mobile: root.querySelector("[part='control-bar']").hasAttribute('data-mobile'),
+                skip: [...root.querySelectorAll('.hp-skip-btn')].some((b) => b.offsetParent),
+                left: Math.round(play.left - host.left),
+                right: Math.round(host.right - fs.right),
+                thumbOff: Math.abs(c('.hp-seek-thumb') - c(root.querySelector('.hp-chapter') ? '.hp-chapter' : '.hp-seek-track')),
+                chrome: root.querySelector('.hp-chrome').style.opacity || '1',
+                t: root.querySelector('video').currentTime,
+            };
+        });
+    const { context, page } = await openPlayer(browser, { width: 360, touch: true });
+    try {
+        await page.evaluate(() => {
+            const el = document.getElementById('player');
+            // Kontroller kendiliğinden gizlenmesin — yalnızca dokunuşların etkisi ölçülsün.
+            el.options = { src: '/sample-30s.mp4', muted: true, skipButtons: true, autoHideDelayMs: 600000 };
+        });
+        await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('video').readyState >= 1);
+        await page.waitForTimeout(400);
+        let s = await state(page);
+        ok(s.mobile && !s.skip, `dar + dokunmatik: mobil düzen açık, ±10 gizli ${JSON.stringify(s)}`);
+        ok(s.left <= 6 && s.right <= 6, `butonlar kenara yakın (sol ${s.left}px, sağ ${s.right}px)`);
+        ok(s.thumbOff < 1, `seek bar noktası çizginin ortasında (fark ${s.thumbOff.toFixed(2)}px)`);
+
+        // Çift dokunma: sağ taraf +10; tek dokunuşun açtığı kontroller geri alınır (durum değişmez). Oynarken —
+        // duraklatılmışken kontroller zaten hep açık.
+        await page.evaluate(async () => {
+            const v = document.getElementById('player').shadowRoot.querySelector('video');
+            await v.play();
+            v.currentTime = 5;
+        });
+        await page.waitForTimeout(200);
+        const before = (await state(page)).chrome;
+        const pt = await page.evaluate(() => {
+            const r = document.getElementById('player').shadowRoot.querySelector('.video-area').getBoundingClientRect();
+            return { x: r.left + r.width * 0.85, y: r.top + r.height * 0.4 };
+        });
+        await page.touchscreen.tap(pt.x, pt.y);
+        await page.waitForTimeout(80);
+        await page.touchscreen.tap(pt.x, pt.y);
+        await page.waitForTimeout(600);
+        s = await state(page);
+        ok(Math.abs(s.t - 15) < 1 && s.chrome === before, `sağa çift dokunma +10 sn (${s.t.toFixed(1)}), kontrol durumu korundu (${before} → ${s.chrome})`);
+
+        // Tek dokunuş beklemeden kontrolleri açıp kapatır (sarma zinciri — 700 ms — bittikten sonra).
+        await page.waitForTimeout(800);
+        const c0 = (await state(page)).chrome;
+        await page.touchscreen.tap(pt.x, pt.y);
+        await page.waitForTimeout(120);
+        const c1 = (await state(page)).chrome;
+        ok(c1 !== c0, `tek dokunuş hemen kontrolleri değiştirdi (${c0} → ${c1}, 120 ms)`);
+
+        await page.evaluate(() => {
+            const el = document.getElementById('player');
+            el.options = { ...el.options, mobileLayout: false };
+        });
+        await page.waitForTimeout(300);
+        s = await state(page);
+        ok(!s.mobile && s.skip, `mobileLayout: false → eski düzen, ±10 görünür ${JSON.stringify({ mobile: s.mobile, skip: s.skip })}`);
+    } finally {
+        await context.close();
+    }
+    const desk = await openPlayer(browser, { width: 360, touch: false });
+    try {
+        await desk.page.waitForTimeout(300);
+        const isMobile = () => desk.page.evaluate(() => document.getElementById('player').shadowRoot.querySelector("[part='control-bar']").hasAttribute('data-mobile'));
+        ok(await isMobile(), "varsayılan ('always'): fareli dar pencerede de sade düzen");
+        await desk.page.evaluate(() => {
+            const el = document.getElementById('player');
+            el.options = { ...el.options, mobileLayout: true };
+        });
+        await desk.page.waitForTimeout(300);
+        ok(!(await isMobile()), 'mobileLayout: true → fareli dar pencerede açılmıyor (yalnızca dokunmatik)');
+        // Sonradan dokunmatiğe geçince (geliştirici araçlarında cihaz görünümü, tablete dokunmatik) düzen kendiliğinden açılır.
+        if (only(['chromium'], 'CDP dokunma emülasyonu')) {
+            const cdp = await desk.context.newCDPSession(desk.page);
+            await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+            await desk.page.waitForTimeout(300);
+            const live = await desk.page.evaluate(() => document.getElementById('player').shadowRoot.querySelector("[part='control-bar']").hasAttribute('data-mobile'));
+            ok(live, 'sayfa açıkken dokunmatiğe geçince mobil düzen kendiliğinden açıldı');
+        }
+    } finally {
+        await desk.context.close();
+    }
+}
+
 (async () => {
     const browser = await launchBrowser();
     try {
@@ -752,6 +850,7 @@ async function testCaptionsDropToBottom(browser) {
         await testCenterPlayClearOfSeekBar(browser);
         await testAndroidJitterTap(browser);
         await testTouchQuality(browser);
+        await testMobileLayout(browser);
     } finally {
         await browser.close();
     }

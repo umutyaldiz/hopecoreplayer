@@ -550,8 +550,12 @@ export class HopePlayerElement extends ElementBase {
         };
         this.keyboard.onJump = (time) => this.announcePosition(time);
         this.keyboard.onHotkeysChange = () => this.syncShortcuts();
+        this.controlBar.onMobileChange = () => void this.syncTapGestures();
         this.syncShortcuts();
         this.controlBar.onCaptionsToggle = () => void this.toggleCaptions();
+        // Üst çubuk / buton satırı sonradan dolabiliyor (kompakta geçiş, dil dosyası) — onlar değişince de yeniden ölç.
+        this.centerPlayObserver.observe(this.controlBar.topEl);
+        this.centerPlayObserver.observe(this.controlBar.bottomRow);
         this.controlBar.seekBar.onKeyboardSeek = (delta) => this.seekFeedback.show(delta);
 
         // 'boot': gerçek `.options` (ör. countdownScreen) gelene kadar chrome
@@ -1186,6 +1190,7 @@ export class HopePlayerElement extends ElementBase {
         this.controlBar.settingsMenu.setPlaybackRates(options.playbackRates ?? DEFAULT_PLAYBACK_RATES);
         this.controlBar.setLiveSeekBar(options.liveSeekBar !== false);
         this.controlBar.setOrder(options.controlsOrder ?? null);
+        this.controlBar.setMobileLayout(options.mobileLayout ?? 'always');
         this.controlBar.setButtonsVisible({ pip: options.pipButton !== false, fullscreen: options.fullscreenButton !== false });
         this.controlBar.volumePanel.setOrientation(options.volumeSlider === 'vertical' ? 'vertical' : 'horizontal');
         this.controlBar.volumePanel.setPercentVisible(options.volumePercent !== false);
@@ -1578,31 +1583,7 @@ export class HopePlayerElement extends ElementBase {
             });
         }
 
-        if (options.tapGestures && !this.tapGestures) {
-            const { installTapGestures } = await import('./plugins/tap-gestures');
-            this.tapGestures = installTapGestures(
-                {
-                    areaEl: this.videoArea,
-                    seekBy: (delta) => {
-                        if (this.controlBar.seekBar.el.style.pointerEvents === 'none') return; // DAI reklam arası
-                        seekBy(this.videoEl, delta);
-                        this.seekFeedback.show(delta);
-                        // Çift dokunuşla sarma: kısa titreşim (Android).
-                        haptic();
-                    },
-                    togglePlay: () => (this.videoEl.paused ? void this.videoEl.play().catch(() => {}) : this.videoEl.pause()),
-                    toggleFullscreen: () => (this.isFullscreenActive() ? this.exitFullscreenCompat() : this.requestFullscreenCompat()),
-                    toggleMute: () => {
-                        this.videoEl.muted = !this.videoEl.muted;
-                    },
-                },
-                []
-            );
-        }
-        if (this.tapGestures) {
-            const { DEFAULT_TAP_GESTURES } = await import('./plugins/tap-gestures');
-            this.tapGestures.setGestures(options.tapGestures === true ? DEFAULT_TAP_GESTURES : options.tapGestures || []);
-        }
+        await this.syncTapGestures();
 
         if (options.pauseAd?.adUnitPath && !this.pauseAd && getPrivacy().ads) {
             const { installPauseAd } = await import('./plugins/pause-ad');
@@ -2877,6 +2858,43 @@ export class HopePlayerElement extends ElementBase {
         this.rewardedUnlock?.refreshLabels();
         this.markProgress?.refreshLabels();
         this.unregisterSticky?.refreshLabels?.();
+    }
+
+    /** Çift dokunma hareketleri: options.tapGestures; verilmediyse mobil düzende ±10 sn (sarma butonları gizli). */
+    private tapSync: Promise<void> = Promise.resolve();
+    private syncTapGestures(): Promise<void> {
+        // Seçenek uygulaması ve düzen değişimi aynı anda çağırabilir — sırayla, iki kez kurulmasın.
+        this.tapSync = this.tapSync.then(() => this.applyTapGestures()).catch(() => {});
+        return this.tapSync;
+    }
+    private async applyTapGestures(): Promise<void> {
+        const o = this._options;
+        const want = o.tapGestures ?? (this.controlBar.isMobileLayout ? true : false);
+        const gestures = want === true ? (await import('./plugins/tap-gestures')).DEFAULT_TAP_GESTURES : want || [];
+        if (gestures.length && !this.tapGestures) {
+            const { installTapGestures } = await import('./plugins/tap-gestures');
+            this.tapGestures = installTapGestures(
+                {
+                    areaEl: this.videoArea,
+                    seekBy: (delta) => {
+                        if (this.controlBar.seekBar.el.style.pointerEvents === 'none') return; // DAI reklam arası
+                        seekBy(this.videoEl, delta);
+                        this.seekFeedback.show(delta);
+                        // Çift dokunuşla sarma: kısa titreşim (Android).
+                        haptic();
+                    },
+                    togglePlay: () => (this.videoEl.paused ? void this.videoEl.play().catch(() => {}) : this.videoEl.pause()),
+                    toggleFullscreen: () => (this.isFullscreenActive() ? this.exitFullscreenCompat() : this.requestFullscreenCompat()),
+                    toggleMute: () => {
+                        this.videoEl.muted = !this.videoEl.muted;
+                    },
+                },
+                []
+            );
+        }
+        this.tapGestures?.setGestures(gestures);
+        // Mobil varsayılanında tek dokunuş yalnızca kontrolleri açar / kapar — beklemeden uygulanır.
+        if (this.tapGestures) this.tapGestures.immediateSingle = o.tapGestures === undefined && o.tapToPlay !== true;
     }
 
     /** Kapsayıcı rolü + adı; sayfa kendi rol / adını verdiyse dokunulmaz. */

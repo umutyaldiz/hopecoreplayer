@@ -14,7 +14,14 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ## [Unreleased]
 
+### Added
+
+- **Mobile layout — `mobileLayout` (on by default)** — on a narrow player (under 480 px) the bottom row is simpler: the ±10 s buttons are hidden (on touch screens a double tap on the right / left side seeks instead, unless `tapGestures` is set), the button pills give way to a dark gradient, and the play / fullscreen buttons sit 4 px from the edges, so play, volume, time and fullscreen fit comfortably on a 360 px phone. A single tap still shows / hides the controls right away; a double tap seeks and leaves the controls as they were. Wide players are unchanged. The default `'always'` applies it to every narrow player, mouse or touch; `mobileLayout: true` limits it to touch screens (it follows switches between touch and mouse while the page is open); `mobileLayout: false` keeps the previous layout.
+
 ### Fixed
+
+- **Seek bar dot on the line on phones** — in the compact layout the seek bar sits at the bottom edge and the small dot rested about 4 px above the line; it is now centred on it.
+- **Big play button clear of the top bar** — on very narrow players the centre play button could overlap the captions / settings buttons when the top bar filled in after the first measurement; it is now re-measured whenever the top bar or the button row changes size.
 
 - **Settings menu stays inside the player in right-to-left languages** — with Arabic, Hebrew, Persian or Urdu the controls are mirrored and the settings button moves to the left, but the menu still opened towards the left and ran off the player. The menu now opens towards the side where there is room (based on where the button actually is), on wide players and in the compact top bar on phones.
 

@@ -11,6 +11,8 @@ import type { HopeLocaleStrings } from '../i18n/types';
 /** `title` bilerek set edilmiyor — tooltip'i Tooltip.ts gösteriyor, native tooltip üstüne binmesin. */
 /** Player bu genişliğin (px) altındaysa kompakt (mobil) düzen: sağ grup üst sağa, tam ekran altta. */
 const COMPACT_MAX_WIDTH = 480;
+/** Mobil düzen için dokunmatik (fare yok). */
+const TOUCH_QUERY = '(hover: none) and (pointer: coarse)';
 /** Bundan kısa beklemelerde (ms) yükleme halkası hiç görünmez — kısa takılmalarda yanıp sönmesin. */
 const LOADING_RING_DELAY_MS = 150;
 /** Göründüyse halka en az bu kadar (ms) kalır — açılıp hemen kapanarak yanıp sönmesin. */
@@ -143,6 +145,11 @@ export class ControlBar {
     private readonly rightGroup: HTMLDivElement;
     private readonly fullscreenSlot: HTMLDivElement;
     private compact = false;
+    /** options.mobileLayout — dar + dokunmatik ekranda sade alt satır (tailwind.css `[data-mobile]`). */
+    private mobileLayout: boolean | 'always' = 'always';
+    private mobile = false;
+    /** Mobil düzen açılıp kapandığında (çift dokunuşla sarma buna bağlı). */
+    onMobileChange: ((mobile: boolean) => void) | null = null;
     /** İnce ses çubuğu (audio.layout: 'compact'): dar ekranda da tek satır — üst bar yok. */
     private forceInline = false;
     /** İnce ses çubuğunda başlık / sanatçı (+ çalarken ekolayzır) — boşluk elemanının içinde. */
@@ -345,6 +352,8 @@ export class ControlBar {
         this.resizeObserver.observe(this.el);
 
         const o = { signal: this.abort.signal };
+        // Dokunmatik ↔ fare değişince (tablete klavye / fare takılması, geliştirici araçlarında cihaz görünümü) mobil düzen yenilensin.
+        if (typeof matchMedia === 'function') matchMedia(TOUCH_QUERY).addEventListener('change', () => this.syncMobile(this.compact), o);
         video.addEventListener('play', this.renderPlayState, o);
         video.addEventListener('pause', this.renderPlayState, o);
         video.addEventListener('timeupdate', this.renderTime, o);
@@ -364,6 +373,7 @@ export class ControlBar {
         const width = this.el.getBoundingClientRect().width;
         if (width === 0) return;
         const compact = !this.forceInline && width < COMPACT_MAX_WIDTH;
+        this.syncMobile(compact);
         if (compact === this.compact) return;
         this.compact = compact;
         this.settingsMenu.closeMenu();
@@ -399,6 +409,26 @@ export class ControlBar {
         this.moreBtn.toggleAttribute('data-open', open);
         this.moreBtn.setAttribute('aria-expanded', String(open));
         setButtonLabel(this.moreBtn, open ? this.labels.close : this.labels.moreControls);
+    }
+
+    /** options.mobileLayout (varsayılan açık). */
+    setMobileLayout(on: boolean | 'always'): void {
+        this.mobileLayout = on;
+        this.syncMobile(this.compact);
+    }
+
+    /** Mobil düzen: kompakt + dokunmatik (fare yok) + açık; 'always' = dokunmatik olmasa da. */
+    private syncMobile(compact: boolean): void {
+        const touch = typeof matchMedia === 'function' && matchMedia(TOUCH_QUERY).matches;
+        const mobile = compact && (this.mobileLayout === 'always' || (this.mobileLayout && touch));
+        if (mobile === this.mobile) return;
+        this.mobile = mobile;
+        this.el.toggleAttribute('data-mobile', mobile);
+        this.onMobileChange?.(mobile);
+    }
+
+    get isMobileLayout(): boolean {
+        return this.mobile;
     }
 
     /**
