@@ -132,6 +132,19 @@ async function test(name, fn) {
         await fn();
     } catch (e) {
         ok(false, `hata: ${String(e?.message ?? e).slice(0, 300)}`);
+        // Sürücü yanıt vermiyorsa oturumu yenile — takılan bir test sonrakileri de düşürmesin.
+        if (/yanıt yok/.test(String(e?.message))) await renewSession();
+    }
+}
+
+async function renewSession() {
+    console.log('  oturum takıldı — yeni oturum açılıyor');
+    await s.close();
+    try {
+        s = await Session.create(WD, caps, { attempts: 2 });
+    } catch (e) {
+        console.log(`FAIL yeni oturum açılamadı: ${e.message}`);
+        process.exit(1);
     }
 }
 
@@ -172,9 +185,18 @@ await test('[2] MP4: orta oynat butonuna dokununca oynuyor, zaman ilerliyor', as
 });
 
 await test('[3] Duraklat / devam: kontrol çubuğundaki buton', async () => {
+    // Teşhis: dokunuş butona ulaştı mı, kontroller o an görünür müydü.
+    await s.run(() => {
+        const root = document.getElementById('player').shadowRoot;
+        window.__hpTap = [];
+        for (const t of ['pointerdown', 'click'])
+            root.addEventListener(t, (e) => window.__hpTap.push(`${t}:${e.composedPath()[0]?.getAttribute?.('part') ?? e.composedPath()[0]?.className ?? '?'}`), { capture: true });
+        document.getElementById('player').addEventListener('hp:controls', (e) => window.__hpTap.push(`controls:${e.detail.visible}`));
+    });
     await s.tap('[part="play-pause-button"]');
     const paused = await s.waitFor(() => document.getElementById('player').shadowRoot.querySelector('video').paused, { timeoutMs: 6000 });
-    ok(paused, 'duraklatıldı');
+    const taps = await s.run(() => (window.__hpTap ?? []).join(' ') || '—');
+    ok(paused, `duraklatıldı${paused ? '' : ` — dokunuş: ${taps}${await diag()}`}`);
     await s.tap('[part="play-pause-button"]');
     const resumed = await s.waitFor(() => !document.getElementById('player').shadowRoot.querySelector('video').paused, { timeoutMs: 6000 });
     ok(resumed && (await advancing()).ok, 'devam etti, zaman ilerliyor');
@@ -217,17 +239,28 @@ await test('[5] Altyazı: <track> kullanılmıyor (iOS kod 4), ipuçları yükle
     ok(shown, `altyazı ekranda: "${r.text.slice(0, 50)}"`);
 });
 
-await test('[6] HLS: Safari native HLS ile oynuyor (hls.js değil)', async () => {
-    await open('/', { src: '/hls/master.m3u8', muted: true });
+/** HLS oynat: motor beklenen mi, zaman ilerliyor mu, hata ekranı yok mu. */
+async function hlsPlays(hls, expect) {
+    await open('/', { src: '/hls/master.m3u8', muted: true, ...(hls ? { hls } : {}) });
     await s.tap('[part="center-play-button"]');
     await s.waitFor(() => !document.getElementById('player').shadowRoot.querySelector('video').paused, { timeoutMs: 15000 });
     const a = await advancing();
-    const src = await video('currentSrc');
-    ok(/\.m3u8(\?|$)/.test(src), `native HLS (currentSrc: ${src.split('/').pop()})`);
+    const r = await s.run(() => {
+        const el = document.getElementById('player');
+        const w = window;
+        return { engine: el.playbackEngine?.engine, mse: typeof w.MediaSource !== 'undefined' || typeof w.ManagedMediaSource !== 'undefined', src: el.shadowRoot.querySelector('video').currentSrc };
+    });
+    const want = expect(r.mse);
+    ok(r.engine === want, `motor ${r.engine} (beklenen ${want}; MSE ${r.mse ? 'var' : 'yok'}; currentSrc: ${r.src.split('/').pop()})`);
     ok(a.ok, `HLS oynuyor (${a.t0.toFixed(2)} → ${a.t1.toFixed(2)} sn)${a.diag}`);
     const err = await s.run(() => document.getElementById('player').shadowRoot.querySelector('.hp-error-screen')?.hasAttribute('data-visible'));
     ok(!err, 'hata ekranı yok');
-});
+}
+
+// 1.18.0'dan beri varsayılan: MSE / ManagedMediaSource varsa Safari'de de hls.js; yoksa Safari'nin kendi HLS'i.
+await test('[6] HLS (varsayılan): MSE varsa hls.js, yoksa Safari native HLS', () => hlsPlays(null, (mse) => (mse ? 'hls.js' : 'native-hls')));
+
+await test("[6b] HLS: hls.engine 'native' ile Safari'nin kendi oynatıcısı", () => hlsPlays({ engine: 'native' }, () => 'native-hls'));
 
 await test('[7] QR ile devam (?vtime=5): erken sarma Safari\'de sıfırlanmıyor', async () => {
     await s.goto(`${BASE}/?feature=qr-resume&vtime=5`);
