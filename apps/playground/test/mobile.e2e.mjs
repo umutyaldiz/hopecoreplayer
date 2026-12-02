@@ -739,10 +739,6 @@ async function testMobileLayout(browser) {
         page.evaluate(() => {
             const root = document.getElementById('player').shadowRoot;
             const host = root.host.getBoundingClientRect();
-            const c = (q) => {
-                const r = root.querySelector(q)?.getBoundingClientRect();
-                return r ? r.top + r.height / 2 : NaN;
-            };
             const play = root.querySelector("[part='play-pause-button']").getBoundingClientRect();
             const fs = root.querySelector("[data-ctrl='fullscreen']").getBoundingClientRect();
             return {
@@ -750,7 +746,7 @@ async function testMobileLayout(browser) {
                 skip: [...root.querySelectorAll('.hp-skip-btn')].some((b) => b.offsetParent),
                 left: Math.round(play.left - host.left),
                 right: Math.round(host.right - fs.right),
-                thumbOff: Math.abs(c('.hp-seek-thumb') - c(root.querySelector('.hp-chapter') ? '.hp-chapter' : '.hp-seek-track')),
+                dots: getComputedStyle(root.querySelector('.hp-seek-thumb')).display !== 'none',
                 chrome: root.querySelector('.hp-chrome').style.opacity || '1',
                 t: root.querySelector('video').currentTime,
             };
@@ -767,7 +763,7 @@ async function testMobileLayout(browser) {
         let s = await state(page);
         ok(s.mobile && !s.skip, `dar + dokunmatik: mobil düzen açık, ±10 gizli ${JSON.stringify(s)}`);
         ok(s.left <= 6 && s.right <= 6, `butonlar kenara yakın (sol ${s.left}px, sağ ${s.right}px)`);
-        ok(s.thumbOff < 1, `seek bar noktası çizginin ortasında (fark ${s.thumbOff.toFixed(2)}px)`);
+        ok(!s.dots, 'seek bar noktasız (konumu dolan çizgi gösteriyor)');
 
         // Çift dokunma: sağ taraf +10; tek dokunuşun açtığı kontroller geri alınır (durum değişmez). Oynarken —
         // duraklatılmışken kontroller zaten hep açık.
@@ -812,6 +808,20 @@ async function testMobileLayout(browser) {
         await desk.page.waitForTimeout(300);
         const isMobile = () => desk.page.evaluate(() => document.getElementById('player').shadowRoot.querySelector("[part='control-bar']").hasAttribute('data-mobile'));
         ok(await isMobile(), "varsayılan ('always'): fareli dar pencerede de sade düzen");
+        // Fareyle üzerine gelince baştan imlece kadar dolgu (YouTube gibi); dar player'da nokta yok.
+        const bar = await desk.page.evaluate(() => {
+            const r = document.getElementById('player').shadowRoot.querySelector("[part='seek-bar']").getBoundingClientRect();
+            return { x: r.left + r.width * 0.6, y: r.bottom - 4 };
+        });
+        await desk.page.mouse.move(bar.x, bar.y);
+        await desk.page.waitForTimeout(250);
+        const fill = await desk.page.evaluate(() => {
+            const r = document.getElementById('player').shadowRoot;
+            const f = [...r.querySelectorAll('.hp-seek-hover-fill, .hp-chapter-hover')].filter((x) => x.offsetParent);
+            return { right: Math.max(...f.map((x) => x.getBoundingClientRect().right)), dot: getComputedStyle(r.querySelector('.hp-seek-thumb')).display };
+        });
+        ok(Math.abs(fill.right - bar.x) < 2 && fill.dot === 'none', `üzerine gelince dolgu imlece kadar (${Math.round(fill.right)} / ${Math.round(bar.x)}), nokta yok`);
+        await desk.page.mouse.move(2, 2);
         await desk.page.evaluate(() => {
             const el = document.getElementById('player');
             el.options = { ...el.options, mobileLayout: true };

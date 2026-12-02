@@ -137,7 +137,7 @@ async function testMiniProgress(browser) {
 }
 
 async function testSeekThumbAndHoverDot(browser) {
-    console.log('\n[1d] İstek üzerine: thumb hep görünür + küçük, hover\'da büyür; imleci takip eden küçük hover noktası');
+    console.log('\n[1d] İstek üzerine: thumb hep görünür + küçük, hover\'da büyür; üzerine gelince baştan imlece kadar dolgu (nokta yok)');
     const page = await openBase(browser);
     await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('video').readyState >= 1, { timeout: 5000 });
     await page.evaluate(() => {
@@ -148,9 +148,9 @@ async function testSeekThumbAndHoverDot(browser) {
         page.evaluate(() => {
             const root = document.getElementById('player').shadowRoot;
             const thumb = root.querySelector('[part="seek-thumb"]');
-            const dot = root.querySelector('[part="seek-hover-dot"]');
+            const fill = root.querySelector('.hp-seek-hover-fill');
             const bar = root.querySelector('[part="seek-bar"]').getBoundingClientRect();
-            const d = dot.getBoundingClientRect();
+            const f = fill.getBoundingClientRect();
             const t = getComputedStyle(thumb);
             const tr = thumb.getBoundingClientRect();
             const played = root.querySelector('[part="seek-bar"] > div > div:last-child').getBoundingClientRect();
@@ -159,12 +159,11 @@ async function testSeekThumbAndHoverDot(browser) {
                 playedEndX: played.right,
                 thumbScale: t.scale,
                 thumbDisplay: t.display,
-                dotVisible: getComputedStyle(dot).opacity !== '0',
-                dotCenterX: d.left + d.width / 2,
-                dotCenterY: d.top + d.height / 2,
-                dotSize: d.height,
-                barCenterY: bar.top + bar.height / 2,
-                trackHover: parseFloat(getComputedStyle(root.host).getPropertyValue('--hp-seek-track-h-hover')),
+                fillVisible: getComputedStyle(fill).opacity !== '0',
+                fillLeft: f.left,
+                fillRight: f.right,
+                barLeft: bar.left,
+                hoverDot: !!root.querySelector('[part="seek-hover-dot"]'),
             };
         });
 
@@ -172,7 +171,7 @@ async function testSeekThumbAndHoverDot(browser) {
     await page.waitForTimeout(250);
     const idle = await read();
     ok(idle.thumbDisplay !== 'none' && idle.thumbScale === '0.5', `fare yokken thumb görünür ve küçük (scale ${idle.thumbScale})`);
-    ok(!idle.dotVisible, 'fare yokken hover noktası yok');
+    ok(!idle.fillVisible && !idle.hoverDot, 'fare yokken dolgu yok; küçük hover noktası hiç yok');
     ok(Math.abs(idle.thumbCenterX - idle.playedEndX) < 1.5, `küçükken de thumb oynatma konumunda (fark ${Math.abs(idle.thumbCenterX - idle.playedEndX).toFixed(1)}px)`);
 
     const bar = await page.evaluate(() => {
@@ -185,12 +184,11 @@ async function testSeekThumbAndHoverDot(browser) {
     const hover = await read();
     ok(hover.thumbScale === '1', `seek bar hover'ında thumb büyüdü (scale ${hover.thumbScale})`);
     ok(Math.abs(hover.thumbCenterX - hover.playedEndX) < 1.5, `büyüyünce de aynı konumda (fark ${Math.abs(hover.thumbCenterX - hover.playedEndX).toFixed(1)}px)`);
-    ok(hover.dotVisible && Math.abs(hover.dotCenterX - cursorX) < 2, `hover noktası imlecin altında (fark ${Math.abs(hover.dotCenterX - cursorX).toFixed(1)}px)`);
-    ok(Math.abs(hover.dotSize - hover.trackHover) < 0.5 && Math.abs(hover.dotCenterY - hover.barCenterY) < 1, `nokta çizgiye sığıyor ve dikeyde ortalı (${hover.dotSize}px)`);
+    ok(hover.fillVisible && Math.abs(hover.fillRight - cursorX) < 2 && Math.abs(hover.fillLeft - hover.barLeft) < 2, `dolgu baştan imlece kadar (bitiş farkı ${Math.abs(hover.fillRight - cursorX).toFixed(1)}px)`);
 
     await page.mouse.move(2, 2);
     await page.waitForTimeout(250);
-    ok(!(await read()).dotVisible, 'fare ayrılınca hover noktası gizleniyor');
+    ok(!(await read()).fillVisible, 'fare ayrılınca dolgu gizleniyor');
 
     await page.evaluate(() => {
         const v = document.getElementById('player').shadowRoot.querySelector('video');

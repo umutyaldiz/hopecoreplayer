@@ -20,6 +20,7 @@ export interface SeekBarChapterRange {
 interface ChapterState extends SeekBarChapterRange {
     el: HTMLDivElement;
     bufferedEl: HTMLDivElement;
+    hoverEl: HTMLDivElement;
     playedEl: HTMLDivElement;
     /** seek bar'ın sol kenarına göre px — measureChapters() dolduruyor. */
     left: number;
@@ -46,8 +47,9 @@ export class SeekBar {
     private readonly hoverTimeSuppressors = new Set<string>();
     private readonly playedEl: HTMLDivElement;
     private readonly bufferedEl: HTMLDivElement;
+    /** Üzerine gelme / sürükleme dolgusu: baştan imlecin olduğu yere kadar (YouTube gibi). */
+    private readonly hoverFillEl: HTMLDivElement;
     private readonly thumbEl: HTMLDivElement;
-    private readonly hoverDotEl: HTMLDivElement;
     private readonly video: HTMLVideoElement;
     private readonly smooth: SmoothTime;
     private readonly labels: HopeLocaleStrings;
@@ -89,6 +91,10 @@ export class SeekBar {
         this.bufferedEl.style.willChange = 'transform';
         track.appendChild(this.bufferedEl);
 
+        this.hoverFillEl = document.createElement('div');
+        this.hoverFillEl.className = 'hp-seek-hover-fill';
+        track.appendChild(this.hoverFillEl);
+
         this.playedEl = document.createElement('div');
         this.playedEl.className = 'hp-seek-played hp:absolute hp:inset-0 hp:rounded-full hp:bg-accent';
         this.playedEl.style.transformOrigin = 'left';
@@ -102,10 +108,6 @@ export class SeekBar {
         this.el.appendChild(this.thumbEl);
 
         // İmlecin altındaki küçük nokta — nereye tıklanacağını gösterir.
-        this.hoverDotEl = document.createElement('div');
-        this.hoverDotEl.className = 'hp-seek-hover-dot';
-        this.hoverDotEl.setAttribute('part', 'seek-hover-dot');
-        this.el.appendChild(this.hoverDotEl);
 
         this.hoverTimeEl = document.createElement('div');
         this.hoverTimeEl.className = 'hp-seek-time';
@@ -181,13 +183,8 @@ export class SeekBar {
         const tl = this.timeline();
         const ratio = this.ratioAtClientX(e.clientX);
 
-        // Hover noktası: sürüklerken gösterilmez (thumb zaten imlecin altında); geri sarılamayan canlıda konum yok.
-        if (tl && !this.dragging) {
-            this.hoverDotEl.style.transform = `translate(${this.xAtRatio(ratio)}px, -50%) translateX(-50%)`;
-            this.hoverDotEl.setAttribute('data-visible', '');
-        } else {
-            this.hoverDotEl.removeAttribute('data-visible');
-        }
+        // Baştan imlece kadar dolgu; geri sarılamayan canlıda konum yok.
+        this.paintHoverFill(tl ? ratio : null);
 
         if (this.hoverTimeSuppressors.size || !tl || (tl.live && this.liveHoverHandled)) {
             this.hoverTimeEl.removeAttribute('data-visible');
@@ -215,10 +212,25 @@ export class SeekBar {
         this.hoverTimeEl.style.transform = `translateX(${x}px)`;
     };
 
+    /** Baştan `ratio`'ya kadar açık dolgu; null gizler. Bölümlü çizgide her bölüm kendi payına göre. */
+    private paintHoverFill(ratio: number | null): void {
+        this.el.toggleAttribute('data-hover-fill', ratio !== null);
+        if (ratio === null) return;
+        if (this.chapters.length) {
+            for (const c of this.chapters) {
+                const span = c.end - c.start;
+                const local = span > 0 ? Math.min(1, Math.max(0, (ratio - c.start) / span)) : 0;
+                c.hoverEl.style.transform = `scaleX(${local.toFixed(4)})`;
+            }
+        } else {
+            this.hoverFillEl.style.transform = `scaleX(${Math.min(1, Math.max(0, ratio)).toFixed(4)})`;
+        }
+    }
+
     private readonly onHoverLeave = (): void => {
+        if (!this.dragging) this.paintHoverFill(null);
         for (const m of this.markerEls) m.removeAttribute('data-hover');
         this.hoverTimeEl.removeAttribute('data-visible');
-        this.hoverDotEl.removeAttribute('data-visible');
     };
 
     private ratioFromEvent(e: PointerEvent): number {
@@ -267,12 +279,14 @@ export class SeekBar {
 
             const bufferedEl = document.createElement('div');
             bufferedEl.className = 'hp-chapter-fill hp-chapter-buffered';
+            const hoverEl = document.createElement('div');
+            hoverEl.className = 'hp-chapter-fill hp-chapter-hover';
             const playedEl = document.createElement('div');
             playedEl.className = 'hp-chapter-fill hp-chapter-played';
             if (r.color) playedEl.style.background = r.color;
-            el.append(bufferedEl, playedEl);
+            el.append(bufferedEl, hoverEl, playedEl);
             container.appendChild(el);
-            return { ...r, el, bufferedEl, playedEl, left: 0, width: 0 };
+            return { ...r, el, bufferedEl, hoverEl, playedEl, left: 0, width: 0 };
         });
 
         // Tek track gizleniyor, parçalar onun yerini alıyor (thumb/marker'lar üstte kalsın diye track'ten hemen sonra).
@@ -356,7 +370,6 @@ export class SeekBar {
         if (this.dragging) return;
         this.dragging = true;
         this.el.setAttribute('data-dragging', '');
-        this.hoverDotEl.removeAttribute('data-visible');
         this.el.setPointerCapture(e.pointerId);
         this.resumeAfterScrub = !this.video.paused;
         // İşaret duraklatmadan önce: pause olayını dinleyenler bunun sürükleme olduğunu bilsin.
@@ -405,6 +418,8 @@ export class SeekBar {
         // Parmakla bırakınca kısa titreşim (Android) — iptal edilen dokunuşta değil.
         if (e.type === 'pointerup' && e.pointerType === 'touch') haptic();
         this.el.removeAttribute('data-dragging');
+        // Dokunmatikte üzerine gelme yok: parmak kalkınca dolgu da kalkar (fareyle imleç hâlâ üstündeyse kalır).
+        if (e.pointerType !== 'mouse') this.paintHoverFill(null);
         if (this.pendingSeek !== null && !this.video.seeking) this.onSeeked();
         // Thumb bırakılan yerde kalır; video oraya oturunca (render) kendi konumuna döner — geri / ileri kayma yok.
         this.holdResume = resume;
@@ -534,7 +549,6 @@ export class SeekBar {
         this.el.toggleAttribute('data-live', !!tl?.live);
         if (!tl) {
             this.hoverTimeEl.removeAttribute('data-visible');
-            this.hoverDotEl.removeAttribute('data-visible');
             this.put(this.playedEl, 'transform', 'scaleX(0)');
             this.put(this.thumbEl, 'translate', '-50% 0');
             this.put(this.bufferedEl, 'transform', 'scaleX(0)');

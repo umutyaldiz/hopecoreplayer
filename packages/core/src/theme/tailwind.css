@@ -64,7 +64,7 @@
     --hp-caption-radius: 4px;
 
     /* Bilerek tanımsız (verilmezse her yüzey kendi varsayılanında): --hp-font-family, --hp-seek-track-bg,
-       --hp-seek-buffer-bg, --hp-seek-played-bg, --hp-seek-thumb-color, --hp-card-bg(-hover), --hp-card-border,
+       --hp-seek-buffer-bg, --hp-seek-hover-bg, --hp-seek-played-bg, --hp-seek-thumb-color, --hp-card-bg(-hover), --hp-card-border,
        --hp-card-text(-muted), --hp-card-shadow, --hp-card-control-bg(-hover), --hp-screen-scrim, --hp-pop-shadow,
        --hp-color-success, --hp-color-danger — bkz. docs/THEMING.md. */
 
@@ -400,10 +400,10 @@ button.hp-chip:active {
 [part='control-bar'][data-compact] .hp-seek-marker {
     top: calc(100% - var(--hp-seek-track-h) / 2);
 }
-/* Seek bar alta yaslı: nokta dinlenirken de çizginin ortasında (kendi kutusunun altına değil). */
+/* Dar player'da (eski ya da yeni düzen) seek bar noktasız: konumu dolan çizgi gösterir; üzerine gelince / sürüklerken
+   baştan imlece kadar açık dolgu ve süre balonu. */
 [part='control-bar'][data-compact] .hp-seek-thumb {
-    top: auto;
-    bottom: calc(var(--hp-seek-track-h) / 2 - var(--hp-seek-thumb-size) / 2);
+    display: none;
 }
 
 /* ── Mobil düzen (options.mobileLayout, ControlBar data-mobile = kompakt + dokunmatik): sade alt satır ── */
@@ -631,6 +631,21 @@ button.hp-chip:active {
     .hp-seek-buffer {
         background: var(--hp-seek-buffer-bg, color-mix(in oklab, var(--hp-color-on-surface) 40%, transparent));
     }
+}
+.hp-seek-hover-fill,
+.hp-chapter-hover {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    transform-origin: left;
+    transform: scaleX(0);
+    opacity: 0;
+    transition: opacity 120ms ease;
+    pointer-events: none;
+    background: var(--hp-seek-hover-bg, color-mix(in srgb, var(--hp-color-on-surface) 62%, transparent));
+}
+.hp-seekbar[data-hover-fill] :is(.hp-seek-hover-fill, .hp-chapter-hover) {
+    opacity: 1;
 }
 .hp-seek-played,
 .hp-vol-fill {
@@ -1275,26 +1290,6 @@ button.hp-context-menu-item:focus-visible {
         transition: none;
     }
 }
-/* İmlecin altındaki küçük nokta: hover kalınlığındaki çizgiye sığar; beyaz
-   (accent) oynatılmış kısım üstünde de seçilsin diye ince koyu kontur. */
-.hp-seek-hover-dot {
-    position: absolute;
-    left: 0;
-    top: 50%;
-    width: var(--hp-seek-track-h-hover);
-    height: var(--hp-seek-track-h-hover);
-    border-radius: 9999px;
-    background: var(--hp-color-on-surface);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
-    opacity: 0;
-    transition: opacity 120ms ease;
-    pointer-events: none;
-    z-index: 1;
-}
-.hp-seek-hover-dot[data-visible] {
-    opacity: 0.9;
-}
-
 /* ── Seek bar işaretleri (markers, etkileşimli öğeler, A-B döngü): çizginin ortasında, ince koyu halkalı nokta —
    açık ve koyu görüntüde seçilir; hover'da büyür, geçilenler soluklaşır. Thumb (z-2) üstte kalır. */
 .hp-seek-marker {
@@ -1539,6 +1534,10 @@ button.hp-context-menu-item:focus-visible {
 }
 .hp-chapter-played {
     background: var(--hp-seek-played-bg, var(--hp-color-accent));
+}
+/* Bölüm içindeki dolgu öteki dolgular gibi köşesiz (bölüm kutusu kenarı yuvarlar). */
+.hp-chapter-hover {
+    border-radius: 0;
 }
 
 /* Bölüm hover popup'ı (segments plugin'i) — tooltip ile aynı tema token'ları:

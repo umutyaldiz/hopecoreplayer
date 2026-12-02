@@ -139,6 +139,7 @@ These tokens are **unset by default**: each surface keeps the value it has today
 | `--hp-font-family` | All player text (controls, panels, cards, screens) | `system-ui, -apple-system, sans-serif` |
 | `--hp-seek-track-bg` | Empty part of the seek bar, chapter segments, the mini progress line and the volume slider | `on-surface` at 25% |
 | `--hp-seek-buffer-bg` | Buffered part | `on-surface` at 40% |
+| `--hp-seek-hover-bg` | Hover / drag fill (start → pointer) | `on-surface` at 62% |
 | `--hp-seek-played-bg` | Played part and the volume level (a `linear-gradient(…)` works) | `--hp-color-accent` |
 | `--hp-seek-thumb-color` | Seek and volume thumbs | `--hp-color-accent` |
 | `--hp-card-bg` / `--hp-card-bg-hover` | Floating cards: ad notice, resume notice, quiz / poll / product card, "Skip intro", sponsor intro, rewarded button / dialog / toast, plugin toast, shortcut list, "Back to ad", redirect card | each card's own dark glass, e.g. `rgba(14, 14, 18, 0.88)` |

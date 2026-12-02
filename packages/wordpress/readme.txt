@@ -4,7 +4,7 @@ Tags: video player, hls, video ads, vast, audio player
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.18.1
+Stable tag: 1.18.2
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -119,6 +119,9 @@ Open-source libraries bundled into the player (loaded only when needed):
 
 == Changelog ==
 
+= 1.18.2 =
+* Player 1.18.2: simpler bottom row on narrow players and phones (double tap to seek, no skip buttons), seek bar fill up to the pointer, settings menu stays inside the player in right-to-left languages.
+
 = 1.18.1 =
 * Security: the aspect ratio (block, shortcode and advanced JSON) is now rebuilt from numbers only before it reaches the inline style.
 * Readme: source code and build steps for the bundled player.
@@ -140,6 +143,9 @@ Open-source libraries bundled into the player (loaded only when needed):
 * First WordPress.org release, with player 1.14.1: block, shortcode, settings page, optional core Video block replacement.
 
 == Upgrade Notice ==
+
+= 1.18.2 =
+Simpler phone layout, seek bar hover fill, right-to-left settings menu fix.
 
 = 1.18.1 =
 Security fix for the aspect ratio setting; settings menu fix; Vimeo support removed.

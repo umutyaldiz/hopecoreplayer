@@ -2,7 +2,7 @@
   "expo": {
     "name": "HopePlayer RN",
     "slug": "hopeplayer-react-native-example",
-    "version": "1.18.1",
+    "version": "1.18.2",
     "orientation": "default",
     "userInterfaceStyle": "dark",
     "ios": {
