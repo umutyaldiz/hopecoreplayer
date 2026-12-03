@@ -1,7 +1,7 @@
 import tailwindCss from './theme/tailwind.css?inline';
 import type { HopeSourceOption, AdsOptions, HopePlayerOptions, HopeQoeMetrics, WatchPartyMessage, CourseProgress, PrivacyConsent, HopeQualityInfo, HopeSubtitleInfo, Scte35Signal } from './types';
 import type Hls from 'hls.js';
-import { SourceManager, type HlsQualityLevel, type PlaybackEngineInfo, type StreamAudioTrack, type StreamTextTrack } from './hls/SourceManager';
+import { SourceManager, type HlsQualityLevel, type PlaybackEngineInfo, type StreamAudioTrack } from './hls/SourceManager';
 import { cannotPlay, groupSources, sourceFormat, type SourceGroup } from './hls/sourceGroups';
 import { ControlBar } from './controls/ControlBar';
 import { LIVE_EDGE_TOLERANCE_SEC } from './controls/SeekBar';
@@ -10,16 +10,7 @@ import { KeyboardController } from './keyboard/KeyboardController';
 import { LoadingSpinner } from './screens/LoadingSpinner';
 import { ErrorScreen } from './screens/ErrorScreen';
 import { isAudioOutputError } from './utils/media-error';
-import {
-    attachSubtitleTracks,
-    clearPooledTracks,
-    clearSubtitleTracks,
-    isPooledTrack,
-    pooledTrack,
-    selectSubtitleTrack,
-    type AttachedTrack,
-} from './subtitles/attachTracks';
-import { CaptionRenderer, type CaptionFontSize } from './subtitles/CaptionRenderer';
+import { CaptionRenderer } from './subtitles/CaptionRenderer';
 import { MiniProgress } from './controls/MiniProgress';
 import { SeekFeedback } from './controls/SeekFeedback';
 import type { Announcements } from './controls/announce';
@@ -30,7 +21,6 @@ import type { TapGestures } from './plugins/tap-gestures';
 import type { StatsPanel } from './plugins/stats';
 import type { DebugPanel } from './plugins/debug';
 import { ErrorLog } from './debug/ErrorLog';
-import type { SettingsCaptionAppearance, SettingsColorOption } from './controls/SettingsMenu';
 import { haptic } from './utils/anim';
 import { injectIconFont } from './icons/injectIconFont';
 import { adoptRootStyle } from './utils/plugin-style';
@@ -38,6 +28,7 @@ import { ChromeController } from './controllers/ChromeController';
 import { CenterPlay } from './controllers/CenterPlay';
 import { TapController } from './controllers/TapController';
 import { FullscreenController } from './controllers/FullscreenController';
+import { CaptionsController, streamTrackLabel, uniqueLabel } from './controllers/CaptionsController';
 import { createPlayerStore, type PlayerStore } from './state/playerState';
 import type { AdsController } from './plugins/ads';
 import type { GestureControls } from './plugins/gesture';
@@ -146,7 +137,6 @@ export class HopePlayerElement extends ElementBase {
     private readonly videoEl: HTMLVideoElement;
     private readonly mediaEvents: MediaEvents;
     /** Son bildirilen durumlar — olay yalnızca değişince gelir. */
-    private lastSubtitle: string | null = null;
     private readonly adLayerEl: HTMLDivElement;
     private readonly chromeEl: HTMLDivElement;
     private readonly centerPlay: CenterPlay;
@@ -154,6 +144,8 @@ export class HopePlayerElement extends ElementBase {
     private readonly tap: TapController;
     /** Tam ekran (bkz. controllers/FullscreenController). */
     private readonly fullscreen: FullscreenController;
+    /** Altyazılar (bkz. controllers/CaptionsController). */
+    private readonly captions: CaptionsController;
     private lastUserInputAt = -Infinity;
     /** Son 1 sn içinde izleyici bir şeye bastı mı (bildirim animasyonları otomatik oynatmada çıkmasın). */
     private recentUserInput(): boolean {
@@ -293,19 +285,6 @@ export class HopePlayerElement extends ElementBase {
     private daiController: DaiController | null = null;
     private readonly instanceKey: string;
 
-    private subtitleTracks: AttachedTrack[] = [];
-    /** Altyazı seçiminin tek giriş noktası — iOS native tam ekrandan dönüşte de kullanılır. */
-    private selectCaption: ((label: string | null) => void) | null = null;
-    /** `applyOptions()`'ta aktif bir altyazı track'i seçiliyken `true` — dil değişince Boyut/Konum görünümünü tazelemek için. */
-    private captionTrackActive = false;
-    /** `options.subtitles` izleri. */
-    private optionTracks: AttachedTrack[] = [];
-    /** Yayının izleri: hls.js'ten (havuzda, `sub:`/`cc:`) ya da tarayıcının native HLS in-band izleri (`native:`). */
-    private streamTracks: (AttachedTrack & { id: string })[] = [];
-    /** hls.js aynı cue'yu (seek sonrası) yeniden gönderebilir — iz başına eklenenler. */
-    private streamCueKeys = new Map<TextTrack, Set<string>>();
-    /** Seçili altyazı — yayın izleri sonradan gelince seçim korunur. */
-    private activeCaptionLabel: string | null = null;
     private streamAudio: { tracks: StreamAudioTrack[]; active: number } = { tracks: [], active: -1 };
     /** Kapı (geri sayım / yaş) açıkken ertelenen init'in en güncel options'ı — ilk tamamlanma tüketir, init bir kez koşar. */
     private pendingPlaybackOptions: HopePlayerOptions | null = null;
@@ -432,8 +411,19 @@ export class HopePlayerElement extends ElementBase {
             browserFallback: () => this._options.fullscreenMode === 'browser',
             orientationLock: () => this._options.orientationLock !== false,
             onState: (active) => this.controlBar.setFullscreenState(active),
-            onIosEnter: () => this.showCaptionsNatively(),
-            onIosExit: () => this.syncCaptionsFromNative(),
+            onIosEnter: () => this.captions.showNatively(),
+            onIosExit: () => this.captions.syncFromNative(),
+        });
+        this.captions = new CaptionsController({
+            host: this,
+            video: this.videoEl,
+            i18n: this.i18n,
+            locale: () => this.localeCode,
+            controlBar: () => this.controlBar,
+            renderer: () => this.captionRenderer,
+            selectStreamTrack: (id) => this.sourceManager.selectTextTrack(id),
+            isDash: () => this.sourceManager.engine.engine === 'dash.js',
+            onTracksChanged: () => this.transcript?.onTracksChanged(),
         });
         this.tap = new TapController({
             video: this.videoEl,
@@ -463,8 +453,8 @@ export class HopePlayerElement extends ElementBase {
                 this.dispatchEvent(new CustomEvent('hp:sourcechange', { detail: { src, format } }));
             },
             onAudioTracksChanged: this.onStreamAudioTracks,
-            onTextTracksFound: this.onStreamTextTracks,
-            onCues: this.onStreamCues,
+            onTextTracksFound: this.captions.onStreamTextTracks,
+            onCues: this.captions.onStreamCues,
             onFatalError: (kind) => {
                 const code = kind === 'drm' ? 5 : kind === 'unsupported' ? 4 : kind === 'network' ? 2 : 3;
                 this.streamErrorCode = code;
@@ -538,7 +528,7 @@ export class HopePlayerElement extends ElementBase {
         this.controlBar.onSkip = (delta) => this.seekFeedback.show(delta);
         this.keyboard.onSeek = (delta) => this.seekFeedback.show(delta);
         this.keyboard.interceptTogglePlay = () => this.cancelPrerollWait();
-        this.keyboard.onToggleCaptions = () => this.toggleCaptions();
+        this.keyboard.onToggleCaptions = () => this.captions.toggle();
         this.keyboard.onTogglePip = () => {
             if (!document.pictureInPictureEnabled && !this.docPipOptions) return false;
             this.togglePip();
@@ -548,7 +538,7 @@ export class HopePlayerElement extends ElementBase {
         this.keyboard.onHotkeysChange = () => this.syncShortcuts();
         this.controlBar.onMobileChange = () => void this.syncTapGestures();
         this.syncShortcuts();
-        this.controlBar.onCaptionsToggle = () => void this.toggleCaptions();
+        this.controlBar.onCaptionsToggle = () => void this.captions.toggle();
         // Üst çubuk / buton satırı sonradan dolabiliyor (kompakta geçiş, dil dosyası) — onlar değişince de yeniden ölç.
         this.centerPlay.observe(this.controlBar.topEl);
         this.centerPlay.observe(this.controlBar.bottomRow);
@@ -598,8 +588,8 @@ export class HopePlayerElement extends ElementBase {
         this.addEventListener('contextmenu', this.onContextMenu, { signal });
         this.addEventListener('pointerdown', this.tap.onPointerType, { capture: true, signal });
         // Safari native HLS manifest altyazılarını kendisi textTracks'e ekler — menüye bunları da al.
-        this.videoEl.textTracks.addEventListener('addtrack', this.onNativeTextTracksChanged, { signal });
-        this.videoEl.textTracks.addEventListener('removetrack', this.onNativeTextTracksChanged, { signal });
+        this.videoEl.textTracks.addEventListener('addtrack', this.captions.onNativeTracksChanged, { signal });
+        this.videoEl.textTracks.addEventListener('removetrack', this.captions.onNativeTracksChanged, { signal });
         // Ayarlar menüsü açıkken kontroller gizlenmesin (mobilde menü de onlarla kayboluyordu).
         this.controlBar.settingsMenu.onOpenChange = (open) => {
             if (open) this.chrome.cancelAutoHide();
@@ -821,20 +811,12 @@ export class HopePlayerElement extends ElementBase {
 
     /** Altyazı izleri (`options.subtitles` + yayın izleri). */
     getSubtitles(): HopeSubtitleInfo[] {
-        return this.subtitleTracks.map(({ label, track }) => ({ label, srclang: track.language || undefined, active: label === this.activeCaptionLabel }));
+        return this.captions.info();
     }
 
     /** Altyazıyı seç: etiket ya da dil kodu; null kapatır. Bulunamazsa false. */
     setSubtitle(labelOrLang: string | null): boolean {
-        if (!this.selectCaption) return labelOrLang === null;
-        if (labelOrLang === null) {
-            this.selectCaption(null);
-            return true;
-        }
-        const t = this.subtitleTracks.find((x) => x.label === labelOrLang) ?? this.subtitleTracks.find((x) => x.track.language === labelOrLang);
-        if (!t) return false;
-        this.selectCaption(t.label);
-        return true;
+        return this.captions.set(labelOrLang);
     }
 
     /** Dublaj dilini seç: sıra numarası ya da `srclang`. Bulunamazsa false. */
@@ -1634,13 +1616,7 @@ export class HopePlayerElement extends ElementBase {
             );
         }
 
-        if (options.subtitles?.length) {
-            this.optionTracks = attachSubtitleTracks(this.videoEl, options.subtitles);
-        } else {
-            clearSubtitleTracks(this.videoEl);
-            this.optionTracks = [];
-        }
-        this.rebuildCaptions(options.subtitles?.find((s) => s.default)?.label ?? null);
+        this.captions.setOptionTracks(options.subtitles);
     }
 
     /** Transkript paneli — ayar değişince yeniden kurulur. */
@@ -1659,8 +1635,8 @@ export class HopePlayerElement extends ElementBase {
                 videoEl: this.videoEl,
                 overlayEl: this.videoArea,
                 i18n: this.i18n,
-                getTracks: () => this.subtitleTracks.map(({ label, track }) => ({ label, track })),
-                activeLabel: () => this.activeCaptionLabel,
+                getTracks: () => this.captions.list(),
+                activeLabel: () => this.captions.activeLabel,
                 addButton: (label, icon, onClick) => this.controlBar.addButton(label, icon, onClick, 'transcript'),
             },
             options.transcript === true ? {} : options.transcript
@@ -1779,7 +1755,7 @@ export class HopePlayerElement extends ElementBase {
                     const label = q?.label ?? (this.videoEl.videoHeight ? `${this.videoEl.videoHeight}p` : null);
                     return { label, height: this.videoEl.videoHeight || null };
                 },
-                captions: () => this.activeCaptionLabel,
+                captions: () => this.captions.activeLabel,
                 isFullscreen: () => this.isFullscreen,
                 frameDuration: () => this.keyboard.frameDuration,
                 version: HOPE_PLAYER_VERSION,
@@ -2031,137 +2007,6 @@ export class HopePlayerElement extends ElementBase {
         this.transcript?.setOpen(force ?? !this.transcript.isOpen);
     }
 
-    /** CC butonu / `C`: açıksa kapatır, kapalıysa son açılanı (yoksa ilkini) açar. Altyazı yoksa false. */
-    private lastCaptionLabel: string | null = null;
-    private toggleCaptions(): boolean {
-        if (!this.selectCaption || !this.subtitleTracks.length) return false;
-        if (this.activeCaptionLabel) {
-            this.selectCaption(null);
-            return true;
-        }
-        const last = this.lastCaptionLabel;
-        this.selectCaption(last && this.subtitleTracks.some((t) => t.label === last) ? last : this.subtitleTracks[0]!.label);
-        return true;
-    }
-
-    /** Altyazı menüsünü `options.subtitles` + yayın izlerinden kurar; `activeLabel` varsa onu seçer. */
-    private rebuildCaptions(activeLabel: string | null): void {
-        this.subtitleTracks = [...this.optionTracks, ...this.streamTracks];
-        if (!this.subtitleTracks.length) {
-            this.emitSubtitle(null);
-            this.selectCaption = null;
-            this.activeCaptionLabel = null;
-            this.controlBar.setCaptions([], this.i18n.captionsOff);
-            this.controlBar.setCaptionsState(false, false);
-            this.captionRenderer.setActiveTrack(null);
-            this.captionTrackActive = false;
-            this.controlBar.settingsMenu.setCaptionAppearance(null);
-            this.sourceManager.selectTextTrack(null);
-            this.transcript?.onTracksChanged();
-            return;
-        }
-        // selectCaption: altyazı seçiminin tek doğruluk kaynağı (track mode + renderer + ayarlar menüsü + hls.js).
-        const selectCaption = (label: string | null): void => {
-            const track = selectSubtitleTrack(this.subtitleTracks, label);
-            this.activeCaptionLabel = track ? label : null;
-            this.sourceManager.selectTextTrack(this.streamTracks.find((t) => t.label === label)?.id ?? null);
-            this.captionRenderer.setActiveTrack(track);
-            this.captionTrackActive = track !== null;
-            this.controlBar.settingsMenu.setActiveCaption(track ? label! : this.i18n.captionsOff);
-            this.controlBar.settingsMenu.setCaptionAppearance(track !== null ? this.buildCaptionAppearance() : null);
-            this.transcript?.onTracksChanged();
-            this.emitSubtitle(track ? label : null, track?.language);
-            if (track) this.lastCaptionLabel = label;
-            this.controlBar.setCaptionsState(true, track !== null);
-        };
-        this.selectCaption = selectCaption;
-        const active = activeLabel && this.subtitleTracks.some((t) => t.label === activeLabel) ? activeLabel : null;
-        this.controlBar.setCaptions(
-            [
-                { label: this.i18n.captionsOff, onSelect: () => selectCaption(null) },
-                ...this.subtitleTracks.map(({ label }) => ({ label, onSelect: () => selectCaption(label) })),
-            ],
-            active ?? this.i18n.captionsOff
-        );
-        selectCaption(active);
-    }
-
-    /**
-     * Yayın izinin menü adı: manifestteki ad teknik/boşsa ("stream_5", "und", dil kodunun kendisi) dil kodundan
-     * player diliyle dil adı üretilir ("en" → "İngilizce" / "English").
-     */
-    private streamTrackLabel(name: string, lang: string): string {
-        const generic = !name || name.toLowerCase() === lang.toLowerCase() || /^(stream|audio|track|text|sub|subtitle|und)[\s_-]*\d*$/i.test(name);
-        if (!generic || !lang || lang === 'und') return name || lang;
-        try {
-            const display = new Intl.DisplayNames([this.localeCode], { type: 'language' }).of(lang);
-            if (display) return display.charAt(0).toLocaleUpperCase(this.localeCode) + display.slice(1);
-        } catch {
-            // Geçersiz dil kodu — ham adı kullan.
-        }
-        return name || lang;
-    }
-
-    /** Aynı adlı iz varsa (ör. options.subtitles'ta da "English") dil/sırayla ayırt edilir. */
-    private uniqueLabel(label: string, suffix: string, taken: Set<string>): string {
-        const unique = taken.has(label) ? `${label} (${suffix})` : label;
-        taken.add(unique);
-        return unique;
-    }
-
-    private readonly onStreamTextTracks = (tracks: StreamTextTrack[]): void => {
-        const native = this.streamTracks.filter((t) => t.id.startsWith('native:'));
-        if (!tracks.length) {
-            clearPooledTracks(this.videoEl, 'stream');
-            this.streamCueKeys.clear();
-            this.streamTracks = native;
-        } else {
-            const taken = new Set([...this.optionTracks, ...native].map((t) => t.label));
-            this.streamTracks = [
-                ...native,
-                ...tracks.map((t) => {
-                    // CEA-608 genelde manifest altyazısıyla aynı adı taşır ("English") — "(CC)" ile ayırt edilir.
-                    const label = this.uniqueLabel(this.streamTrackLabel(t.label, t.lang) || t.id, t.kind === 'captions' ? 'CC' : t.lang || t.kind, taken);
-                    return { id: t.id, label, track: pooledTrack(this.videoEl, 'stream', t.kind, label, t.lang) };
-                }),
-            ];
-        }
-        this.rebuildCaptions(this.activeCaptionLabel);
-    };
-
-    private readonly onStreamCues = (trackId: string, cues: VTTCue[]): void => {
-        const track = this.streamTracks.find((t) => t.id === trackId)?.track;
-        if (!track) return;
-        let keys = this.streamCueKeys.get(track);
-        if (!keys) this.streamCueKeys.set(track, (keys = new Set()));
-        for (const cue of cues) {
-            const key = `${cue.startTime}|${cue.endTime}|${cue.text}`;
-            if (keys.has(key)) continue;
-            keys.add(key);
-            track.addCue(cue);
-        }
-    };
-
-    /** Tarayıcının kendi (native HLS) altyazı izleri — bizim havuz izlerimiz ve metadata izleri hariç. */
-    private readonly onNativeTextTracksChanged = (): void => {
-        // dash.js'in kendi izleri: altyazılar DashEngine üzerinden (stream izleri) gelir.
-        if (this.sourceManager.engine.engine === 'dash.js') return;
-        const list = Array.from(this.videoEl.textTracks).filter((t) => (t.kind === 'subtitles' || t.kind === 'captions') && !isPooledTrack(t));
-        const hadNative = this.streamTracks.some((t) => t.id.startsWith('native:'));
-        if (!list.length && !hadNative) return;
-        const fromHls = this.streamTracks.filter((t) => !t.id.startsWith('native:'));
-        const taken = new Set([...this.optionTracks, ...fromHls].map((t) => t.label));
-        this.streamTracks = [
-            ...fromHls,
-            ...list.map((track, i) => ({
-                id: `native:${i}`,
-                label: this.uniqueLabel(track.label || track.language || `${this.i18n.captions} ${i + 1}`, track.language || String(i + 1), taken),
-                track,
-            })),
-        ];
-        this.rebuildCaptions(this.activeCaptionLabel);
-    };
-
     /** Yayında birden fazla ses izi varsa ayarlarda "Ses" alt menüsü (HLS alternatif ses / Safari audioTracks). */
     private readonly onStreamAudioTracks = (tracks: StreamAudioTrack[], active: number): void => {
         this.streamAudio = { tracks, active };
@@ -2169,10 +2014,10 @@ export class HopePlayerElement extends ElementBase {
         const taken = new Set<string>();
         // Betimleme izi adında belirtilmemişse "(sesli betimleme)" eklenir.
         const named = (t: StreamAudioTrack): string => {
-            const base = this.streamTrackLabel(t.label, t.lang);
+            const base = streamTrackLabel(t.label, t.lang, this.localeCode);
             return t.description && !/betimleme|description|\bAD\b/i.test(base) ? `${base} (${this.i18n.audioDescriptionTag})` : base;
         };
-        const labels = new Map(tracks.map((t) => [t.index, this.uniqueLabel(named(t), String(t.index + 1), taken)]));
+        const labels = new Map(tracks.map((t) => [t.index, uniqueLabel(named(t), String(t.index + 1), taken)]));
         this.audioDescription?.onStreamTracks();
         if (tracks.length <= 1) {
             menu.unregisterSubmenu(STREAM_AUDIO_SUBMENU_KEY);
@@ -2185,55 +2030,6 @@ export class HopePlayerElement extends ElementBase {
             getItems: () => tracks.map((t) => ({ label: labels.get(t.index)!, active: t.index === active, onSelect: () => this.sourceManager.setAudioTrack(t.index) })),
         });
     };
-
-    /** Ayarlar menüsünün "Altyazı" alt menüsüne eklenen Boyut/Renk/Konum satırları — her zaman GÜNCEL `this.i18n`'i okur (dil sonradan değişse bile). */
-    private buildCaptionAppearance(): SettingsCaptionAppearance {
-        const sizes: CaptionFontSize[] = ['small', 'normal', 'large'];
-        const buildColorOptions = (
-            presets: readonly string[],
-            get: () => string,
-            set: (value: string) => void,
-            label: string
-        ): SettingsColorOption[] =>
-            presets.map((value, i) => ({
-                value,
-                active: get() === value,
-                ariaLabel: `${label} ${i + 1}`,
-                onSelect: () => set(value),
-            }));
-        return {
-            sizeLabel: this.i18n.captionSize,
-            getSizeOptions: () =>
-                sizes.map((size) => ({
-                    label:
-                        size === 'small'
-                            ? this.i18n.captionSizeSmall
-                            : size === 'large'
-                              ? this.i18n.captionSizeLarge
-                              : this.i18n.captionSizeNormal,
-                    active: this.captionRenderer.getFontSize() === size,
-                    onSelect: () => this.captionRenderer.setFontSize(size),
-                })),
-            bgColorLabel: this.i18n.captionBgColor,
-            getBgColorOptions: () =>
-                buildColorOptions(
-                    CaptionRenderer.BG_COLOR_PRESETS,
-                    () => this.captionRenderer.getBgColor(),
-                    (v) => this.captionRenderer.setBgColor(v),
-                    this.i18n.captionBgColor
-                ),
-            textColorLabel: this.i18n.captionTextColor,
-            getTextColorOptions: () =>
-                buildColorOptions(
-                    CaptionRenderer.TEXT_COLOR_PRESETS,
-                    () => this.captionRenderer.getTextColor(),
-                    (v) => this.captionRenderer.setTextColor(v),
-                    this.i18n.captionTextColor
-                ),
-            resetPositionLabel: this.i18n.captionResetPosition,
-            onResetPosition: () => this.captionRenderer.resetPosition(),
-        };
-    }
 
     /** Playlist panelinin monte edileceği, .video-area'nın ALTINDAKİ (shadow root içi) kapsayıcı — ilk ihtiyaçta oluşturulur. */
     private panelContainer: HTMLDivElement | null = null;
@@ -2566,13 +2362,6 @@ export class HopePlayerElement extends ElementBase {
         if (target !== null && this.videoEl.duration === Infinity) this.videoEl.currentTime = target;
     }
 
-    /** Altyazı seçimi değişince hp:subtitlechange (aynı seçim tekrar gelirse olay yok). */
-    private emitSubtitle(label: string | null, srclang?: string): void {
-        if (label === this.lastSubtitle) return;
-        this.lastSubtitle = label;
-        this.dispatchEvent(new CustomEvent('hp:subtitlechange', { detail: { label, srclang: label ? srclang || undefined : undefined } }));
-    }
-
     /** `from`'dan itibaren tarayıcının oynatabileceği ilk grup (oynatamadıkları atlanır); hiçbiri yoksa -1 (from 0'sa 0 — yine de dene). */
     private firstPlayableGroup(from = 0): number {
         for (let i = from; i < this.sourceGroups.length; i++) {
@@ -2744,10 +2533,9 @@ export class HopePlayerElement extends ElementBase {
         this.syncHostLabel();
         this.controlBar.refreshLabels();
         // Menüye yazılmış "Kapalı" / "Otomatik" yeni dilde yeniden yazılsın (dil dosyası sonradan inebilir).
-        if (this.selectCaption) this.rebuildCaptions(this.activeCaptionLabel);
+        this.captions.refreshLabels();
         if (this.hlsQualitiesShown) this.onHlsLevelsChanged(this.lastHlsLevels, this.lastHlsActive);
         this.captionRenderer.refreshLabels(this.i18n);
-        if (this.captionTrackActive) this.controlBar.settingsMenu.setCaptionAppearance(this.buildCaptionAppearance());
         this.errorScreen.refreshLabels();
         this.playlistRunner?.refreshLabels();
         this.hopeStory?.refreshLabels();
@@ -2893,22 +2681,6 @@ export class HopePlayerElement extends ElementBase {
         void this.loadAnnouncements().then((a) => a?.say(this.i18n.srSeeked(durationText(time, this.i18n.lang)), 200));
     }
 
-    /**
-     * iPhone native tam ekranında bizim altyazı katmanımız görünmez — seçili izi 'showing' yapıp iOS'un çizmesine bırakırız.
-     */
-    private showCaptionsNatively(): void {
-        for (const { track } of this.subtitleTracks) if (track.mode === 'hidden') track.mode = 'showing';
-    }
-
-    /**
-     * Native tam ekrandan dönüş: iOS menüsünde seçilen iz 'showing' kalır ve kendi katmanımızla çift altyazı çizilir.
-     * Seçimi bizim tarafa aktarıp izi tekrar 'hidden' yaparız (hiçbiri showing değilse kullanıcı kapatmıştır).
-     */
-    private syncCaptionsFromNative(): void {
-        if (!this.selectCaption) return;
-        const showing = this.subtitleTracks.find(({ track }) => track.mode === 'showing');
-        this.selectCaption(showing?.label ?? null);
-    }
 
     // ── Oynatma durumuna göre merkez buton + otomatik gizlenme ──
 

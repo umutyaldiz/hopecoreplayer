@@ -79,7 +79,6 @@ test('Fullscreen API reddederse sayfa içi tam ekran; destroy kapatır', async (
     t.fs.destroy();
     assert.equal(t.fs.active, false);
     assert.equal(t.host.hasAttribute('data-hp-fullscreen'), false);
-    // Not: çıkışta mod 'native' bildiriliyor (eski davranış; çıkış fonksiyonu önce temizleniyor).
-    assert.deepEqual(t.log.filter((x) => x.startsWith('enter:') || x.startsWith('exit:')), ['enter:browser', 'exit:native']);
+    assert.deepEqual(t.log.filter((x) => x.startsWith('enter:') || x.startsWith('exit:')), ['enter:browser', 'exit:browser']);
     t.ac.abort();
 });

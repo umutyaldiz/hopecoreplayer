@@ -18,9 +18,13 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 - **Faster start with several players on a page, especially in Safari** — the player's stylesheet is parsed once and shared by every player on the page instead of being copied into each one. With 40 players Safari / iOS sets them up in about 17 ms instead of about 195 ms; Chrome and Firefox were already caching it. Plugin styles still apply after the main stylesheet, and the Document Picture-in-Picture window still gets its own copy. Older browsers without shared stylesheets keep the previous behaviour.
 
+### Fixed
+
+- **`hp:fullscreen` exit reports the right mode** — leaving the in-page fullscreen (`fullscreenMode: 'browser'`) sent `mode: 'native'`; it now sends `'browser'`, the same as on entry.
+
 ### Internal
 
-- The logic that shows and hides the controls (auto-hide, plugins blocking the controls, open panels, cursor hiding) moved out of the main player file into its own module, and so did tap / click handling, the big center play button and fullscreen (including the iPhone video fullscreen, the in-page fallback and the landscape lock) — backed by a small shared state store with unit tests; no behaviour change.
+- The logic that shows and hides the controls (auto-hide, plugins blocking the controls, open panels, cursor hiding) moved out of the main player file into its own module, and so did tap / click handling, the big center play button and fullscreen (including the iPhone video fullscreen, the in-page fallback and the landscape lock) and captions (track list, selection, the CC button, stream and native tracks, the iPhone fullscreen hand-over) — backed by a small shared state store with unit tests; no behaviour change.
 - Unused code removed (a few fields that were only ever written, an old skip-segments helper, unused re-exports); no behaviour change.
 - New checks in CI: lint (Biome), unused files / exports / dependencies (knip), package structure (publint + arethetypeswrong) — the last one also runs before every npm release. The size report also shows the brotli size (what most CDNs serve).
 
