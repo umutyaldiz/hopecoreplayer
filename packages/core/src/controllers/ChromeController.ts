@@ -5,7 +5,8 @@ export interface ChromeContext {
     chromeEl: HTMLElement;
     videoArea: HTMLElement;
     video: HTMLVideoElement;
-    centerPlayButton: HTMLElement;
+    /** Orta oynat butonunu göster / gizle. */
+    setCenterPlay(shown: boolean): void;
     store: PlayerStore;
     audioMode(): boolean;
     settingsOpen(): boolean;
@@ -137,8 +138,7 @@ export class ChromeController {
         if (adStart) ctx.onAdPhase();
         this.updateMiniProgress();
         if (this.hideTimer) clearTimeout(this.hideTimer);
-        ctx.centerPlayButton.style.opacity = '0';
-        ctx.centerPlayButton.style.pointerEvents = 'none';
+        ctx.setCenterPlay(false);
         if (this.fullyHidden) {
             this.setVisible(false);
             ctx.chromeEl.style.pointerEvents = 'none';
@@ -172,8 +172,7 @@ export class ChromeController {
 
         ctx.chromeEl.style.pointerEvents = '';
         if (ctx.video.paused) {
-            ctx.centerPlayButton.style.opacity = '1';
-            ctx.centerPlayButton.style.pointerEvents = 'auto';
+            ctx.setCenterPlay(true);
             this.show();
         } else {
             this.scheduleAutoHide();

@@ -31,11 +31,12 @@ import type { StatsPanel } from './plugins/stats';
 import type { DebugPanel } from './plugins/debug';
 import { ErrorLog } from './debug/ErrorLog';
 import type { SettingsCaptionAppearance, SettingsColorOption } from './controls/SettingsMenu';
-import { createIcon } from './icons/Icon';
-import { haptic, replayAnim } from './utils/anim';
+import { haptic } from './utils/anim';
 import { injectIconFont } from './icons/injectIconFont';
 import { adoptRootStyle } from './utils/plugin-style';
 import { ChromeController } from './controllers/ChromeController';
+import { CenterPlay } from './controllers/CenterPlay';
+import { TapController } from './controllers/TapController';
 import { createPlayerStore, type PlayerStore } from './state/playerState';
 import type { AdsController } from './plugins/ads';
 import type { GestureControls } from './plugins/gesture';
@@ -90,7 +91,6 @@ const DEFAULT_AUTO_HIDE_DELAY_MS = 1200;
 /** options.cursorHideDelayMs verilmezse — fare bu kadar kıpırdamazsa imleç gizlenir. */
 const DEFAULT_CURSOR_HIDE_DELAY_MS = 5000;
 /** Basış ile kalkış arasındaki imleç/parmak hareketi bu eşiği aşarsa "tık" değil sürükleme sayılır — toggle tetiklenmez. */
-const TAP_MAX_MOVE_PX = 10;
 /** options.skipButtons'ta süre verilmezse. */
 const DEFAULT_SKIP_SECONDS = 10;
 /** options.keyboardSeekStep verilmezse ←/→ ve J/L ile sarma süresi (sn). */
@@ -149,9 +149,9 @@ export class HopePlayerElement extends ElementBase {
     private lastSubtitle: string | null = null;
     private readonly adLayerEl: HTMLDivElement;
     private readonly chromeEl: HTMLDivElement;
-    private readonly centerPlayButton: HTMLButtonElement;
-    /** Oynatınca ortada beliren ikon (`.hp-flash`). */
-    private readonly flashEl: HTMLDivElement;
+    private readonly centerPlay: CenterPlay;
+    /** Dokunuş / tık (bkz. controllers/TapController). */
+    private readonly tap: TapController;
     private lastUserInputAt = -Infinity;
     /** Son 1 sn içinde izleyici bir şeye bastı mı (bildirim animasyonları otomatik oynatmada çıkmasın). */
     private recentUserInput(): boolean {
@@ -196,15 +196,8 @@ export class HopePlayerElement extends ElementBase {
     private debugEnabled = false;
     /** Player'ın tüm hataları (medya, yayın, reklam, altyazı) — her zaman tutulur; bkz. `errorLog`. */
     private readonly log = new ErrorLog();
-    /** Son basılan işaretçi türü — sağ tık menüsü yalnızca fareyle (dokunmatikte uzun basma gesture'a ait). */
-    private lastPointerType = 'mouse';
     /** options.tapGestures kuruluysa (plugins/tap-gestures). */
     private tapGestures: TapGestures | null = null;
-    /** Dokunmadan sonra tarayıcının ürettiği uyumluluk mouse olayları ikinci bir dokunuş sayılmasın. */
-    private lastTouchEndAt = 0;
-    /** Video alanı boyutu değişince merkez play butonunun yerini yeniden hesaplar. */
-    private centerPlayObserver: ResizeObserver | null = null;
-    private tapToPlay: 'auto' | boolean = 'auto';
     private adsController: AdsController | null = null;
     private gestureControls: GestureControls | null = null;
     private loopSection: LoopSection | null = null;
@@ -342,9 +335,6 @@ export class HopePlayerElement extends ElementBase {
     /** Son uygulanan options.showRemainingTime — bkz. applyOptions. */
     private appliedShowRemaining: boolean | undefined;
     private autoHideDelayMs = DEFAULT_AUTO_HIDE_DELAY_MS;
-    private tapCandidate = false;
-    private tapStartX = 0;
-    private tapStartY = 0;
     /** Tüm UI'ın paylaştığı tek, mutable sözlük — dil değişince referans değil alanlar güncellenir. */
     private readonly i18n: HopeLocaleStrings = createLocaleStrings('tr');
     /** IMA SDK'nın kendi ad-UI dili (skip butonu/sayaç metni) de aynı dili takip etsin diye — bkz. plugins/ads/AdsController. */
@@ -394,52 +384,20 @@ export class HopePlayerElement extends ElementBase {
         // Chrome'un (z-20) üstünde — merkez play butonu ve kontroller hata ekranına binmesin.
         this.videoArea.appendChild(this.errorScreen.el);
 
-        this.centerPlayButton = document.createElement('button');
-        this.centerPlayButton.type = 'button';
-        this.centerPlayButton.setAttribute('part', 'center-play-button');
-        this.centerPlayButton.setAttribute('aria-label', this.i18n.play);
-        // Tıklama alanı tüm video alanı; görsel olarak yalnızca ortadaki yuvarlak buton.
-        this.centerPlayButton.className =
-            'hp-center-play hp:absolute hp:inset-0 hp:flex hp:items-center hp:justify-center hp:bg-transparent hp:border-0 hp:cursor-pointer hp:text-on-surface hp:transition-opacity';
-        const centerChip = document.createElement('span');
-        centerChip.className = 'hp-chip hp:flex hp:items-center hp:justify-center hp:w-16 hp:h-16';
-        // .hp-chip'in kendi --hp-chip-radius'u rounded-full utility'sini ezer
-        // (bkz. VolumePanel'deki aynı not) — tam daire için inline override.
-        centerChip.style.borderRadius = '9999px';
-        centerChip.appendChild(createIcon('play', 'hp:text-2xl'));
-        this.centerPlayButton.appendChild(centerChip);
-        this.centerPlayButton.addEventListener('click', (e) => {
-            const play = (): void => {
-                if (this.videoEl.paused) void this.videoEl.play();
-            };
-            const pointer = this.lastPointerType === 'pen' ? 'pen' : this.lastPointerType === 'touch' ? 'touch' : null;
-            // Duraklatılmışken bu buton tüm alanı kaplar; yuvarlak butonun DIŞINA dokunmak "videoya dokunmak" sayılır.
-            const onChip = e.composedPath().includes(centerChip);
-            const single = onChip ? play : (): void => this.onBackgroundTap(pointer ?? 'mouse', play);
-            // Dokunuşlar çift dokunma hareketlerinden (tapGestures) geçsin.
-            if (pointer && this.tapGestures?.handleTap(e.clientX, pointer, single)) return;
-            single();
+        this.centerPlay = new CenterPlay({
+            videoArea: this.videoArea,
+            label: this.i18n.play,
+            onClick: (e, onChip) => this.tap.centerClick(e, onChip),
+            seekBar: () => this.controlBar.seekBar.el,
+            bottomRow: () => this.controlBar.bottomRow,
+            topBar: () => this.controlBar.topEl,
         });
-        this.videoArea.appendChild(this.centerPlayButton);
-        // İzleyici oynatınca ortada büyüyüp sönen oynat ikonu (duraklatınca ortadaki buton zaten "pop" ile gelir).
-        this.flashEl = document.createElement('div');
-        this.flashEl.className = 'hp-flash';
-        this.flashEl.setAttribute('part', 'play-flash');
-        this.flashEl.setAttribute('aria-hidden', 'true');
-        const flashChip = document.createElement('span');
-        flashChip.className = 'hp-chip';
-        flashChip.appendChild(createIcon('play'));
-        this.flashEl.appendChild(flashChip);
-        this.videoArea.appendChild(this.flashEl);
         // Bildirim yalnızca izleyicinin hareketiyle (otomatik oynatmada değil).
         const markInput = (): void => {
             this.lastUserInputAt = performance.now();
         };
         this.addEventListener('pointerdown', markInput, true);
         this.addEventListener('keydown', markInput, true);
-        // Kompakt düzen ControlBar'ın kendi ResizeObserver'ında değişiyor — bir kare sonra ölç.
-        this.centerPlayObserver = new ResizeObserver(() => requestAnimationFrame(() => this.layoutCenterPlay()));
-        this.centerPlayObserver.observe(this.videoArea);
 
         this.chromeEl = document.createElement('div');
         // pointer-events-none: tüm video alanını kaplıyor; açık olsaydı alttaki video/reklam tıklamalarını yutardı.
@@ -450,11 +408,11 @@ export class HopePlayerElement extends ElementBase {
             chromeEl: this.chromeEl,
             videoArea: this.videoArea,
             video: this.videoEl,
-            centerPlayButton: this.centerPlayButton,
+            setCenterPlay: (shown) => this.centerPlay.setShown(shown),
             store: this.store,
             audioMode: () => this.audioMode,
             settingsOpen: () => this.controlBar.settingsMenu.isOpen,
-            pointerType: () => this.lastPointerType,
+            pointerType: () => this.tap.pointerType,
             autoHideDelayMs: () => this.autoHideDelayMs,
             cursorHideDelayMs: () => this.cursorHideDelayMs,
             // captionRenderer / controlBar constructor'da chrome'dan SONRA kuruluyor — o ana kadarki çağrılar için güvenli.
@@ -466,6 +424,14 @@ export class HopePlayerElement extends ElementBase {
             setMiniProgress: (visible) => this.miniProgress?.setVisible(visible),
             setAdMode: (reduced) => this.controlBar.setAdMode(reduced),
             onAdPhase: () => this.onAdPhase(),
+        });
+        this.tap = new TapController({
+            video: this.videoEl,
+            chrome: this.chrome,
+            tapGestures: () => this.tapGestures,
+            isHolding: () => !!this.gestureControls?.isCurrentlyHolding(),
+            compact: () => this.videoArea.hasAttribute('data-compact'),
+            fullscreen: () => this.isFullscreenActive(),
         });
 
         this.sourceManager = new SourceManager(this.videoEl, {
@@ -574,8 +540,8 @@ export class HopePlayerElement extends ElementBase {
         this.syncShortcuts();
         this.controlBar.onCaptionsToggle = () => void this.toggleCaptions();
         // Üst çubuk / buton satırı sonradan dolabiliyor (kompakta geçiş, dil dosyası) — onlar değişince de yeniden ölç.
-        this.centerPlayObserver.observe(this.controlBar.topEl);
-        this.centerPlayObserver.observe(this.controlBar.bottomRow);
+        this.centerPlay.observe(this.controlBar.topEl);
+        this.centerPlay.observe(this.controlBar.bottomRow);
         this.controlBar.seekBar.onKeyboardSeek = (delta) => this.seekFeedback.show(delta);
 
         // 'boot': gerçek `.options` (ör. countdownScreen) gelene kadar chrome
@@ -624,7 +590,7 @@ export class HopePlayerElement extends ElementBase {
         this.videoEl.addEventListener('webkitbeginfullscreen', this.onFullscreenChange, { signal });
         this.videoEl.addEventListener('webkitendfullscreen', this.onFullscreenChange, { signal });
         this.addEventListener('contextmenu', this.onContextMenu, { signal });
-        this.addEventListener('pointerdown', this.onPointerTypeTrack, { capture: true, signal });
+        this.addEventListener('pointerdown', this.tap.onPointerType, { capture: true, signal });
         // Safari native HLS manifest altyazılarını kendisi textTracks'e ekler — menüye bunları da al.
         this.videoEl.textTracks.addEventListener('addtrack', this.onNativeTextTracksChanged, { signal });
         this.videoEl.textTracks.addEventListener('removetrack', this.onNativeTextTracksChanged, { signal });
@@ -641,12 +607,7 @@ export class HopePlayerElement extends ElementBase {
         });
 
         // "Ekrana dokun → oynat/duraklat": doğrudan videoEl'e bağlı, kontrol çubuğu tıklamaları tetiklemez.
-        this.videoEl.addEventListener('mousedown', this.onVideoPressStart, { signal });
-        this.videoEl.addEventListener('mouseup', this.onVideoPressEnd, { signal });
-        this.videoEl.addEventListener('mouseleave', this.onVideoPressCancel, { signal });
-        this.videoEl.addEventListener('touchstart', this.onVideoPressStart, { passive: true, signal });
-        this.videoEl.addEventListener('touchend', this.onVideoPressEnd, { signal });
-        this.videoEl.addEventListener('touchcancel', this.onVideoPressCancel, { signal });
+        this.tap.attach(signal);
         // iOS Safari :active basma geri bildirimini yalnızca touchstart dinleyicisi varsa uygular.
         this.videoArea.addEventListener('touchstart', noop, { passive: true });
 
@@ -664,7 +625,7 @@ export class HopePlayerElement extends ElementBase {
         this.announcements?.destroy();
         this.announcements = null;
         this.announcing = null;
-        this.centerPlayObserver?.disconnect();
+        this.centerPlay.disconnect();
         this.chrome.showCursor();
         this.miniProgress?.destroy();
         this.miniProgress = null;
@@ -992,14 +953,10 @@ export class HopePlayerElement extends ElementBase {
         this.statsPanel.toggle(force);
     }
 
-    private readonly onPointerTypeTrack = (e: PointerEvent): void => {
-        this.lastPointerType = e.pointerType;
-    };
-
     /** Sağ tık: tarayıcı menüsü yerine player adı + sürüm (options.contextMenu). */
     private readonly onContextMenu = (e: MouseEvent): void => {
         const config = this.contextMenuConfig;
-        if (!config || this.lastPointerType !== 'mouse') return;
+        if (!config || this.tap.pointerType !== 'mouse') return;
         e.preventDefault();
         this.contextMenu.show(e.clientX, e.clientY, [
             { label: 'HopeCorePlayer', meta: `v${HOPE_PLAYER_VERSION}` },
@@ -1202,7 +1159,7 @@ export class HopePlayerElement extends ElementBase {
         this.videoEl.playsInline = true;
         this.videoEl.setAttribute('webkit-playsinline', '');
         this.autoHideDelayMs = options.autoHideDelayMs ?? DEFAULT_AUTO_HIDE_DELAY_MS;
-        this.tapToPlay = options.tapToPlay ?? 'auto';
+        this.tap.tapToPlay = options.tapToPlay ?? 'auto';
         this.cursorHideDelayMs = options.cursorHideDelayMs === false ? null : (options.cursorHideDelayMs ?? DEFAULT_CURSOR_HIDE_DELAY_MS);
         if (this.cursorHideDelayMs === null) this.chrome.showCursor();
         this.controlBar.settingsMenu.setQualityBadgeEnabled(options.qualityBadge !== false);
@@ -1451,7 +1408,7 @@ export class HopePlayerElement extends ElementBase {
                     videoEl: this.videoEl,
                     hostEl: this,
                     videoAreaEl: this.videoArea,
-                    playerBodyEls: [this.root.querySelector<HTMLDivElement>('.media-layer')!, this.chromeEl, this.centerPlayButton],
+                    playerBodyEls: [this.root.querySelector<HTMLDivElement>('.media-layer')!, this.chromeEl, this.centerPlay.el],
                     loadSource: (src, type) => this.sourceManager.load(src, type),
                     setPoster: (url) => {
                         this.videoEl.poster = url;
@@ -2839,7 +2796,7 @@ export class HopePlayerElement extends ElementBase {
     /** Dil değişince (ya da dil dosyası inince) tüm görünür metinler + yazı yönü. */
     private refreshAllLabels(): void {
         this.root.querySelector('.hp-root')?.setAttribute('dir', isRtl(this.i18n.lang) ? 'rtl' : 'ltr');
-        this.centerPlayButton.setAttribute('aria-label', this.i18n.play);
+        this.centerPlay.setLabel(this.i18n.play);
         this.syncHostLabel();
         this.controlBar.refreshLabels();
         // Menüye yazılmış "Kapalı" / "Otomatik" yeni dilde yeniden yazılsın (dil dosyası sonradan inebilir).
@@ -3054,10 +3011,9 @@ export class HopePlayerElement extends ElementBase {
         // Oynat'a tıklayıp fareyi kıpırdatmayan kullanıcı için de imleç sayacı başlasın.
         if (this.matches(':hover')) this.chrome.scheduleCursorHide();
         if (!this.chrome.blocked) {
-            this.centerPlayButton.style.opacity = '0';
-            this.centerPlayButton.style.pointerEvents = 'none';
+            this.centerPlay.setShown(false);
             this.chrome.scheduleAutoHide();
-            if (this.recentUserInput()) replayAnim(this.flashEl);
+            if (this.recentUserInput()) this.centerPlay.flash();
         }
         this.dispatchEvent(new CustomEvent('hp:play'));
     };
@@ -3069,9 +3025,7 @@ export class HopePlayerElement extends ElementBase {
         this.chrome.cancelAutoHide();
         this.chrome.showCursor();
         if (!this.chrome.blocked) {
-            this.centerPlayButton.style.opacity = '1';
-            this.centerPlayButton.style.pointerEvents = 'auto';
-            if (this.recentUserInput()) replayAnim(this.centerPlayButton);
+            this.centerPlay.setShown(true, this.recentUserInput());
             this.chrome.show();
         }
         this.dispatchEvent(new CustomEvent('hp:pause'));
@@ -3095,108 +3049,6 @@ export class HopePlayerElement extends ElementBase {
         this.focus({ preventScroll: true });
         // AdDisplayContainer.initialize() bir kullanıcı jestinde çağrılmalı (IMA) — player'a ilk dokunuşta.
         this.adsController?.initializeDisplayContainerOnce();
-    };
-
-    private readonly onVideoPressStart = (e: MouseEvent | TouchEvent): void => {
-        // İki parmak (yakınlaştırma) dokunuş sayılmaz.
-        if ('touches' in e && e.touches.length > 1) {
-            this.tapCandidate = false;
-            return;
-        }
-        this.tapCandidate = true;
-        const point = 'touches' in e ? e.touches[0] : e;
-        if (!point) return;
-        this.tapStartX = point.clientX;
-        this.tapStartY = point.clientY;
-    };
-
-    private readonly onVideoPressEnd = (e: MouseEvent | TouchEvent): void => {
-        if (!this.tapCandidate) return;
-        this.tapCandidate = false;
-        if (this.chrome.blocked) return;
-        if (this.gestureControls?.isCurrentlyHolding()) return;
-
-        const isTouch = 'changedTouches' in e;
-        // Dokunmadan hemen sonra gelen uyumluluk mouse olayları — dokunuş zaten işlendi.
-        if (!isTouch && Date.now() - this.lastTouchEndAt < 800) return;
-        if (isTouch) this.lastTouchEndAt = Date.now();
-        const point = isTouch ? e.changedTouches[0] : e;
-        if (point) {
-            const moved = Math.hypot(point.clientX - this.tapStartX, point.clientY - this.tapStartY);
-            if (moved > TAP_MAX_MOVE_PX) {
-                // Dokunuş değil kaydırma — dokunmatikte kontrolleri göster (pointermove artık açmıyor).
-                if (isTouch && !this.chrome.blocked) this.chrome.scheduleAutoHide();
-                return;
-            }
-        }
-        const pointer = isTouch ? 'touch' : (this.lastPointerType as 'mouse' | 'pen');
-        const singleTap = (): void =>
-            this.onBackgroundTap(pointer, () => {
-                if (this.videoEl.paused) void this.videoEl.play().catch(() => {});
-                else this.videoEl.pause();
-            });
-        // Bu bölgede çift dokunma hareketi varsa tek dokunuş, ikinci dokunuş gelmezse uygulanır.
-        if (point && this.tapGestures?.handleTap(point.clientX, pointer === 'pen' ? 'pen' : pointer, singleTap)) return;
-        singleTap();
-    };
-
-    /**
-     * Dar player'da kontrol çubuğu (alt satır + seek bar) yüksekliğin yarısını kaplıyor ve seek bar ortadaki play
-     * butonunun içinden geçiyordu — butonun ortasına dokunmak videoyu sarıyordu. Buton seek bar'ın üstündeki boş
-     * alanın ortasına alınır, sığmazsa küçülür (en az 40px).
-     */
-    private layoutCenterPlay(): void {
-        const area = this.videoArea;
-        const areaRect = area.getBoundingClientRect();
-        const seekRect = this.controlBar.seekBar.el.getBoundingClientRect();
-        const reset = (): void => {
-            area.removeAttribute('data-center-play-shifted');
-            area.style.removeProperty('--hp-center-play-size');
-            area.style.removeProperty('--hp-center-play-shift');
-            area.style.removeProperty('--hp-center-play-shift-x');
-        };
-        if (!areaRect.height || !seekRect.height || !area.hasAttribute('data-compact')) return reset();
-        const fullSize = 64;
-        // Kompaktta seek bar en altta — boş alanın sınırı buton satırı.
-        const freeBottom = this.controlBar.bottomRow.getBoundingClientRect().top - areaRect.top - 8;
-        // Ortada zaten sığıyorsa dokunma.
-        if (areaRect.height / 2 + fullSize / 2 <= freeBottom) return reset();
-        const size = Math.max(40, Math.min(56, freeBottom - 12));
-        // Seek bar'ın hemen üstü — görsel merkeze olabildiğince yakın (en tepeye yapışmasın).
-        const centerY = Math.max(size / 2 + 6, freeBottom - size / 2);
-        const shift = Math.round(centerY - areaRect.height / 2);
-        // En dar ekranda (≈320px) buton üst bara (ayarlar/PiP) değebiliyor — o zaman üst barın soluna kaydır.
-        let shiftX = 0;
-        const top = this.controlBar.topEl.getBoundingClientRect();
-        if (top.width > 0 && centerY - size / 2 < top.bottom - areaRect.top) {
-            const maxCenterX = top.left - areaRect.left - 8 - size / 2;
-            if (areaRect.width / 2 > maxCenterX) shiftX = Math.round(Math.max(size / 2 + 8, maxCenterX) - areaRect.width / 2);
-        }
-        area.setAttribute('data-center-play-shifted', '');
-        area.style.setProperty('--hp-center-play-shift-x', `${shiftX}px`);
-        area.style.setProperty('--hp-center-play-size', `${size}px`);
-        area.style.setProperty('--hp-center-play-shift', `${shift}px`);
-    }
-
-    /** Dar player'da dokunmatikte oynat/duraklat yerine kontrolleri göster/gizle (options.tapToPlay). */
-    private tapTogglesPlay(pointer: string): boolean {
-        if (this.tapToPlay !== 'auto') return this.tapToPlay;
-        if (pointer === 'mouse') return true;
-        return !this.videoArea.hasAttribute('data-compact') || this.isFullscreenActive();
-    }
-
-    /** Videonun boş alanına tek dokunuş/tık: ya `togglePlay` ya da (dar player'da) kontrolleri aç/kapa. */
-    private onBackgroundTap(pointer: string, togglePlay: () => void): void {
-        if (this.tapTogglesPlay(pointer)) {
-            togglePlay();
-            return;
-        }
-        // YouTube mobil gibi: kontroller açık ve video oynuyorsa gizle, değilse göster (gizleme sayacıyla).
-        this.chrome.toggleFromTap();
-    }
-
-    private readonly onVideoPressCancel = (): void => {
-        this.tapCandidate = false;
     };
 
     /**
@@ -3334,8 +3186,7 @@ export class HopePlayerElement extends ElementBase {
         if (this.chrome.blocked) return;
         // Bekleme sırasında merkez "oynat" butonu görünmesin (video teknik olarak duraklatılmış durumda).
         const showCenter = !waiting && this.videoEl.paused;
-        this.centerPlayButton.style.opacity = showCenter ? '1' : '0';
-        this.centerPlayButton.style.pointerEvents = showCenter ? 'auto' : 'none';
+        this.centerPlay.setShown(showCenter);
     }
 
     /** Preroll beklenirken basılan oynat/duraklat (buton, Space/K) beklemeyi iptal eder. */
