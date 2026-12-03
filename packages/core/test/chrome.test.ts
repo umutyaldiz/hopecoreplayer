@@ -44,18 +44,17 @@ function setup(delay = 20) {
     const host = document.createElement('div');
     const chromeEl = document.createElement('div');
     const videoArea = document.createElement('div');
-    const centerPlayButton = document.createElement('button');
     const { v } = fakeVideo({ paused: false });
     const store = createPlayerStore();
     const events: boolean[] = [];
     host.addEventListener('hp:controls', (e) => events.push((e as CustomEvent<{ visible: boolean }>).detail.visible));
-    const state = { audio: false, settings: false, mini: null as boolean | null, adMode: false };
+    const state = { audio: false, settings: false, mini: null as boolean | null, adMode: false, center: true };
     const chrome = new ChromeController({
         host,
         chromeEl,
         videoArea,
         video: v,
-        centerPlayButton,
+        setCenterPlay: (x) => (state.center = x),
         store,
         audioMode: () => state.audio,
         settingsOpen: () => state.settings,
@@ -67,7 +66,7 @@ function setup(delay = 20) {
         setAdMode: (r) => (state.adMode = r),
         onAdPhase: () => {},
     });
-    return { chrome, chromeEl, videoArea, centerPlayButton, v, store, events, state };
+    return { chrome, chromeEl, videoArea, v, store, events, state };
 }
 
 test('oynarken gecikmeyle gizlenir; olay ve öznitelik bir kez', async () => {
@@ -101,6 +100,7 @@ test('engelleme: hidden baskın, reklam azaltılmış; kalkınca duruma göre a�
     const t = setup();
     t.chrome.block('ads', 'reduced');
     assert.equal(t.chrome.adBlocking, true);
+    assert.equal(t.state.center, false);
     assert.equal(t.state.adMode, true);
     assert.equal(t.chrome.visible, true);
     t.chrome.block('geo', 'hidden');

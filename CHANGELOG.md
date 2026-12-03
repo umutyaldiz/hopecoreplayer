@@ -20,7 +20,7 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ### Internal
 
-- The logic that shows and hides the controls (auto-hide, plugins blocking the controls, open panels, cursor hiding) moved out of the main player file into its own module, backed by a small shared state store with unit tests; no behaviour change.
+- The logic that shows and hides the controls (auto-hide, plugins blocking the controls, open panels, cursor hiding) moved out of the main player file into its own module, and so did tap / click handling and the big center play button — backed by a small shared state store with unit tests; no behaviour change.
 - Unused code removed (a few fields that were only ever written, an old skip-segments helper, unused re-exports); no behaviour change.
 - New checks in CI: lint (Biome), unused files / exports / dependencies (knip), package structure (publint + arethetypeswrong) — the last one also runs before every npm release. The size report also shows the brotli size (what most CDNs serve).
 
