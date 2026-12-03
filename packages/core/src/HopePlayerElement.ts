@@ -35,6 +35,8 @@ import { createIcon } from './icons/Icon';
 import { haptic, replayAnim } from './utils/anim';
 import { injectIconFont } from './icons/injectIconFont';
 import { adoptRootStyle } from './utils/plugin-style';
+import { ChromeController } from './controllers/ChromeController';
+import { createPlayerStore, type PlayerStore } from './state/playerState';
 import type { AdsController } from './plugins/ads';
 import type { GestureControls } from './plugins/gesture';
 import type { LoopSection } from './plugins/loop-section';
@@ -85,7 +87,6 @@ const noop = (): void => {};
 /** options.autoHideDelayMs verilmezse kullanılan varsayılan. */
 const DEFAULT_AUTO_HIDE_DELAY_MS = 1200;
 /** Dokunmayla açılan kontroller en az bu kadar (ms) açık kalır — fare süresi (1,2 sn) parmak için çok kısa. */
-const TOUCH_AUTO_HIDE_DELAY_MS = 3000;
 /** options.cursorHideDelayMs verilmezse — fare bu kadar kıpırdamazsa imleç gizlenir. */
 const DEFAULT_CURSOR_HIDE_DELAY_MS = 5000;
 /** Basış ile kalkış arasındaki imleç/parmak hareketi bu eşiği aşarsa "tık" değil sürükleme sayılır — toggle tetiklenmez. */
@@ -159,7 +160,10 @@ export class HopePlayerElement extends ElementBase {
     private readonly captionRenderer: CaptionRenderer;
     /** options.miniProgress açıkken kurulur. */
     private miniProgress: MiniProgress | null = null;
-    private chromeVisible = true;
+    /** Paylaşılan durum (bkz. state/playerState). */
+    private readonly store: PlayerStore = createPlayerStore();
+    /** Kontrollerin görünürlüğü (bkz. controllers/ChromeController). */
+    private readonly chrome: ChromeController;
 
     private readonly sourceManager: SourceManager;
     private readonly controlBar: ControlBar;
@@ -173,8 +177,6 @@ export class HopePlayerElement extends ElementBase {
     private readonly prerollGate: PrerollGate;
     /** Ads plugin kurulumu sürüyor — erken başlatılan kurulum ile sonraki bekleme aynı promise'i paylaşır. */
     private adsInstall: Promise<void> | null = null;
-    /** Yükleme halkası açık (medya takıldı / preroll bekleniyor) — kontroller bu sırada otomatik gizlenmez. */
-    private loadingActive = false;
     private readonly errorScreen: ErrorScreen;
     /** İleri/geri sarmada sağda/solda beliren anlık bildirim. */
     private readonly seekFeedback: SeekFeedback;
@@ -333,12 +335,8 @@ export class HopePlayerElement extends ElementBase {
     private pluginApplyRun: Promise<void> | null = null;
     private pendingPluginOptions: HopePlayerOptions | null = null;
     private _options: HopePlayerOptions = {};
-    private hideTimer: ReturnType<typeof setTimeout> | null = null;
-    private cursorTimer: ReturnType<typeof setTimeout> | null = null;
     /** null = imleç hiç gizlenmez (options.cursorHideDelayMs: false). */
     private cursorHideDelayMs: number | null = DEFAULT_CURSOR_HIDE_DELAY_MS;
-    /** Fare kontrollerin (buton/seek bar) üzerinde mi — üzerindeyken otomatik gizlenmez; videonun üstünde hareketsizse gizlenir. */
-    private pointerOverControls = false;
     /** Kalite menüsünde şu an HLS seviyeleri mi var (kaynak değişince temizlemek için). */
     private hlsQualitiesShown = false;
     /** Son uygulanan options.showRemainingTime — bkz. applyOptions. */
@@ -447,6 +445,28 @@ export class HopePlayerElement extends ElementBase {
         // pointer-events-none: tüm video alanını kaplıyor; açık olsaydı alttaki video/reklam tıklamalarını yutardı.
         this.chromeEl.className = 'hp-chrome hp:absolute hp:inset-0 hp:z-20 hp:pointer-events-none';
         this.videoArea.appendChild(this.chromeEl);
+        this.chrome = new ChromeController({
+            host: this,
+            chromeEl: this.chromeEl,
+            videoArea: this.videoArea,
+            video: this.videoEl,
+            centerPlayButton: this.centerPlayButton,
+            store: this.store,
+            audioMode: () => this.audioMode,
+            settingsOpen: () => this.controlBar.settingsMenu.isOpen,
+            pointerType: () => this.lastPointerType,
+            autoHideDelayMs: () => this.autoHideDelayMs,
+            cursorHideDelayMs: () => this.cursorHideDelayMs,
+            // captionRenderer / controlBar constructor'da chrome'dan SONRA kuruluyor — o ana kadarki çağrılar için güvenli.
+            onVisibleChange: (visible) => {
+                this.captionRenderer?.setChromeVisible(visible);
+                // Gizli seek bar her karede çizilmez.
+                this.controlBar?.seekBar.setShown(visible);
+            },
+            setMiniProgress: (visible) => this.miniProgress?.setVisible(visible),
+            setAdMode: (reduced) => this.controlBar.setAdMode(reduced),
+            onAdPhase: () => this.onAdPhase(),
+        });
 
         this.sourceManager = new SourceManager(this.videoEl, {
             onChaptersUrl: (url) => {
@@ -497,7 +517,7 @@ export class HopePlayerElement extends ElementBase {
                 // adsController sonradan kurulur — closure'lar her çağrıda güncel this.adsController'ı okur.
                 isAdActive: () => this.isAdPlaying(),
                 interceptTogglePlay: () => this.cancelPrerollWait(),
-                onLoadingChange: (loading) => this.onLoadingChange(loading),
+                onLoadingChange: (loading) => this.chrome.setLoading(loading),
                 onTogglePip: () => this.toggleDocPip(),
                 adTogglePlay: () => this.adsController?.toggleAdPlayPause(),
                 adIsPaused: () => this.adsController?.isAdPaused() ?? true,
@@ -515,8 +535,8 @@ export class HopePlayerElement extends ElementBase {
         this.controlBar.seekBar.onScrubChange = (on) => {
             this.toggleAttribute('data-scrubbing', on);
             // Sürüklerken kontroller açık kalır; bitince (oynuyorsa) normal gizleme sayacı başlar.
-            if (on && this.hideTimer) clearTimeout(this.hideTimer);
-            else if (!on && !this.videoEl.paused && !this.isChromeBlocked) this.scheduleAutoHide();
+            if (on) this.chrome.cancelAutoHide();
+            else if (!on && !this.videoEl.paused && !this.chrome.blocked) this.chrome.scheduleAutoHide();
         };
         // Kompakt (küçük player) düzende sağ grubun taşındığı üst bar — chrome'la birlikte otomatik gizlenir.
         this.chromeEl.appendChild(this.controlBar.topEl);
@@ -595,8 +615,8 @@ export class HopePlayerElement extends ElementBase {
         this.videoEl.addEventListener('ended', this.onEnded, { signal });
         this.videoEl.addEventListener('ratechange', this.onRateChange, { signal });
         this.mediaEvents.attach();
-        this.addEventListener('pointermove', this.onPointerMove, { signal });
-        this.addEventListener('pointerleave', this.onPointerLeave, { signal });
+        this.addEventListener('pointermove', this.chrome.onPointerMove, { signal });
+        this.addEventListener('pointerleave', this.chrome.onPointerLeave, { signal });
         this.addEventListener('pointerdown', this.onPointerDownFocus, { signal });
         document.addEventListener('fullscreenchange', this.onFullscreenChange, { signal });
         document.addEventListener('webkitfullscreenchange', this.onFullscreenChange, { signal });
@@ -610,8 +630,8 @@ export class HopePlayerElement extends ElementBase {
         this.videoEl.textTracks.addEventListener('removetrack', this.onNativeTextTracksChanged, { signal });
         // Ayarlar menüsü açıkken kontroller gizlenmesin (mobilde menü de onlarla kayboluyordu).
         this.controlBar.settingsMenu.onOpenChange = (open) => {
-            if (open && this.hideTimer) clearTimeout(this.hideTimer);
-            if (!open) this.scheduleAutoHide();
+            if (open) this.chrome.cancelAutoHide();
+            if (!open) this.chrome.scheduleAutoHide();
             this.tooltip.recheckOcclusion();
         };
         // Açık menüyle çakışan tooltip menünün "altında" kalır (gösterilmez).
@@ -645,7 +665,7 @@ export class HopePlayerElement extends ElementBase {
         this.announcements = null;
         this.announcing = null;
         this.centerPlayObserver?.disconnect();
-        this.showCursor();
+        this.chrome.showCursor();
         this.miniProgress?.destroy();
         this.miniProgress = null;
         this.connAbort?.abort();
@@ -733,7 +753,7 @@ export class HopePlayerElement extends ElementBase {
         this.liveWallClock?.destroy();
         this.daiController?.destroy();
         this.prerollGate.release(false);
-        if (this.hideTimer) clearTimeout(this.hideTimer);
+        this.chrome.cancelAutoHide();
         if (this.bootGraceTimer) clearTimeout(this.bootGraceTimer);
         // Tekrar sayfaya eklenirse seçenekler baştan uygulansın.
         this.lastSynced = null;
@@ -741,7 +761,7 @@ export class HopePlayerElement extends ElementBase {
 
     /** Reklam/consent-farkında plugin'lerin (gesture/sticky/in-view-autoplay) ortak sorgusu. */
     isAdPlaying(): boolean {
-        return this.chromeBlockers.has('ads');
+        return this.chrome.adBlocking;
     }
 
     attributeChangedCallback(): void {
@@ -1184,7 +1204,7 @@ export class HopePlayerElement extends ElementBase {
         this.autoHideDelayMs = options.autoHideDelayMs ?? DEFAULT_AUTO_HIDE_DELAY_MS;
         this.tapToPlay = options.tapToPlay ?? 'auto';
         this.cursorHideDelayMs = options.cursorHideDelayMs === false ? null : (options.cursorHideDelayMs ?? DEFAULT_CURSOR_HIDE_DELAY_MS);
-        if (this.cursorHideDelayMs === null) this.showCursor();
+        if (this.cursorHideDelayMs === null) this.chrome.showCursor();
         this.controlBar.settingsMenu.setQualityBadgeEnabled(options.qualityBadge !== false);
         // Eskiden okunmuyordu — menü hep varsayılan hızlarla kuruluyordu.
         this.controlBar.settingsMenu.setPlaybackRates(options.playbackRates ?? DEFAULT_PLAYBACK_RATES);
@@ -1200,7 +1220,7 @@ export class HopePlayerElement extends ElementBase {
         if (options.miniProgress && !this.miniProgress) {
             this.miniProgress = new MiniProgress(this.videoEl);
             this.videoArea.appendChild(this.miniProgress.el);
-            this.updateMiniProgress();
+            this.chrome.updateMiniProgress();
         } else if (!options.miniProgress && this.miniProgress) {
             this.miniProgress.destroy();
             this.miniProgress = null;
@@ -1588,7 +1608,7 @@ export class HopePlayerElement extends ElementBase {
         if (options.pauseAd?.adUnitPath && !this.pauseAd && getPrivacy().ads) {
             const { installPauseAd } = await import('./plugins/pause-ad');
             this.pauseAd = installPauseAd(
-                { videoEl: this.videoEl, hostEl: this, videoArea: this.videoArea, i18n: this.i18n, isBlocked: () => this.isChromeBlocked },
+                { videoEl: this.videoEl, hostEl: this, videoArea: this.videoArea, i18n: this.i18n, isBlocked: () => this.chrome.blocked },
                 options.pauseAd
             );
         }
@@ -1728,7 +1748,7 @@ export class HopePlayerElement extends ElementBase {
                 isAdPlaying: () => this.isAdPlaying(),
                 blockChrome: (key) => this.blockChrome(key),
                 unblockChrome: (key) => this.unblockChrome(key),
-                holdChrome: (key, hold) => this.holdChrome(key, hold),
+                holdChrome: (key, hold) => this.chrome.hold(key, hold),
                 log: (message) => this.log.add({ source: 'player', message }),
             });
         }
@@ -2486,7 +2506,7 @@ export class HopePlayerElement extends ElementBase {
                     overlayEl: this.videoArea,
                     i18n: this.i18n,
                     log: (entry) => this.log.add({ source: 'ads', ...entry }),
-                    isBlocked: () => this.isChromeBlocked || this.isAdPlaying() || this.casting,
+                    isBlocked: () => this.chrome.blocked || this.isAdPlaying() || this.casting,
                     isFullscreen: () => this.isFullscreenActive(),
                     isNativeFullscreen: () => !!this.iosVideo.webkitDisplayingFullscreen,
                     contentKey: () => this.contentKey(),
@@ -3028,25 +3048,15 @@ export class HopePlayerElement extends ElementBase {
 
     // ── Oynatma durumuna göre merkez buton + otomatik gizlenme ──
 
-    // Değer: 'hidden' (tamamen gizle — countdown/geo) ya da 'reduced' (yalnızca oynat/duraklat + ses — ads).
-    private readonly chromeBlockers = new Map<string, 'hidden' | 'reduced'>();
-    private get isChromeBlocked(): boolean {
-        return this.chromeBlockers.size > 0;
-    }
-    private get isChromeFullyHidden(): boolean {
-        for (const mode of this.chromeBlockers.values()) if (mode === 'hidden') return true;
-        return false;
-    }
-
     private readonly onPlay = (): void => {
         // Sürükleme bitince kaldığı yerden devam: izleyicinin oynatması değil (hp:play yok).
         if (this.hasAttribute('data-scrubbing')) return;
         // Oynat'a tıklayıp fareyi kıpırdatmayan kullanıcı için de imleç sayacı başlasın.
-        if (this.matches(':hover')) this.scheduleCursorHide();
-        if (!this.isChromeBlocked) {
+        if (this.matches(':hover')) this.chrome.scheduleCursorHide();
+        if (!this.chrome.blocked) {
             this.centerPlayButton.style.opacity = '0';
             this.centerPlayButton.style.pointerEvents = 'none';
-            this.scheduleAutoHide();
+            this.chrome.scheduleAutoHide();
             if (this.recentUserInput()) replayAnim(this.flashEl);
         }
         this.dispatchEvent(new CustomEvent('hp:play'));
@@ -3056,13 +3066,13 @@ export class HopePlayerElement extends ElementBase {
         // İlerleme çubuğu sürüklenirken video durur: izleyicinin duraklatması değil (hp:pause, büyük oynat butonu yok).
         if (this.hasAttribute('data-scrubbing')) return;
         // Oynarken kurulan gizleme zamanlayıcısını iptal et — yoksa duraklatınca kontroller birazdan kayboluyordu.
-        if (this.hideTimer) clearTimeout(this.hideTimer);
-        this.showCursor();
-        if (!this.isChromeBlocked) {
+        this.chrome.cancelAutoHide();
+        this.chrome.showCursor();
+        if (!this.chrome.blocked) {
             this.centerPlayButton.style.opacity = '1';
             this.centerPlayButton.style.pointerEvents = 'auto';
             if (this.recentUserInput()) replayAnim(this.centerPlayButton);
-            this.showChrome();
+            this.chrome.show();
         }
         this.dispatchEvent(new CustomEvent('hp:pause'));
     };
@@ -3103,7 +3113,7 @@ export class HopePlayerElement extends ElementBase {
     private readonly onVideoPressEnd = (e: MouseEvent | TouchEvent): void => {
         if (!this.tapCandidate) return;
         this.tapCandidate = false;
-        if (this.isChromeBlocked) return;
+        if (this.chrome.blocked) return;
         if (this.gestureControls?.isCurrentlyHolding()) return;
 
         const isTouch = 'changedTouches' in e;
@@ -3115,7 +3125,7 @@ export class HopePlayerElement extends ElementBase {
             const moved = Math.hypot(point.clientX - this.tapStartX, point.clientY - this.tapStartY);
             if (moved > TAP_MAX_MOVE_PX) {
                 // Dokunuş değil kaydırma — dokunmatikte kontrolleri göster (pointermove artık açmıyor).
-                if (isTouch && !this.isChromeBlocked) this.scheduleAutoHide();
+                if (isTouch && !this.chrome.blocked) this.chrome.scheduleAutoHide();
                 return;
             }
         }
@@ -3182,106 +3192,24 @@ export class HopePlayerElement extends ElementBase {
             return;
         }
         // YouTube mobil gibi: kontroller açık ve video oynuyorsa gizle, değilse göster (gizleme sayacıyla).
-        if (this.chromeVisible && !this.videoEl.paused) {
-            if (this.hideTimer) clearTimeout(this.hideTimer);
-            this.setChromeOpacity('0');
-        } else {
-            this.scheduleAutoHide();
-        }
+        this.chrome.toggleFromTap();
     }
 
     private readonly onVideoPressCancel = (): void => {
         this.tapCandidate = false;
     };
 
-    private showChrome(): void {
-        this.setChromeOpacity('1');
-    }
-
-    /** Açık panel (klip seçici, notlar…) varken kontroller otomatik gizlenmez. */
-    private readonly chromeHolds = new Set<string>();
-    private holdChrome(key: string, hold: boolean): void {
-        if (hold) {
-            this.chromeHolds.add(key);
-            if (this.hideTimer) clearTimeout(this.hideTimer);
-            this.hideTimer = null;
-            if (!this.isChromeBlocked) this.showChrome();
-        } else if (this.chromeHolds.delete(key)) {
-            this.scheduleAutoHide();
-        }
-    }
-
-    /** Chrome görünürlüğünün tek giriş noktası — altyazı da haberdar olur (kontroller gizlenince en alta iner). */
-    private setChromeOpacity(value: '0' | '1'): void {
-        this.chromeEl.style.opacity = value;
-        const changed = this.chromeVisible !== (value === '1');
-        this.chromeVisible = value === '1';
-        if (changed) this.dispatchEvent(new CustomEvent('hp:controls', { detail: { visible: this.chromeVisible } }));
-        // Kontrollerin üstüne binmemek için yer değiştiren katmanlar (ör. sponsor logosu) kontroller gizliyken köşeye döner.
-        // Host'a değil video alanına: constructor'da da çağrılıyor ve createElement ile oluşturulan custom element
-        // constructor'da kendine attribute ekleyemez (NotSupportedError).
-        this.videoArea?.toggleAttribute('data-chrome-hidden', !this.chromeVisible);
-        // captionRenderer constructor'da chrome'dan SONRA kuruluyor — o ana kadarki çağrılar için güvenli.
-        this.captionRenderer?.setChromeVisible(this.chromeVisible);
-        // Gizli seek bar her karede çizilmez.
-        this.controlBar?.seekBar.setShown(this.chromeVisible);
-        this.updateMiniProgress();
-    }
-
-    /** İnce ilerleme çizgisi: yalnızca kontroller gizliyken; reklam/giriş ekranı (chrome bloklu) sırasında değil. */
-    private updateMiniProgress(): void {
-        this.miniProgress?.setVisible(!this.chromeVisible && !this.isChromeBlocked);
-    }
-
     /**
      * Plugin (ads/countdown/geo) chrome'u kendi key'iyle gizler; unblockChrome aynı key'le açar.
      * 'reduced' (ads): yalnızca oynat/duraklat + ses kalır. Merkez buton her modda gizli.
      */
     blockChrome(key: string, mode: 'hidden' | 'reduced' = 'hidden'): void {
-        const adStart = key === 'ads' && !this.chromeBlockers.has('ads');
-        this.chromeBlockers.set(key, mode);
-        if (adStart) this.onAdPhase();
-        this.updateMiniProgress();
-        if (this.hideTimer) clearTimeout(this.hideTimer);
-        this.centerPlayButton.style.opacity = '0';
-        this.centerPlayButton.style.pointerEvents = 'none';
-        if (this.isChromeFullyHidden) {
-            this.setChromeOpacity('0');
-            this.chromeEl.style.pointerEvents = 'none';
-        } else {
-            // pointerEvents'e inline dokunma — CSS'teki pointer-events-none'ı ezip reklamın "Reklamı Geç" butonunu kapatırdı.
-            this.setChromeOpacity('1');
-        }
-        this.controlBar.setAdMode(this.chromeBlockers.get('ads') === 'reduced');
+        this.chrome.block(key, mode);
     }
 
     /** Bloklayan plugin işini bitirince çağırır — başka bir blocker hâlâ aktifse chrome açılmaz. */
     unblockChrome(key: string): void {
-        const adEnd = key === 'ads' && this.chromeBlockers.has('ads');
-        this.chromeBlockers.delete(key);
-        if (adEnd) this.onAdPhase();
-        this.updateMiniProgress();
-        this.controlBar.setAdMode(this.chromeBlockers.get('ads') === 'reduced');
-        if (this.isChromeBlocked) {
-            if (this.isChromeFullyHidden) {
-                this.setChromeOpacity('0');
-                this.chromeEl.style.pointerEvents = 'none';
-            } else {
-                // bkz. blockChrome'daki not — pointerEvents'a KASITLI dokunulmuyor.
-                this.setChromeOpacity('1');
-                this.chromeEl.style.pointerEvents = '';
-            }
-            return;
-        }
-
-        this.chromeEl.style.pointerEvents = '';
-        if (this.videoEl.paused) {
-            this.centerPlayButton.style.opacity = '1';
-            this.centerPlayButton.style.pointerEvents = 'auto';
-            this.showChrome();
-        } else {
-            this.scheduleAutoHide();
-        }
+        this.chrome.unblock(key);
     }
 
     /** DAI reklam arası boyunca kullanıcı reklamın İÇİNE seek edemesin diye (sunucu taraflı eklenen reklamlar seekable aralığın parçası). */
@@ -3295,45 +3223,6 @@ export class HopePlayerElement extends ElementBase {
         this.controlBar.setSeekingEnabled(true);
         this.controlBar.seekBar.el.style.pointerEvents = '';
         this.controlBar.seekBar.el.style.opacity = '';
-    }
-
-    private readonly onPointerMove = (e: PointerEvent): void => {
-        // Dokunmatikte pointermove kontrolleri AÇMAZ, yalnızca açıksa süresini uzatır: Android'de (ör. Honor/Magic OS)
-        // parmak dokunurken 1-2px kayıp pointermove üretiyor — kontroller açılıp hemen ardından gelen dokunuş
-        // ("açıksa gizle") onları kapatıyor, toolbar yanıp sönüyordu. Dokunmada aç/kapa kararı onBackgroundTap'te.
-        if (e.pointerType !== 'mouse') {
-            if (this.chromeVisible) this.scheduleAutoHide();
-            return;
-        }
-        // chromeEl pointer-events-none; olay yolunda yalnızca imleç bir kontrolün (pointer-events-auto) üzerindeyse görünür.
-        this.pointerOverControls = e.composedPath().includes(this.chromeEl);
-        this.scheduleAutoHide();
-        if (e.pointerType === 'mouse') this.scheduleCursorHide();
-    };
-
-    private readonly onPointerLeave = (e: PointerEvent): void => {
-        if (e.pointerType !== 'mouse') return;
-        this.pointerOverControls = false;
-        this.scheduleAutoHide();
-        this.showCursor();
-    };
-
-    /** Fare kıpırdadı: imleci göster, hareketsiz kalırsa gizlemek için sayacı yeniden kur (tailwind.css `:host([data-cursor-hidden])`). */
-    private scheduleCursorHide(): void {
-        this.showCursor();
-        if (this.cursorHideDelayMs === null) return;
-        this.cursorTimer = setTimeout(() => {
-            this.cursorTimer = null;
-            // Duraklatılmışken, menü açıkken ya da imleç bir kontrolün üzerindeyken gizleme (YouTube gibi).
-            if (this.videoEl.paused || this.pointerOverControls || this.controlBar.settingsMenu.isOpen) return;
-            this.setAttribute('data-cursor-hidden', '');
-        }, this.cursorHideDelayMs);
-    }
-
-    private showCursor(): void {
-        if (this.cursorTimer) clearTimeout(this.cursorTimer);
-        this.cursorTimer = null;
-        this.removeAttribute('data-cursor-hidden');
     }
 
     /** options.audio: sahneyi kurar, günceller (konum / boyut / devir canlı değişebilir) ya da kaldırır. */
@@ -3351,9 +3240,8 @@ export class HopePlayerElement extends ElementBase {
             return;
         }
         // Ses modunda kontroller hiç gizlenmez.
-        if (this.hideTimer) clearTimeout(this.hideTimer);
-        this.hideTimer = null;
-        if (!this.isChromeBlocked) this.showChrome();
+        this.chrome.cancelAutoHide();
+        if (!this.chrome.blocked) this.chrome.show();
         if (!this.audioStage) {
             const { installAudioStage } = await import('./plugins/audio');
             if (!this.audioMode) return; // import sırasında ses modu kapatıldı
@@ -3443,7 +3331,7 @@ export class HopePlayerElement extends ElementBase {
     private onPrerollWaitChange(waiting: boolean): void {
         this.controlBar.setPendingPlay(waiting);
         this.controlBar.setLoading('preroll', waiting);
-        if (this.isChromeBlocked) return;
+        if (this.chrome.blocked) return;
         // Bekleme sırasında merkez "oynat" butonu görünmesin (video teknik olarak duraklatılmış durumda).
         const showCenter = !waiting && this.videoEl.paused;
         this.centerPlayButton.style.opacity = showCenter ? '1' : '0';
@@ -3457,28 +3345,4 @@ export class HopePlayerElement extends ElementBase {
         return true;
     }
 
-    /** Yükleme halkası açılınca kontroller görünür kalır ve gizlenmez; kapanınca normal otomatik gizleme sürer. */
-    private onLoadingChange(loading: boolean): void {
-        this.loadingActive = loading;
-        if (loading) {
-            if (this.hideTimer) clearTimeout(this.hideTimer);
-            this.hideTimer = null;
-            if (!this.isChromeFullyHidden) this.showChrome();
-        } else if (!this.videoEl.paused && !this.isChromeBlocked) {
-            this.scheduleAutoHide();
-        }
-    }
-
-    private readonly scheduleAutoHide = (): void => {
-        this.showChrome();
-        if (this.hideTimer) clearTimeout(this.hideTimer);
-        if (this.videoEl.paused || this.loadingActive) return;
-        // Ses modunda kontroller hep görünür.
-        if (this.audioMode) return;
-        this.hideTimer = setTimeout(() => {
-            // Duraklatılmışken, yüklenirken, fare kontrollerin üzerindeyken ya da ayarlar menüsü açıkken gizleme.
-            if (this.audioMode || this.videoEl.paused || this.loadingActive || this.pointerOverControls || this.controlBar.settingsMenu.isOpen || this.chromeHolds.size) return;
-            this.setChromeOpacity('0');
-        }, this.lastPointerType === 'mouse' ? this.autoHideDelayMs : Math.max(this.autoHideDelayMs, TOUCH_AUTO_HIDE_DELAY_MS));
-    };
 }
