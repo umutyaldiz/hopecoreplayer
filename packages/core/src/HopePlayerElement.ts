@@ -34,7 +34,8 @@ import type { SettingsCaptionAppearance, SettingsColorOption } from './controls/
 import { createIcon } from './icons/Icon';
 import { haptic, replayAnim } from './utils/anim';
 import { injectIconFont } from './icons/injectIconFont';
-import type { AdsController, AdsPlayerContext } from './plugins/ads';
+import { adoptRootStyle } from './utils/plugin-style';
+import type { AdsController } from './plugins/ads';
 import type { GestureControls } from './plugins/gesture';
 import type { LoopSection } from './plugins/loop-section';
 import type { AudioStage } from './plugins/audio';
@@ -356,9 +357,8 @@ export class HopePlayerElement extends ElementBase {
         injectIconFont();
         this.root = this.attachShadow({ mode: 'open' });
 
-        const style = document.createElement('style');
-        style.textContent = tailwindCss;
-        this.root.appendChild(style);
+        // Tek ayrıştırılan, tüm player'larda paylaşılan stil (bkz. utils/plugin-style).
+        adoptRootStyle(this.root, tailwindCss);
 
         const wrapper = document.createElement('div');
         // Tam ekranda yüksekliği zincirlemek için sınıflı (tailwind.css `:host(:fullscreen) .hp-root`).
@@ -2869,7 +2869,7 @@ export class HopePlayerElement extends ElementBase {
     }
     private async applyTapGestures(): Promise<void> {
         const o = this._options;
-        const want = o.tapGestures ?? (this.controlBar.isMobileLayout ? true : false);
+        const want = o.tapGestures ?? this.controlBar.isMobileLayout;
         const gestures = want === true ? (await import('./plugins/tap-gestures')).DEFAULT_TAP_GESTURES : want || [];
         if (gestures.length && !this.tapGestures) {
             const { installTapGestures } = await import('./plugins/tap-gestures');

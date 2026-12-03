@@ -83,7 +83,6 @@ export class CaptionRenderer {
     private readonly bubbleEl: HTMLDivElement;
     private readonly videoArea: HTMLElement;
     private readonly seekBarEl: HTMLElement;
-    private labels: HopeLocaleStrings;
 
     private activeTrack: TextTrack | null = null;
     private fontSize: CaptionFontSize = readStoredFontSize();
@@ -111,7 +110,6 @@ export class CaptionRenderer {
         this.video = video;
         this.videoArea = videoArea;
         this.seekBarEl = seekBarEl;
-        this.labels = labels;
 
         this.layerEl = document.createElement('div');
         this.layerEl.className = 'hp-caption-layer';
@@ -198,7 +196,6 @@ export class CaptionRenderer {
 
     /** Dil sonradan değişince aria-label'ı tazeler. */
     refreshLabels(labels: HopeLocaleStrings): void {
-        this.labels = labels;
         this.bubbleEl.setAttribute('aria-label', labels.captionDragHandle);
     }
 

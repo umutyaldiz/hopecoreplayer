@@ -367,7 +367,7 @@ export class Review {
                 { id: 'question', label: t.reviewCatQuestion },
             ];
         }
-        return c.map((x) => (typeof x === 'string' ? { id: x, label: x } : x)).filter((x) => x && x.id);
+        return c.map((x) => (typeof x === 'string' ? { id: x, label: x } : x)).filter((x) => x?.id);
     }
 
     private get min(): number {

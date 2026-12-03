@@ -62,6 +62,9 @@ jobs:
       - name: Unit tests
         run: npm run test:unit
 
+      - name: Package structure (publint + arethetypeswrong)
+        run: npm run check:packages
+
       - name: Publish @hopeplayer/core
         working-directory: packages/core
         # Sürüm npm'de zaten varsa atlanır — yarıda kalan bir çalışma güvenle yeniden çalıştırılabilsin.

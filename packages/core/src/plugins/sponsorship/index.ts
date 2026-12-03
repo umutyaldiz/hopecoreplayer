@@ -1,6 +1,6 @@
 import { adoptStyle } from '../../utils/plugin-style';
 import css from './sponsorship.css?inline';
-import { SponsorshipLayer, normalizeSponsorship, type SponsorshipContext } from './SponsorshipLayer';
+import { SponsorshipLayer, type SponsorshipContext } from './SponsorshipLayer';
 import type { SponsorshipOptions } from '../../types';
 
 /** Sponsorluk katmanını kurar (ayarları `endpoint`'ten alır). */
@@ -9,5 +9,5 @@ export function installSponsorship(ctx: SponsorshipContext, options: Sponsorship
     return new SponsorshipLayer(ctx, options);
 }
 
-export { SponsorshipLayer, normalizeSponsorship };
+export { SponsorshipLayer };
 export type { SponsorshipContext };

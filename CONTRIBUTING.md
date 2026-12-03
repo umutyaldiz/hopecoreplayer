@@ -35,7 +35,7 @@ The playground (`apps/playground`) loads the **built** core (`packages/core/dist
 
 ## Making changes
 
-- **TypeScript, strict.** Run `npm run typecheck` before pushing.
+- **TypeScript, strict.** Run `npm run typecheck` and `npm run lint` (Biome) before pushing; `npm run knip` lists unused files, exports and dependencies. All three run in CI.
 - **Options** are declared in `packages/core/src/types/index.ts` with a doc comment (what it does, the default). Wrappers pick new options up automatically; new **events** need a line in the React and Vue wrappers.
 - **UI text** goes through i18n (`packages/core/src/i18n`) — add the key to `types.ts`, `locales/tr.ts` and `locales/en.ts`.
 - **Styles** live in `packages/core/src/theme/tailwind.css` and use the `--hp-*` theme tokens, so presets and brand colors keep working.

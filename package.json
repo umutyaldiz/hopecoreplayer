@@ -27,6 +27,9 @@
     "test:wp": "node packages/wordpress/test/wp.e2e.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test:types": "node tests/consumer-types/run.mjs",
+    "lint": "biome lint",
+    "knip": "knip --include files,dependencies,unlisted,exports,types,duplicates",
+    "check:packages": "node scripts/check-packages.mjs",
     "test:unit": "node scripts/unit-test.mjs",
     "test:ads": "node apps/playground/test/ads.e2e.mjs",
     "test:prebid": "node apps/playground/test/prebid-consent.e2e.mjs",
@@ -51,9 +54,14 @@
     "test:react-native": "node packages/react-native/test/bridge.e2e.mjs"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@biomejs/biome": "^2.6.10",
     "axe-core": "^4.14.0",
+    "esbuild": "^0.25.12",
     "happy-dom": "^21.0.4",
+    "knip": "^6.50.0",
     "playwright": "^1.64.1",
+    "publint": "^0.3.25",
     "serve": "^14.2.6"
   },
   "engines": {

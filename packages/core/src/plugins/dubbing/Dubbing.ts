@@ -25,7 +25,7 @@ export class Dubbing {
         private readonly options: DubbingOptions
     ) {
         const defaultIdx = options.tracks.findIndex((t) => t.default);
-        this.activeIndex = defaultIdx >= 0 ? defaultIdx : 0;
+        this.activeIndex = Math.max(defaultIdx, 0);
 
         this.registerMenu();
     }

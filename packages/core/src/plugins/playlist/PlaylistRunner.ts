@@ -302,12 +302,7 @@ export class PlaylistRunner {
         const list = (item[mode] || []).filter((v) => v?.src);
         if (!list.length) return null;
 
-        let src;
-        if (mode === 'mp4') {
-            src = mp4Index > 0 ? list[mp4Index] || list[0] : list.find((v) => v.selected) || list[0];
-        } else {
-            src = list[0];
-        }
+        const src = mode === 'mp4' ? (mp4Index > 0 ? list[mp4Index] || list[0] : list.find((v) => v.selected) || list[0]) : list[0];
         return { src: src!.src, type: src!.type || (mode === 'hls' ? 'application/x-mpegURL' : 'video/mp4') };
     }
 

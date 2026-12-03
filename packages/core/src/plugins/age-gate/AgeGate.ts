@@ -59,7 +59,7 @@ export class AgeGate {
         adoptStyle(ctx.overlayContainerEl, 'age-gate', css);
         ctx.videoEl.addEventListener('play', this.onPlay, { signal: this.abort.signal });
         const stored = this.read();
-        if (stored && stored.ok && stored.age >= this.minAge) {
+        if (stored?.ok && stored.age >= this.minAge) {
             this.finish('remembered');
             return;
         }

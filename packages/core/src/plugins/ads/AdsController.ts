@@ -78,7 +78,6 @@ export class AdsController {
     private readonly retry: RetryController;
     private currentBreakType: AdBreakType = 'Preroll';
     private vmapRequested = false;
-    private postrollPending = false;
     private postrollShown = false;
     private lastMidrollTime = 0;
     private displayContainerInitialized = false;
@@ -298,7 +297,6 @@ export class AdsController {
         this.retry.reset();
         this.vmapRequested = false;
         this.postrollShown = false;
-        this.postrollPending = false;
         this.lastMidrollTime = 0;
         this.prerollAbandoned = false;
         this.prerollStartPending = false;
@@ -449,7 +447,6 @@ export class AdsController {
             return;
         }
         if (!this.options.adTagPostroll) return;
-        this.postrollPending = true;
         this.postrollShown = true;
         this.requestAd('Postroll', this.options.adTagPostroll);
     };
@@ -1056,7 +1053,6 @@ export class AdsController {
         this.ctx.prerollGate?.release(false);
         this.initialRequestFired = true;
         this.vmapRequested = true;
-        this.postrollPending = false;
         this.hideAdLayer();
         if (this.linearBreakActive) {
             this.linearBreakActive = false;

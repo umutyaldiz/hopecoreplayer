@@ -2,7 +2,7 @@
 // olarak bütçeyi aşmasın. Eklentiler (reklam, cast, hls.js…) dinamik import ile ayrı parçalarda — onlar yalnızca
 // raporlanır. Kullanım: npm run size --workspace=packages/core (önce build).
 import { readFileSync, readdirSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,6 +14,8 @@ const CHUNK_BUDGET_KB = 30;
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), '../dist');
 const entry = join(dist, 'hope-player.js');
 const gz = (file) => gzipSync(readFileSync(file), { level: 9 }).length;
+// CDN'ler (jsDelivr, unpkg) çoğunlukla brotli sunar — bilgi için; bütçe gzip'e göre.
+const br = (file) => brotliCompressSync(readFileSync(file), { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
 const kb = (bytes) => (bytes / 1024).toFixed(1);
 
 // Yalnızca statik `import … from "./x.js"` / `export … from` — `import("./x.js")` (dinamik) eşleşmez.
@@ -39,7 +41,10 @@ const lazy = readdirSync(chunkDir)
     .map((f) => ({ name: f.slice(chunkDir.length + 1), bytes: gz(f) }))
     .sort((a, b) => b.bytes - a.bytes);
 
-console.log(`İlk yükleme: ${kb(initialBytes)} KB gzip (${initial.size} dosya) — bütçe ${INITIAL_BUDGET_KB} KB`);
+let initialBr = 0;
+for (const f of initial) initialBr += br(f);
+
+console.log(`İlk yükleme: ${kb(initialBytes)} KB gzip / ${kb(initialBr)} KB brotli (${initial.size} dosya) — bütçe ${INITIAL_BUDGET_KB} KB gzip`);
 console.log('En büyük gerektiğinde yüklenen parçalar:');
 for (const c of lazy.slice(0, 6)) console.log(`  ${kb(c.bytes).padStart(6)} KB  ${c.name}`);
 

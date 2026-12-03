@@ -1,4 +1,5 @@
 import css from './ad-notice.css?inline';
+import { adoptStyle } from '../../utils/plugin-style';
 import type { AdNoticesOptions } from '../../types';
 import type { HopeLocaleStrings } from '../../i18n/types';
 
@@ -41,13 +42,7 @@ export class AdNotice {
         private readonly labels: () => Labels,
         readonly opts: Resolved
     ) {
-        const root = area.getRootNode() as ShadowRoot;
-        if ('host' in root && !root.querySelector('style[data-hp-style="ad-notice"]')) {
-            const style = document.createElement('style');
-            style.setAttribute('data-hp-style', 'ad-notice');
-            style.textContent = css;
-            root.appendChild(style);
-        }
+        if ('host' in area.getRootNode()) adoptStyle(area, 'ad-notice', css);
     }
 
     get isLoading(): boolean {

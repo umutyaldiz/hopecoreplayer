@@ -3,7 +3,7 @@ const toasts = new WeakMap<HTMLElement, { el: HTMLDivElement; timer: ReturnType<
 /** Video alanının altında kısa bildirim (stil: .hp-plugin-toast, ana CSS'te). */
 export function showToast(container: HTMLElement, message: string, durationMs = 2500): void {
     let t = toasts.get(container);
-    if (!t || !t.el.isConnected) {
+    if (!t?.el.isConnected) {
         const el = document.createElement('div');
         el.className = 'hp-plugin-toast';
         el.setAttribute('part', 'plugin-toast');

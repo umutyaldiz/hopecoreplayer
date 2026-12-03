@@ -9,5 +9,5 @@ export function installAgeGate(ctx: AgeGateContext, options: boolean | AgeGateOp
     return new AgeGate(ctx, options === true ? {} : options || {});
 }
 
-export { AgeGate, ageFrom, ageGroupOf } from './AgeGate';
+export { AgeGate } from './AgeGate';
 export type { AgeGateContext };

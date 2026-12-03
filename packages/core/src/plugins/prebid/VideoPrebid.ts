@@ -300,5 +300,3 @@ export class VideoPrebid {
         return fallback;
     }
 }
-
-export default VideoPrebid;

@@ -56,7 +56,7 @@ function manager() {
         onTextTracksFound: (t) => seen.push(`text:${t.length}`),
         onCues: () => {},
         onFatalError: (k) => seen.push(`fatal:${k}`),
-        onSourceLoad: (src, format) => seen.push(`load:${format}`),
+        onSourceLoad: (_src, format) => seen.push(`load:${format}`),
     };
     return { v, seen, sm: new SourceManager(v, cb) };
 }

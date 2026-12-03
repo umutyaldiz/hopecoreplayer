@@ -112,7 +112,7 @@ export class Course {
         const init = this.options.initial ?? {};
         this.ranges = mergeRanges([...(saved.ranges ?? []), ...(init.ranges ?? [])].map((r) => [Number(r[0]), Number(r[1])] as Range));
         const notes = new Map<string, CourseNote>();
-        for (const n of [...(init.notes ?? []), ...(saved.notes ?? [])]) if (n && n.id && typeof n.time === 'number') notes.set(n.id, { id: n.id, time: n.time, text: String(n.text ?? '') });
+        for (const n of [...(init.notes ?? []), ...(saved.notes ?? [])]) if (n?.id && typeof n.time === 'number') notes.set(n.id, { id: n.id, time: n.time, text: String(n.text ?? '') });
         this.notes = [...notes.values()].sort((a, b) => a.time - b.time);
         this.hit = new Set(saved.hit ?? []);
         this.done = !!saved.done;

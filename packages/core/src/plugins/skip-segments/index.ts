@@ -1,14 +1,9 @@
 import { adoptStyle } from '../../utils/plugin-style';
 import css from './skip-segments.css?inline';
-import { SkipSegments, type SkipSegmentsPlayerContext } from './SkipSegments';
+import { SkipSegments } from './SkipSegments';
 import type { SkipSegment } from '../../types';
 import type { HopeLocaleStrings } from '../../i18n/types';
 import { definePlugin } from '../../plugin-api/registry';
-
-export function installSkipSegments(ctx: SkipSegmentsPlayerContext, segments: SkipSegment[]): SkipSegments {
-    adoptStyle(ctx.videoEl, 'skip-segments', css);
-    return new SkipSegments(ctx, segments);
-}
 
 /** "İntroyu atla", herkese açık eklenti API'si üzerinden. */
 export const skipSegmentsPlugin = definePlugin<SkipSegment[]>({
@@ -30,6 +25,3 @@ export const skipSegmentsPlugin = definePlugin<SkipSegment[]>({
         return () => skip.destroy();
     },
 });
-
-export { SkipSegments };
-export type { SkipSegmentsPlayerContext };

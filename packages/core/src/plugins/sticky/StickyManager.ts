@@ -514,4 +514,3 @@ class StickyManagerImpl {
 }
 
 export const stickyManager = new StickyManagerImpl();
-export type { StickyCorner };

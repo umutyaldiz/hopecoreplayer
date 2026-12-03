@@ -1,6 +1,6 @@
 import { registerLocaleStrings } from '../../i18n';
 import { strings } from './strings';
-import { Share, parseTimeParam, type SharePlayerContext } from './Share';
+import { Share, type SharePlayerContext } from './Share';
 import type { ShareOptions } from '../../types';
 
 registerLocaleStrings(strings);
@@ -9,5 +9,5 @@ export function installShare(ctx: SharePlayerContext, options: ShareOptions): Sh
     return new Share(ctx, options);
 }
 
-export { Share, parseTimeParam };
+export { Share };
 export type { SharePlayerContext };
