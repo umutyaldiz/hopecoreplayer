@@ -118,7 +118,7 @@ export function normalizeAdTriggers(raw: unknown): AdTriggersConfig | null {
             // API'lerde yaygın `cust_params` yazımı da kabul edilir.
             custParams: parseCustParams(x.custParams ?? (x as { cust_params?: unknown }).cust_params),
             layout,
-            size: size && size[0] && size[1] ? [size[0], size[1]] : undefined,
+            size: size?.[0] && size[1] ? [size[0], size[1]] : undefined,
             backdrop: typeof x.backdrop === 'boolean' ? x.backdrop : layout === 'full',
             pauseContent: x.pauseContent === true,
             closeButton: x.closeButton !== false,

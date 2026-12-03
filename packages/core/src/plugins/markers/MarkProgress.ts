@@ -256,7 +256,7 @@ export class MarkProgress {
                     console.warn('[HopePlayer markers] custom action fonksiyonu hata verdi:', err);
                 }
             } else {
-                console.warn('[HopePlayer markers] custom action fonksiyonu bulunamadı: window.' + a.name);
+                console.warn(`[HopePlayer markers] custom action fonksiyonu bulunamadı: window.${a.name}`);
             }
         }
     }

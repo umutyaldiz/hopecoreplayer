@@ -34,6 +34,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Lint (Biome)
+        run: npm run lint
+
+      - name: Unused files, exports and dependencies (knip)
+        run: npm run knip
+
       - name: Build @hopeplayer/core
         run: npm run build:core
 
@@ -54,6 +60,9 @@ jobs:
 
       - name: Published types resolve under node16 / nodenext / bundler
         run: npm run test:types
+
+      - name: Package structure (publint + arethetypeswrong)
+        run: npm run check:packages
 
       - name: Unit tests
         run: npm run test:unit

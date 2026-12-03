@@ -1,6 +1,6 @@
 import { registerLocaleStrings } from '../../i18n';
 import { strings } from './strings';
-import { Clips, parseClipParam, type ClipPlayerContext } from './Clips';
+import { Clips, type ClipPlayerContext } from './Clips';
 import type { ClipOptions } from '../../types';
 
 registerLocaleStrings(strings);
@@ -9,5 +9,5 @@ export function installClips(ctx: ClipPlayerContext, options: ClipOptions): Clip
     return new Clips(ctx, options);
 }
 
-export { Clips, parseClipParam };
+export { Clips };
 export type { ClipPlayerContext };

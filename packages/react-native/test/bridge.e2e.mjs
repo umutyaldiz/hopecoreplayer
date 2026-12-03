@@ -65,7 +65,7 @@ try {
     await page.addInitScript(MOCK_RN);
     // Sayfa yüklenir yüklenmez (core gelmeden) komut ver — kuyruktan sonra uygulanmalı.
     await page.addInitScript(() => {
-        document.addEventListener('DOMContentLoaded', () => window.__hopeCommand && window.__hopeCommand({ type: 'seek', time: 4 }));
+        document.addEventListener('DOMContentLoaded', () => window.__hopeCommand?.({ type: 'seek', time: 4 }));
     });
     await page.goto(`${BASE}/player.html`);
     ok(await waitFor(page, 'ready'), '"ready" mesajı geldi');

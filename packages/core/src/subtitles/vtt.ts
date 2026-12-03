@@ -1,7 +1,5 @@
 // WebVTT (ayrı parça): STYLE blokları, cue ayarları ve cue metni (etiketler, karaoke zamanları) — tarayıcıdan bağımsız.
 
-import type { VttRegion } from './region';
-export type { VttRegion };
 
 /** ::cue içinde izin verilen özellikler (WebVTT §7) — url() gibi dışarıdan kaynak çeken değerler atılır. */
 const ALLOWED = /^(color|opacity|visibility|text-decoration(-[a-z]+)?|text-shadow|background-color|outline(-[a-z]+)?|font(-[a-z]+)?|line-height|white-space|text-combine-upright|ruby-position|letter-spacing|text-transform)$/;

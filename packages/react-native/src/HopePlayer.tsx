@@ -157,7 +157,7 @@ export const HopePlayer = forwardRef<HopePlayerHandle, HopePlayerProps>(function
             } catch {
                 return;
             }
-            if (!msg || msg.__hope !== 1) return;
+            if (msg?.__hope !== 1) return;
             const cb = callbacks.current;
             const data = (msg.data ?? {}) as Record<string, unknown>;
             switch (msg.type) {

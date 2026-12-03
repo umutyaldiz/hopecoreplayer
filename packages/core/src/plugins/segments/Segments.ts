@@ -95,7 +95,7 @@ export class Segments {
         // sprite-thumbnails önizlemesi de seek bar'ın hemen üstünde açılıyor —
         // görünürse popup onun ÜSTÜNE çıkıyor (üst üste binmesin).
         const sprite = this.ctx.seekBar.el.querySelector<HTMLElement>('[part="sprite-tooltip"]');
-        const spriteH = sprite && sprite.hasAttribute('data-visible') && sprite.offsetHeight > 0 ? sprite.offsetHeight + 8 : 0;
+        const spriteH = sprite?.hasAttribute('data-visible') && sprite.offsetHeight > 0 ? sprite.offsetHeight + 8 : 0;
         this.tooltipEl.style.bottom = spriteH ? `calc(100% + 6px + ${spriteH}px)` : '';
         // Sprite önizlemesi zamanı zaten kendi altında gösteriyor — aynı zaman iki kez yazılmasın.
         this.timeEl.style.display = spriteH ? 'none' : '';

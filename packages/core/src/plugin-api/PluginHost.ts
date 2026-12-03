@@ -235,7 +235,6 @@ export class PluginHost {
         };
         const guard = <A extends unknown[]>(fn: (...args: A) => unknown, where?: string) => this.guard(name, fn, where);
         const strings: Record<string, Record<string, string>> = {};
-        const host = this;
 
         const on = (event: string, handler: (event: Event) => void, once = false): (() => void) => {
             // `x:y` olayları elementte, diğerleri videoda.
@@ -325,13 +324,13 @@ export class PluginHost {
                 return id;
             },
             ui: {
-                addButton: (o) => host.addButton(inst, o, track, guard),
-                addLayer: (o) => host.addLayer(inst, o ?? {}, track),
-                toast: (message, o) => host.toast(message, o?.durationMs),
+                addButton: (o) => this.addButton(inst, o, track, guard),
+                addLayer: (o) => this.addLayer(inst, o ?? {}, track),
+                toast: (message, o) => this.toast(message, o?.durationMs),
             },
             settings: {
                 addToggle: (o) => {
-                    const key = `plugin:${name}:toggle:${++host.keySeq}`;
+                    const key = `plugin:${name}:toggle:${++this.keySeq}`;
                     const register = (): void =>
                         ctx.settings.registerToggle({
                             key,
@@ -345,7 +344,7 @@ export class PluginHost {
                     return settingsHandle(register, () => ctx.settings.unregisterToggle(key));
                 },
                 addSelect: (o) => {
-                    const key = `plugin:${name}:select:${++host.keySeq}`;
+                    const key = `plugin:${name}:select:${++this.keySeq}`;
                     const list = () => (typeof o.options === 'function' ? o.options() : o.options);
                     const register = (): void =>
                         ctx.settings.registerSubmenu({
@@ -363,7 +362,7 @@ export class PluginHost {
                     return settingsHandle(register, () => ctx.settings.unregisterSubmenu(key));
                 },
                 addSubmenu: (o) => {
-                    const key = `plugin:${name}:submenu:${++host.keySeq}`;
+                    const key = `plugin:${name}:submenu:${++this.keySeq}`;
                     const register = (): void =>
                         ctx.settings.registerSubmenu({
                             key,
@@ -381,10 +380,10 @@ export class PluginHost {
             keys: {
                 add: (key, handler, description) => {
                     const entry = { owner: name, spec: parseKey(key), label: key, description, handler: guard(handler, `keys(${key})`) };
-                    host.shortcutList.push(entry);
+                    this.shortcutList.push(entry);
                     const off = (): void => {
-                        const i = host.shortcutList.indexOf(entry);
-                        if (i >= 0) host.shortcutList.splice(i, 1);
+                        const i = this.shortcutList.indexOf(entry);
+                        if (i >= 0) this.shortcutList.splice(i, 1);
                     };
                     track(off);
                     return off;
@@ -421,7 +420,7 @@ export class PluginHost {
                 },
             },
             ads: (() => {
-                const raw = host.ads.api(name, guard);
+                const raw = this.ads.api(name, guard);
                 // Dönen kaldırıcılar eklenti kaldırılınca da çağrılır.
                 const tracked = <F extends (...a: any[]) => () => void>(fn: F) =>
                     ((...a: Parameters<F>) => {
@@ -591,4 +590,3 @@ function optionsKey(options: unknown): string {
 }
 
 export { PLUGIN_API_VERSION };
-export type { PluginShortcut as Shortcut };

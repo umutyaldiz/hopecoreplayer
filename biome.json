@@ -1,0 +1,47 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+	"files": {
+		"includes": ["packages/*/src/**", "packages/*/test/**", "scripts/**", "packages/core/scripts/**", "!**/dist", "!**/*.css"]
+	},
+	"formatter": { "enabled": false },
+	"assist": { "enabled": false },
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"style": {
+				"noNonNullAssertion": "off"
+			},
+			"complexity": {
+				"useSimpleNumberKeys": "off",
+				"useLiteralKeys": "off",
+				"noCommaOperator": "off"
+			},
+			"correctness": {
+				"noVoidTypeReturn": "off"
+			},
+			"suspicious": {
+				"noAssignInExpressions": "off",
+				"noConfusingVoidType": "off",
+				"noExplicitAny": "off",
+				"useIterableCallbackReturn": "off",
+				"noControlCharactersInRegex": "off"
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["packages/react/src/**", "packages/react-native/src/**"],
+			"linter": { "rules": { "correctness": { "useExhaustiveDependencies": "off" } } }
+		},
+		{
+			"includes": ["packages/*/test/**"],
+			"linter": { "rules": { "security": { "noGlobalEval": "off" } } }
+		},
+		{
+			"includes": ["**/*.d.ts"],
+			"linter": { "rules": { "complexity": { "noUselessEmptyExport": "off" } } }
+		}
+	]
+}

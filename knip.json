@@ -1,0 +1,17 @@
+{
+    "$schema": "https://unpkg.com/knip@6/schema.json",
+    "ignoreExportsUsedInFile": true,
+    "workspaces": {
+        ".": { "entry": ["scripts/*.mjs"], "project": ["scripts/**"] },
+        "packages/core": {
+            "entry": ["test/*.test.ts", "scripts/*.mjs"],
+            "project": ["src/**/*.ts", "test/**/*.ts"],
+            "ignoreDependencies": ["tailwindcss"]
+        },
+        "packages/react": { "project": ["src/**/*.{ts,tsx}"] },
+        "packages/vue": { "project": ["src/**/*.{ts,vue}"] },
+        "packages/react-native": { "project": ["src/**/*.{ts,tsx}"], "ignoreDependencies": ["react-native", "react-native-webview"] }
+    },
+    "ignoreWorkspaces": ["apps/*", "packages/wordpress"],
+    "ignoreDependencies": ["playwright", "serve", "publint", "@arethetypeswrong/cli"]
+}

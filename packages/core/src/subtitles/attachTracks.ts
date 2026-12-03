@@ -156,11 +156,6 @@ function toSeconds(value: string): number {
         .reduce((acc, part) => acc * 60 + Number(part), 0);
 }
 
-/** WebVTT gövdesinden cue'ları çıkarır — NOTE/STYLE/REGION blokları zamanlama satırı içermediği için atlanır. */
-export function parseVttCues(text: string): ParsedCue[] {
-    return parseVtt(text).cues;
-}
-
 /** Cue'lar + STYLE blokları + REGION tanımları (yalnızca ilk cue'dan önceki STYLE / REGION geçerli). */
 export function parseVtt(text: string): { cues: ParsedCue[]; styles: string[]; regions: Map<string, VttRegion> } {
     const cues: ParsedCue[] = [];

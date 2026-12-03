@@ -12,6 +12,17 @@ From 1.1.0 on, the project follows [Semantic Versioning](https://semver.org/) st
 
 During the initial 1.0.x line, new features were released as patch versions; that ends with 1.1.0.
 
+## [Unreleased]
+
+### Changed
+
+- **Faster start with several players on a page, especially in Safari** — the player's stylesheet is parsed once and shared by every player on the page instead of being copied into each one. With 40 players Safari / iOS sets them up in about 17 ms instead of about 195 ms; Chrome and Firefox were already caching it. Plugin styles still apply after the main stylesheet, and the Document Picture-in-Picture window still gets its own copy. Older browsers without shared stylesheets keep the previous behaviour.
+
+### Internal
+
+- Unused code removed (a few fields that were only ever written, an old skip-segments helper, unused re-exports); no behaviour change.
+- New checks in CI: lint (Biome), unused files / exports / dependencies (knip), package structure (publint + arethetypeswrong) — the last one also runs before every npm release. The size report also shows the brotli size (what most CDNs serve).
+
 ## [1.18.2] — 2026-12-02
 
 ### Added

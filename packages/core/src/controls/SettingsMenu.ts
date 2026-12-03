@@ -553,12 +553,8 @@ export class SettingsMenu {
         }
     }
 
-    /** İç içe alt menüde geri dönülecek üst menüler (en üstteki = açık olanın bir üstü). */
-    private submenuStack: SettingsSubmenuDef[] = [];
-
     private renderSubmenu(def: SettingsSubmenuDef, parents: SettingsSubmenuDef[] = []): void {
         this.beginRender(`custom:${def.key}:${parents.length}`);
-        this.submenuStack = parents;
         this.panel.innerHTML = '';
         this.panel.appendChild(
             this.backRow(def.title, () => {
