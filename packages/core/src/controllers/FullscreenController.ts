@@ -39,6 +39,8 @@ export class FullscreenController {
     /** Sayfa içi tam ekran açıkken çıkış fonksiyonu (plugins/browser-fullscreen). */
     private browserExit: (() => void) | null = null;
     private last = false;
+    /** Girişteki mod — çıkış olayı da aynısını bildirir (sayfa içi çıkışta işaret önceden temizleniyor). */
+    private lastMode: FullscreenMode = 'native';
     private orientationLocked = false;
 
     constructor(private readonly ctx: FullscreenContext) {}
@@ -119,7 +121,8 @@ export class FullscreenController {
         ctx.onState(active);
         if (active !== this.last) {
             this.last = active;
-            const mode = fullscreenMode(!!this.browserExit, !!this.ios.webkitDisplayingFullscreen, e?.type);
+            const mode = active ? fullscreenMode(!!this.browserExit, !!this.ios.webkitDisplayingFullscreen, e?.type) : this.lastMode;
+            this.lastMode = mode;
             ctx.host.dispatchEvent(new CustomEvent('hp:fullscreen', { detail: { state: active ? 'enter' : 'exit', mode } }));
             this.lockOrientation(active && mode !== 'ios');
         }
