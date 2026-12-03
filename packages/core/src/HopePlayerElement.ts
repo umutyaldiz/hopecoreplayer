@@ -37,6 +37,7 @@ import { adoptRootStyle } from './utils/plugin-style';
 import { ChromeController } from './controllers/ChromeController';
 import { CenterPlay } from './controllers/CenterPlay';
 import { TapController } from './controllers/TapController';
+import { FullscreenController } from './controllers/FullscreenController';
 import { createPlayerStore, type PlayerStore } from './state/playerState';
 import type { AdsController } from './plugins/ads';
 import type { GestureControls } from './plugins/gesture';
@@ -145,13 +146,14 @@ export class HopePlayerElement extends ElementBase {
     private readonly videoEl: HTMLVideoElement;
     private readonly mediaEvents: MediaEvents;
     /** Son bildirilen durumlar — olay yalnızca değişince gelir. */
-    private lastFullscreen = false;
     private lastSubtitle: string | null = null;
     private readonly adLayerEl: HTMLDivElement;
     private readonly chromeEl: HTMLDivElement;
     private readonly centerPlay: CenterPlay;
     /** Dokunuş / tık (bkz. controllers/TapController). */
     private readonly tap: TapController;
+    /** Tam ekran (bkz. controllers/FullscreenController). */
+    private readonly fullscreen: FullscreenController;
     private lastUserInputAt = -Infinity;
     /** Son 1 sn içinde izleyici bir şeye bastı mı (bildirim animasyonları otomatik oynatmada çıkmasın). */
     private recentUserInput(): boolean {
@@ -221,8 +223,6 @@ export class HopePlayerElement extends ElementBase {
     private lastHlsActive = -1;
     /** options.audio — kapak + plak sahnesi, kontroller hep görünür, tam ekran yok. */
     private audioMode = false;
-    /** Tarayıcı içi tam ekran açıkken çıkış fonksiyonu (plugins/browser-fullscreen). */
-    private browserFullscreen: (() => void) | null = null;
     private inViewAutoplay: InViewAutoplay | null = null;
     private unregisterSticky: StickyUnregister | null = null;
     private playlistRunner: PlaylistRunner | null = null;
@@ -425,13 +425,23 @@ export class HopePlayerElement extends ElementBase {
             setAdMode: (reduced) => this.controlBar.setAdMode(reduced),
             onAdPhase: () => this.onAdPhase(),
         });
+        this.fullscreen = new FullscreenController({
+            host: this,
+            video: this.videoEl,
+            audioMode: () => this.audioMode,
+            browserFallback: () => this._options.fullscreenMode === 'browser',
+            orientationLock: () => this._options.orientationLock !== false,
+            onState: (active) => this.controlBar.setFullscreenState(active),
+            onIosEnter: () => this.showCaptionsNatively(),
+            onIosExit: () => this.syncCaptionsFromNative(),
+        });
         this.tap = new TapController({
             video: this.videoEl,
             chrome: this.chrome,
             tapGestures: () => this.tapGestures,
             isHolding: () => !!this.gestureControls?.isCurrentlyHolding(),
             compact: () => this.videoArea.hasAttribute('data-compact'),
-            fullscreen: () => this.isFullscreenActive(),
+            fullscreen: () => this.fullscreen.active,
         });
 
         this.sourceManager = new SourceManager(this.videoEl, {
@@ -475,11 +485,11 @@ export class HopePlayerElement extends ElementBase {
             this.videoEl,
             DEFAULT_PLAYBACK_RATES,
             {
-                onRequestFullscreen: () => this.requestFullscreenCompat(),
+                onRequestFullscreen: () => this.fullscreen.enter(),
                 liveSyncPosition: () => this.sourceManager.hlsInstance?.liveSyncPosition ?? null,
                 onLiveState: (atLiveEdge, behind) => this.dispatchEvent(new CustomEvent('hp:live', { detail: { atLiveEdge, behind } })),
-                onExitFullscreen: () => this.exitFullscreenCompat(),
-                isFullscreen: () => this.isFullscreenActive(),
+                onExitFullscreen: () => this.fullscreen.exit(),
+                isFullscreen: () => this.fullscreen.active,
                 // adsController sonradan kurulur — closure'lar her çağrıda güncel this.adsController'ı okur.
                 isAdActive: () => this.isAdPlaying(),
                 interceptTogglePlay: () => this.cancelPrerollWait(),
@@ -514,7 +524,7 @@ export class HopePlayerElement extends ElementBase {
         this.videoArea.appendChild(this.captionRenderer.layerEl);
 
         this.keyboard = new KeyboardController(this, this.videoEl, () =>
-            this.isFullscreenActive() ? this.exitFullscreenCompat() : this.requestFullscreenCompat()
+            this.fullscreen.toggle()
         );
 
         // Tek bir delegasyon dinleyicisi, TÜM butonlar için (bkz. Tooltip.ts'teki
@@ -584,11 +594,7 @@ export class HopePlayerElement extends ElementBase {
         this.addEventListener('pointermove', this.chrome.onPointerMove, { signal });
         this.addEventListener('pointerleave', this.chrome.onPointerLeave, { signal });
         this.addEventListener('pointerdown', this.onPointerDownFocus, { signal });
-        document.addEventListener('fullscreenchange', this.onFullscreenChange, { signal });
-        document.addEventListener('webkitfullscreenchange', this.onFullscreenChange, { signal });
-        // iPhone video tam ekranı (webkitEnterFullscreen) kendi olaylarını yayınlar.
-        this.videoEl.addEventListener('webkitbeginfullscreen', this.onFullscreenChange, { signal });
-        this.videoEl.addEventListener('webkitendfullscreen', this.onFullscreenChange, { signal });
+        this.fullscreen.attach(signal);
         this.addEventListener('contextmenu', this.onContextMenu, { signal });
         this.addEventListener('pointerdown', this.tap.onPointerType, { capture: true, signal });
         // Safari native HLS manifest altyazılarını kendisi textTracks'e ekler — menüye bunları da al.
@@ -633,7 +639,7 @@ export class HopePlayerElement extends ElementBase {
         this.connAbort = null;
         this.mediaEvents.detach();
         this.controlBar.settingsMenu.onOpenChange = null;
-        this.browserFullscreen?.();
+        this.fullscreen.destroy();
         this.controlBar.destroy();
         this.captionRenderer.destroy();
         this.keyboard.destroy();
@@ -843,17 +849,16 @@ export class HopePlayerElement extends ElementBase {
 
     /** Tam ekran (iPhone'da `fullscreenMode`'a göre). Not: öğenin kendi requestFullscreen()'i değil. */
     enterFullscreen(): void {
-        if (!this.isFullscreenActive()) this.requestFullscreenCompat();
+        if (!this.fullscreen.active) this.fullscreen.enter();
     }
     exitFullscreen(): void {
-        if (this.isFullscreenActive()) this.exitFullscreenCompat();
+        if (this.fullscreen.active) this.fullscreen.exit();
     }
     toggleFullscreen(): void {
-        if (this.isFullscreenActive()) this.exitFullscreenCompat();
-        else this.requestFullscreenCompat();
+        this.fullscreen.toggle();
     }
     get isFullscreen(): boolean {
-        return this.isFullscreenActive();
+        return this.fullscreen.active;
     }
 
     /** Kaynak yüklenmeden önce kurulur — ilk oynatma ölçülsün. */
@@ -874,7 +879,7 @@ export class HopePlayerElement extends ElementBase {
                 isAdActive: () => this.isAdPlaying(),
                 currentLevel: () => this.sourceManager.currentLevel(),
                 engine: () => this.sourceManager.engine.engine,
-                isFullscreen: () => this.isFullscreenActive(),
+                isFullscreen: () => this.fullscreen.active,
                 playerId: () => this._options.id,
                 sessionId: () => this.sourceManager.sessionId,
             },
@@ -1032,7 +1037,7 @@ export class HopePlayerElement extends ElementBase {
                 isAdPlaying: () => this.isAdPlaying(),
                 blockAds: () => this.blockChrome('ads', 'hidden'),
                 unblockAds: () => this.unblockChrome('ads'),
-                isFullscreen: () => this.isFullscreenActive(),
+                isFullscreen: () => this.fullscreen.active,
                 addControlButton: (btn, position, place) => this.controlBar.addPluginButton(btn, position, place),
                 settings: {
                     registerToggle: (row) => this.controlBar.settingsMenu.registerToggle(row.key, row),
@@ -2361,7 +2366,7 @@ export class HopePlayerElement extends ElementBase {
                     log: (entry) => this.log.add({ source: 'ads', ...entry }),
                     play: () => void this.play().catch(() => {}),
                     exitFullscreen: () => {
-                        if (this.isFullscreenActive()) this.exitFullscreenCompat();
+                        if (this.fullscreen.active) this.fullscreen.exit();
                     },
                     lockedQualityLabel: () => this.lockedQualityLabel(),
                     // Kalite dosyası değil içerik: aynı videonun 240p ↔ 720p geçişi (ya da HLS → MP4 yedeği) kilidi kapatmasın.
@@ -2464,8 +2469,8 @@ export class HopePlayerElement extends ElementBase {
                     i18n: this.i18n,
                     log: (entry) => this.log.add({ source: 'ads', ...entry }),
                     isBlocked: () => this.chrome.blocked || this.isAdPlaying() || this.casting,
-                    isFullscreen: () => this.isFullscreenActive(),
-                    isNativeFullscreen: () => !!this.iosVideo.webkitDisplayingFullscreen,
+                    isFullscreen: () => this.fullscreen.active,
+                    isNativeFullscreen: () => this.fullscreen.nativeActive,
                     contentKey: () => this.contentKey(),
                 },
                 opts
@@ -2732,67 +2737,6 @@ export class HopePlayerElement extends ElementBase {
         this.rewardedUnlock?.onQualitiesChanged();
     };
 
-    // ── Fullscreen (vendor-prefix uyumlu) ───────────────────────────────
-
-    /** iPhone Safari element tam ekranını desteklemiyor — yalnızca <video>'nun kendi (native kontrollü) tam ekranı. */
-    private get iosVideo(): HTMLVideoElement & {
-        webkitEnterFullscreen?: () => void;
-        webkitExitFullscreen?: () => void;
-        webkitDisplayingFullscreen?: boolean;
-    } {
-        return this.videoEl;
-    }
-
-    private requestFullscreenCompat(): void {
-        if (this.audioMode) return; // ses modunda görüntü yok
-        const el = this as unknown as {
-            requestFullscreen?: () => Promise<void>;
-            webkitRequestFullscreen?: () => void;
-        };
-        const videoFallback = (): void =>
-            this.options.fullscreenMode === 'browser' ? this.enterBrowserFullscreen() : this.iosVideo.webkitEnterFullscreen?.();
-        if (el.requestFullscreen) el.requestFullscreen().catch(videoFallback);
-        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-        else videoFallback();
-    }
-
-    /** Fullscreen API'siz tam ekran: player pencereyi kaplar, kontroller/altyazı/reklam bizde kalır. */
-    private enterBrowserFullscreen(): void {
-        const changed = (): boolean => this.dispatchEvent(new Event('fullscreenchange', { bubbles: true, composed: true }));
-        void import('./plugins/browser-fullscreen').then(({ enterBrowserFullscreen }) => {
-            if (this.browserFullscreen || !this.isConnected) return;
-            this.browserFullscreen = enterBrowserFullscreen(this, this.videoEl, () => {
-                this.browserFullscreen = null;
-                changed();
-            });
-            changed();
-        });
-    }
-
-    private exitFullscreenCompat(): void {
-        if (this.browserFullscreen) {
-            this.browserFullscreen();
-            return;
-        }
-        if (this.iosVideo.webkitDisplayingFullscreen) {
-            this.iosVideo.webkitExitFullscreen?.();
-            return;
-        }
-        const doc = document as unknown as { webkitExitFullscreen?: () => void };
-        if (document.exitFullscreen) void document.exitFullscreen();
-        else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
-    }
-
-    private isFullscreenActive(): boolean {
-        const doc = document as unknown as { webkitFullscreenElement?: Element | null };
-        return (
-            document.fullscreenElement === this ||
-            doc.webkitFullscreenElement === this ||
-            !!this.iosVideo.webkitDisplayingFullscreen ||
-            !!this.browserFullscreen
-        );
-    }
-
     /** Dil değişince (ya da dil dosyası inince) tüm görünür metinler + yazı yönü. */
     private refreshAllLabels(): void {
         this.root.querySelector('.hp-root')?.setAttribute('dir', isRtl(this.i18n.lang) ? 'rtl' : 'ltr');
@@ -2861,7 +2805,7 @@ export class HopePlayerElement extends ElementBase {
                         haptic();
                     },
                     togglePlay: () => (this.videoEl.paused ? void this.videoEl.play().catch(() => {}) : this.videoEl.pause()),
-                    toggleFullscreen: () => (this.isFullscreenActive() ? this.exitFullscreenCompat() : this.requestFullscreenCompat()),
+                    toggleFullscreen: () => this.fullscreen.toggle(),
                     toggleMute: () => {
                         this.videoEl.muted = !this.videoEl.muted;
                     },
@@ -2948,43 +2892,6 @@ export class HopePlayerElement extends ElementBase {
     private announcePosition(time: number): void {
         void this.loadAnnouncements().then((a) => a?.say(this.i18n.srSeeked(durationText(time, this.i18n.lang)), 200));
     }
-
-    /** Telefonda yatay video tam ekrana girince ekranı yatay kilitle, çıkınca bırak (options.orientationLock). */
-    private orientationLocked = false;
-    private lockOrientation(on: boolean): void {
-        const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
-        if (!o?.lock) return;
-        if (!on) {
-            if (this.orientationLocked) {
-                this.orientationLocked = false;
-                try {
-                    o.unlock();
-                } catch {
-                    /* desteklenmiyor */
-                }
-            }
-            return;
-        }
-        const v = this.videoEl;
-        if (this._options.orientationLock === false || !matchMedia('(pointer: coarse)').matches || this.audioMode || v.videoWidth <= v.videoHeight) return;
-        o.lock('landscape').then(
-            () => (this.orientationLocked = true),
-            () => {}
-        );
-    }
-
-    private readonly onFullscreenChange = (e?: Event): void => {
-        const active = this.isFullscreenActive();
-        this.controlBar.setFullscreenState(active);
-        if (active !== this.lastFullscreen) {
-            this.lastFullscreen = active;
-            const mode = this.browserFullscreen ? 'browser' : this.iosVideo.webkitDisplayingFullscreen || e?.type === 'webkitendfullscreen' ? 'ios' : 'native';
-            this.dispatchEvent(new CustomEvent('hp:fullscreen', { detail: { state: active ? 'enter' : 'exit', mode } }));
-            this.lockOrientation(active && mode !== 'ios');
-        }
-        if (e?.type === 'webkitbeginfullscreen') this.showCaptionsNatively();
-        else if (e?.type === 'webkitendfullscreen') this.syncCaptionsFromNative();
-    };
 
     /**
      * iPhone native tam ekranında bizim altyazı katmanımız görünmez — seçili izi 'showing' yapıp iOS'un çizmesine bırakırız.
@@ -3163,7 +3070,7 @@ export class HopePlayerElement extends ElementBase {
                         surface: {
                             videoEl: this.videoEl,
                             containerEl: this.videoArea,
-                            enterFullscreen: () => this.requestFullscreenCompat(),
+                            enterFullscreen: () => this.fullscreen.enter(),
                             labels: () => this.i18n,
                         },
                     },
