@@ -4,6 +4,7 @@
 //
 //   APPLE_TARGET=macos WEBDRIVER_URL=http://localhost:4444 node apps/playground/test/apple/safari.e2e.mjs
 //   APPLE_TARGET=ios   WEBDRIVER_URL=http://localhost:4723 IOS_DEVICE="iPhone 16" IOS_VERSION=18.5 node …
+import { execSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -139,7 +140,15 @@ async function test(name, fn) {
 
 async function renewSession() {
     console.log('  oturum takıldı — yeni oturum açılıyor');
-    await s.close();
+    // Takılan Safari eski oturuma bağlı kalıyor ("already paired") — macOS'ta Safari'yi kapat.
+    if (!IOS) {
+        try {
+            execSync('pkill -9 -x Safari', { stdio: 'ignore' });
+        } catch {
+            /* Safari zaten kapalı */
+        }
+        await sleep(3000);
+    } else await s.close();
     try {
         s = await Session.create(WD, caps, { attempts: 2 });
     } catch (e) {
@@ -241,9 +250,15 @@ await test('[5] Altyazı: <track> kullanılmıyor (iOS kod 4), ipuçları yükle
 
 /** HLS oynat: motor beklenen mi, zaman ilerliyor mu, hata ekranı yok mu. */
 async function hlsPlays(hls, expect) {
+    // Adımlar yazdırılıyor: takılırsa hangi adımda olduğu logda görünsün.
+    const step = (m) => console.log(`  … ${m}`);
+    step('sayfa açılıyor, HLS kaynağı veriliyor');
     await open('/', { src: '/hls/master.m3u8', muted: true, ...(hls ? { hls } : {}) });
+    step(`meta veri geldi, motor ${await s.run(() => document.getElementById('player').playbackEngine?.engine)} — oynat'a dokunuluyor`);
     await s.tap('[part="center-play-button"]');
+    step('dokunuldu, oynaması bekleniyor');
     await s.waitFor(() => !document.getElementById('player').shadowRoot.querySelector('video').paused, { timeoutMs: 15000 });
+    step('oynuyor, zaman ilerlemesi ölçülüyor');
     const a = await advancing();
     const r = await s.run(() => {
         const el = document.getElementById('player');
@@ -257,10 +272,10 @@ async function hlsPlays(hls, expect) {
     ok(!err, 'hata ekranı yok');
 }
 
-// 1.18.0'dan beri varsayılan: MSE / ManagedMediaSource varsa Safari'de de hls.js; yoksa Safari'nin kendi HLS'i.
-await test('[6] HLS (varsayılan): MSE varsa hls.js, yoksa Safari native HLS', () => hlsPlays(null, (mse) => (mse ? 'hls.js' : 'native-hls')));
+await test("[6a] HLS: hls.engine 'native' ile Safari'nin kendi oynatıcısı", () => hlsPlays({ engine: 'native' }, () => 'native-hls'));
 
-await test("[6b] HLS: hls.engine 'native' ile Safari'nin kendi oynatıcısı", () => hlsPlays({ engine: 'native' }, () => 'native-hls'));
+// 1.18.0'dan beri varsayılan: MSE / ManagedMediaSource varsa Safari'de de hls.js; yoksa Safari'nin kendi HLS'i.
+await test('[6b] HLS (varsayılan): MSE varsa hls.js, yoksa Safari native HLS', () => hlsPlays(null, (mse) => (mse ? 'hls.js' : 'native-hls')));
 
 await test('[7] QR ile devam (?vtime=5): erken sarma Safari\'de sıfırlanmıyor', async () => {
     await s.goto(`${BASE}/?feature=qr-resume&vtime=5`);
