@@ -14,6 +14,8 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ## [Unreleased]
 
+## [1.20.0] — 2026-12-05
+
 ### Changed
 
 - **Moving the player no longer interrupts playback** — moving the player to another place on the page (for example into a modal or another column, or a framework reordering its list) keeps the video playing from the same position, with all controls and plugins in place; it used to reload the source. `moveBefore()` is supported too. Changing or turning off an option such as `playlist`, `story`, `markers`, `segments`, `loopSection`, `sticky`, `gesture`, `inViewAutoplay`, `spriteThumbnails`, `qrResume`, `pauseAd` or `liveWallClock` now updates or removes that feature; before, the first setup stayed.
