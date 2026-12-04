@@ -779,9 +779,31 @@ async function testGlobalShortcuts(browser) {
     await context.close();
 }
 
+async function testFeaturesAfterMove(browser) {
+    console.log('\n[14] Seçenekle kurulan özellikler: kapatınca kalkar, player DOM\'da taşınınca geri kurulur');
+    const { context, page } = await open(browser, { src: '/sample-30s.mp4', transcript: true, share: true });
+    const ctrls = () => el(page, (p) => ['transcript', 'share'].filter((k) => p.shadowRoot.querySelector(`[data-ctrl="${k}"]`)));
+    await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('[data-ctrl="share"]'), null, { timeout: 5000 }).catch(() => {});
+    ok((await ctrls()).length === 2, `transkript ve paylaşım butonu var (${await ctrls()})`);
+    await el(page, (p) => (p.options = { ...p.options, share: false }));
+    await page.waitForTimeout(300);
+    ok(JSON.stringify(await ctrls()) === '["transcript"]', `share: false → paylaşım kalktı (${await ctrls()})`);
+    // Başka bir kutuya taşı: kaldırılıp yeniden eklenir.
+    await el(page, (p) => {
+        const box = document.createElement('div');
+        document.body.append(box);
+        box.append(p);
+    });
+    await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('[data-ctrl="transcript"]'), null, { timeout: 5000 }).catch(() => {});
+    ok(JSON.stringify(await ctrls()) === '["transcript"]', `taşındıktan sonra transkript geri kuruldu (${await ctrls()})`);
+    ok(page.__errors.length === 0, `sayfa hatası yok (${page.__errors.join(' | ')})`);
+    await context.close();
+}
+
 (async () => {
     const browser = await launchBrowser();
     try {
+        await testFeaturesAfterMove(browser);
         await testGlobalShortcuts(browser);
         await testMicroAnimations(browser);
         await testLoadingNoFlicker(browser);
