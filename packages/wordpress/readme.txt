@@ -4,7 +4,7 @@ Tags: video player, hls, video ads, vast, audio player
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.18.2
+Stable tag: 1.19.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -119,6 +119,9 @@ Open-source libraries bundled into the player (loaded only when needed):
 
 == Changelog ==
 
+= 1.19.0 =
+* Player 1.19.0: faster start with several players on a page (especially in Safari), smaller first download, story videos no longer keep the previous video's error screen, plugin buttons come back after the player is moved on the page.
+
 = 1.18.2 =
 * Player 1.18.2: simpler bottom row on narrow players and phones (double tap to seek, no skip buttons), seek bar fill up to the pointer, settings menu stays inside the player in right-to-left languages.
 
@@ -143,6 +146,9 @@ Open-source libraries bundled into the player (loaded only when needed):
 * First WordPress.org release, with player 1.14.1: block, shortcode, settings page, optional core Video block replacement.
 
 == Upgrade Notice ==
+
+= 1.19.0 =
+Faster start with many players, smaller first download, story error screen fix.
 
 = 1.18.2 =
 Simpler phone layout, seek bar hover fill, right-to-left settings menu fix.
