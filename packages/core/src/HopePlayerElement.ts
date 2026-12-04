@@ -1,5 +1,5 @@
 import tailwindCss from './theme/tailwind.css?inline';
-import type { HopeSourceOption, AdsOptions, HopePlayerOptions, HopeQoeMetrics, WatchPartyMessage, CourseProgress, PrivacyConsent, HopeQualityInfo, HopeSubtitleInfo, Scte35Signal } from './types';
+import type { HopeSourceOption, HopePlayerOptions, HopeQoeMetrics, WatchPartyMessage, CourseProgress, PrivacyConsent, HopeQualityInfo, HopeSubtitleInfo } from './types';
 import type Hls from 'hls.js';
 import { SourceManager, type PlaybackEngineInfo, type StreamAudioTrack } from './hls/SourceManager';
 import { sourceFormat } from './hls/sourceGroups';
@@ -29,10 +29,10 @@ import { TapController } from './controllers/TapController';
 import { FullscreenController } from './controllers/FullscreenController';
 import { CaptionsController, streamTrackLabel, uniqueLabel } from './controllers/CaptionsController';
 import { A11yController } from './controllers/A11yController';
+import { AdsCoordinator } from './controllers/AdsCoordinator';
 import { FeatureRegistry, featureKey, featureOptions, type Feature } from './controllers/FeatureSlot';
 import { SourceController } from './controllers/SourceController';
 import { createPlayerStore, type PlayerStore } from './state/playerState';
-import type { AdsController } from './plugins/ads';
 import type { GestureControls } from './plugins/gesture';
 import type { LoopSection } from './plugins/loop-section';
 import type { AudioStage } from './plugins/audio';
@@ -56,22 +56,18 @@ import type { Review } from './plugins/review';
 import type { Reconnect } from './plugins/reconnect';
 import type { AudioDescription } from './plugins/audio-description';
 import type { EngagementController } from './plugins/engagement';
-import { getPrivacy, onPrivacyChange, privacyReady, setPrivacyPending, updatePrivacy, type PrivacyState } from './utils/privacy';
+import { getPrivacy, onPrivacyChange, setPrivacyPending, updatePrivacy, type PrivacyState } from './utils/privacy';
 import type { PluginHost } from './plugin-api/PluginHost';
 import type { HopePlugin, PluginEntry, PluginInstanceHandle, PluginLoader } from './plugin-api/types';
 import { globalPluginEntries, onGlobalPluginsChange, registerPlugin } from './plugin-api/registry';
 import type { PlaybackHistory } from './plugins/history';
 import type { QoeTracker } from './plugins/analytics';
 import type { QrResume } from './plugins/qr-resume';
-import type { PauseAd } from './plugins/pause-ad';
-import type { AdTriggers } from './plugins/ad-triggers';
 import type { CastController, CastMedia } from './plugins/cast';
 import type { Dubbing } from './plugins/dubbing';
 import type { LiveWallClock } from './plugins/live';
-import type { DaiController } from './plugins/dai';
 import { createLocaleStrings, applyLocale, onLocaleStrings, ensureLocale, isRtl } from './i18n';
-import { PrerollGate, expectsPreroll, DEFAULT_PREROLL_TIMEOUT_MS } from './plugins/ads/PrerollGate';
-import { preconnectAdHosts } from './plugins/ads/preconnect';
+import { PrerollGate } from './plugins/ads/PrerollGate';
 import type { HopeLocaleStrings } from './i18n/types';
 
 const DEFAULT_PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -165,13 +161,8 @@ export class HopePlayerElement extends ElementBase {
     private readonly tooltip: TooltipController;
     private readonly keyboard: KeyboardController;
     private readonly loadingSpinner: LoadingSpinner;
-    /**
-     * Preroll kapısı — reklam plugin'i yüklenmeden önce kurulur ki autoplay / ilk play araya kaçmasın.
-     * Video'nun 'play'/'pause' dinleyicilerinin İLKİ olmalı (yuttuğu olayları UI ve hp:play görmesin).
-     */
-    private readonly prerollGate: PrerollGate;
-    /** Ads plugin kurulumu sürüyor — erken başlatılan kurulum ile sonraki bekleme aynı promise'i paylaşır. */
-    private adsInstall: Promise<void> | null = null;
+    /** Reklamlar: IMA, preroll kapısı, duraklatma reklamı, tetikleyiciler, sponsorluk, DAI, SCTE-35 (bkz. controllers/AdsCoordinator). */
+    private readonly ads: AdsCoordinator;
     private readonly errorScreen: ErrorScreen;
     /** İleri/geri sarmada sağda/solda beliren anlık bildirim. */
     private readonly seekFeedback: SeekFeedback;
@@ -188,14 +179,12 @@ export class HopePlayerElement extends ElementBase {
     private readonly log = new ErrorLog();
     /** options.tapGestures kuruluysa (plugins/tap-gestures). */
     private tapGestures: TapGestures | null = null;
-    private adsController: AdsController | null = null;
     private audioStage: AudioStage | null = null;
     /** Seçenekle kurulan tembel özellikler (bkz. controllers/FeatureSlot). */
     private readonly features = new FeatureRegistry();
     /** Kalite kilidi (rewardedUnlock eklentisi) — kilitliyse yüksek kaliteler menüde kilitli, HLS'te üst sınır var. */
     private qualityGate: { isLocked(height: number | null): boolean; requestUnlock(): void } | null = null;
     private readonly rewardedUnlock = this.features.slot<import('./plugins/rewarded').RewardedUnlock>();
-    private readonly sponsorship = this.features.slot<import('./plugins/sponsorship').SponsorshipLayer>();
     /** options.audio — kapak + plak sahnesi, kontroller hep görünür, tam ekran yok. */
     private audioMode = false;
     private readonly gesture = this.features.slot<GestureControls>();
@@ -245,8 +234,6 @@ export class HopePlayerElement extends ElementBase {
     private qoeTracker: QoeTracker | null = null;
     private analyticsKey = '';
     private readonly qrResume = this.features.slot<QrResume>();
-    private readonly pauseAd = this.features.slot<PauseAd>();
-    private readonly adTriggers = this.features.slot<AdTriggers>();
     private readonly castController = this.features.slot<CastController>(true);
     /** İçerik Chromecast'te oynuyor (player kumanda) — yerel reklam / otomatik oynatma devre dışı. */
     private casting = false;
@@ -258,7 +245,6 @@ export class HopePlayerElement extends ElementBase {
     /** Son uygulanan seçenekler — dublaj geçişi kaynak listesini buradan kurar. */
     private playOptions: HopePlayerOptions = {};
     private readonly liveWallClock = this.features.slot<LiveWallClock>();
-    private daiController: DaiController | null = null;
     private readonly instanceKey: string;
 
     private streamAudio: { tracks: StreamAudioTrack[]; active: number } = { tracks: [], active: -1 };
@@ -277,7 +263,7 @@ export class HopePlayerElement extends ElementBase {
     private lastSynced: { options: HopePlayerOptions; attrs: string } | null = null;
     /**
      * applyOptions'ın asenkron kısmı (plugin kurulumu + kaynak yükleme) aynı anda tek kez çalışır. İki geçiş
-     * üst üste binince `!this.adsController` gibi kontroller ikisinde de geçiyor, plugin (ör. IMA) iki kez kuruluyordu.
+     * üst üste binince `!this.ads.ima` gibi kontroller ikisinde de geçiyor, plugin (ör. IMA) iki kez kuruluyordu.
      * Çalışırken gelen seçenekler bekletilir; bitince yalnızca en sonuncusu uygulanır.
      */
     private pluginApplyRun: Promise<void> | null = null;
@@ -317,8 +303,10 @@ export class HopePlayerElement extends ElementBase {
             segments: () => this._options.segments,
         });
 
-        this.prerollGate = new PrerollGate(this.videoEl);
-        this.prerollGate.onWaitChange = (waiting) => this.onPrerollWaitChange(waiting);
+        // Preroll kapısı reklam eklentisinden önce kurulur: videonun ilk play / pause dinleyicisi olmalı
+        // (yuttuğu olayları UI ve hp:play görmesin), autoplay / ilk play araya kaçmasın.
+        const prerollGate = new PrerollGate(this.videoEl);
+        prerollGate.onWaitChange = (waiting) => this.onPrerollWaitChange(waiting);
         this.videoEl.addEventListener('error', this.onMediaError);
         this.videoEl.addEventListener('durationchange', this.onDurationForReconnect);
         this.videoEl.addEventListener('hp-internal:subtitle-error', this.onSubtitleError);
@@ -420,7 +408,7 @@ export class HopePlayerElement extends ElementBase {
                 if (height > 0) this.dispatchEvent(new CustomEvent('hp:qualitychange', { detail: { label: `${height}p`, auto, height, bitrate } }));
             },
             onSourceLoad: (src, format) => {
-                this.scte35Tracker?.reset();
+                this.ads.onSourceLoad();
                 if (this.streamChapters) {
                     this.streamChapters = null;
                     void this.syncSegments();
@@ -442,6 +430,32 @@ export class HopePlayerElement extends ElementBase {
                     fatal: e.fatal,
                     details: { url: e.url, httpStatus: e.httpStatus, reason: e.reason, engine: e.engine ?? 'hls.js' },
                 }),
+        });
+        this.ads = new AdsCoordinator({
+            host: this,
+            video: this.videoEl,
+            videoArea: this.videoArea,
+            adLayer: this.adLayerEl,
+            gate: prerollGate,
+            i18n: this.i18n,
+            sources: this.sourceManager,
+            fullscreen: this.fullscreen,
+            features: this.features,
+            log: this.log,
+            options: () => this._options,
+            locale: () => this.localeCode,
+            controlBar: () => this.controlBar,
+            chromeBlocked: () => this.chrome.blocked,
+            blockChrome: () => this.blockChrome('ads', 'reduced'),
+            unblockChrome: () => this.unblockChrome('ads'),
+            isAdPlaying: () => this.isAdPlaying(),
+            casting: () => this.casting,
+            contentKey: () => this.source.contentKey(),
+            transformTag: (url, type) => this.adTagTransform(url, type),
+            isAtLiveEdge: () => this.isAtLiveEdge(),
+            seekToLiveEdge: () => this.seekToLiveEdge(),
+            disableSeeking: () => this.disableSeeking(),
+            enableSeeking: () => this.enableSeeking(),
         });
         this.a11y = new A11yController({
             host: this,
@@ -485,18 +499,18 @@ export class HopePlayerElement extends ElementBase {
                 onLiveState: (atLiveEdge, behind) => this.dispatchEvent(new CustomEvent('hp:live', { detail: { atLiveEdge, behind } })),
                 onExitFullscreen: () => this.fullscreen.exit(),
                 isFullscreen: () => this.fullscreen.active,
-                // adsController sonradan kurulur — closure'lar her çağrıda güncel this.adsController'ı okur.
+                // IMA sonradan kurulur — closure'lar her çağrıda güncel this.ads.ima'yı okur.
                 isAdActive: () => this.isAdPlaying(),
-                interceptTogglePlay: () => this.cancelPrerollWait(),
+                interceptTogglePlay: () => this.ads.cancelWait(),
                 onLoadingChange: (loading) => this.chrome.setLoading(loading),
                 onTogglePip: () => this.toggleDocPip(),
-                adTogglePlay: () => this.adsController?.toggleAdPlayPause(),
-                adIsPaused: () => this.adsController?.isAdPaused() ?? true,
+                adTogglePlay: () => this.ads.ima?.toggleAdPlayPause(),
+                adIsPaused: () => this.ads.ima?.isAdPaused() ?? true,
                 adVolume: {
                     isAdActive: () => this.isAdPlaying(),
-                    getVolume: () => this.adsController?.getAdVolume() ?? 1,
-                    setVolume: (v) => this.adsController?.setAdVolume(v),
-                    toggleMute: () => this.adsController?.toggleAdMute(),
+                    getVolume: () => this.ads.ima?.getAdVolume() ?? 1,
+                    setVolume: (v) => this.ads.ima?.setAdVolume(v),
+                    toggleMute: () => this.ads.ima?.toggleAdMute(),
                 },
             },
             this.i18n
@@ -532,7 +546,7 @@ export class HopePlayerElement extends ElementBase {
         this.videoArea.appendChild(this.seekFeedback.el);
         this.controlBar.onSkip = (delta) => this.seekFeedback.show(delta);
         this.keyboard.onSeek = (delta) => this.seekFeedback.show(delta);
-        this.keyboard.interceptTogglePlay = () => this.cancelPrerollWait();
+        this.keyboard.interceptTogglePlay = () => this.ads.cancelWait();
         this.keyboard.onToggleCaptions = () => this.captions.toggle();
         this.keyboard.onTogglePip = () => {
             if (!document.pictureInPictureEnabled && !this.docPipOptions) return false;
@@ -657,9 +671,7 @@ export class HopePlayerElement extends ElementBase {
         this.videoEl.removeEventListener('hp-internal:subtitle-error', this.onSubtitleError);
         this.tapGestures?.destroy();
         this.sourceManager.destroy();
-        this.adsController?.destroy();
-        this.adsController = null;
-        this.adsInstall = null;
+        this.ads.teardown();
         this.audioStage?.destroy();
         this.audioStage = null;
         this.features.destroy();
@@ -690,9 +702,6 @@ export class HopePlayerElement extends ElementBase {
         this.qoeTracker = null;
         this.analyticsKey = '';
         this.dubbingKey = '';
-        this.daiController?.destroy();
-        this.daiController = null;
-        this.prerollGate.release(false);
         this.chrome.cancelAutoHide();
         if (this.bootGraceTimer) clearTimeout(this.bootGraceTimer);
         this.features.detachBar();
@@ -728,7 +737,7 @@ export class HopePlayerElement extends ElementBase {
 
     play(): Promise<void> {
         // Preroll bekleniyorsa istek kapıda tutulur; reklam (ya da reklamsız içerik) kapı açılınca başlar.
-        if (this.prerollGate.interceptPlay()) return Promise.resolve();
+        if (this.ads.interceptPlay()) return Promise.resolve();
         return this.videoEl.play();
     }
 
@@ -904,7 +913,7 @@ export class HopePlayerElement extends ElementBase {
      * `window.top.document.querySelector('hope-player').closeAdTrigger()`.
      */
     closeAdTrigger(): void {
-        this.adTriggers.instance?.close('user');
+        this.ads.closeTrigger();
     }
 
     /** Teknik istatistik panelini aç/kapat (`force`: true = aç, false = kapat). Sağ tık menüsündeki "İstatistikler" ile aynı. */
@@ -1075,14 +1084,7 @@ export class HopePlayerElement extends ElementBase {
     /** Onay değişti: olay yayılır; reklam onayı geri çekilirse sayfa içi reklamlar kalkar, verilirse kurulur. */
     private onPrivacyChanged(state: Readonly<PrivacyState>, source: string): void {
         this.dispatchEvent(new CustomEvent('hp:privacy', { detail: { consent: { ...state }, source } }));
-        const o = this._options;
-        if (!state.ads) {
-            this.pauseAd.destroy();
-            this.adTriggers.destroy();
-        } else if (this.isConnected) {
-            if (o.ads && !this.adsController) void this.installAdsOnce(o);
-            void this.applyAdTriggers(o);
-        }
+        this.ads.onPrivacy(state.ads, this.isConnected);
     }
 
     /** Gizlilik onayını değiştir (kendi onay sisteminiz) — yalnızca verilen alanlar; sayfadaki tüm player'lar etkilenir. */
@@ -1198,16 +1200,7 @@ export class HopePlayerElement extends ElementBase {
 
     /** applyOptions'ın asenkron kısmı — yalnızca queuePluginApply üzerinden, sırayla çalışır. */
     private async applyPluginsAndPlayback(options: HopePlayerOptions): Promise<void> {
-        if (options.ads && !this.adsController) {
-            const adsOptions: AdsOptions = options.ads === true ? {} : options.ads;
-            // Kapı kaynak yüklenmeden / autoplay denenmeden önce kurulur — içerik preroll'dan önce oynamasın.
-            if (expectsPreroll(adsOptions) && !this.prerollGate.isArmed) {
-                this.prerollGate.arm(adsOptions.prerollTimeoutMs ?? DEFAULT_PREROLL_TIMEOUT_MS);
-            }
-            preconnectAdHosts();
-            // IMA SDK + reklam isteği kaynak yüklemesiyle PARALEL başlasın (countdown varken reklam sonra istenir).
-            if (!options.countdownScreen && !options.ageGate) void this.installAdsOnce(options);
-        }
+        this.ads.prepare(options);
 
         await this.applyAudioMode(options);
 
@@ -1266,7 +1259,7 @@ export class HopePlayerElement extends ElementBase {
         const cmcd = options.cmcd ? { ...(options.cmcd === true ? {} : options.cmcd) } : null;
         if (cmcd && !cmcd.contentId && options.id) cmcd.contentId = options.id;
         this.sourceManager.configure(options.hls, { dash: options.dash, drm: options.drm, qualityLimit: options.qualityLimit, cmcd });
-        this.applyScte35(!!(options.scte35 || (typeof options.ads === 'object' && options.ads.live?.scte35)));
+        this.ads.applyScte35(!!(options.scte35 || (typeof options.ads === 'object' && options.ads.live?.scte35)));
         await this.applyAnalytics(options);
         this.errorScreen.dismiss();
         this.reconnect?.reset();
@@ -1278,9 +1271,7 @@ export class HopePlayerElement extends ElementBase {
         this.playOptions = options;
         await this.source.start(this.playbackSources(options), options);
 
-        await this.installAdsOnce(options);
-        await this.applySponsorship(options);
-        await this.applyAdTriggers(options);
+        await this.ads.apply(options);
         await this.applyCast(options);
 
         // Seçenek değişince yeniden kurulur, kaldırılınca kalkar (bkz. controllers/FeatureSlot).
@@ -1351,7 +1342,7 @@ export class HopePlayerElement extends ElementBase {
                         setPoster: (url) => {
                             this.videoEl.poster = url;
                         },
-                        requestFreshAd: (tag) => this.adsController?.resetForNewItem(tag),
+                        requestFreshAd: (tag) => this.ads.ima?.resetForNewItem(tag),
                         isAdActive: () => this.isAdPlaying(),
                         i18n: this.i18n,
                     },
@@ -1373,7 +1364,7 @@ export class HopePlayerElement extends ElementBase {
                         setPoster: (url) => {
                             this.videoEl.poster = url;
                         },
-                        requestFreshAd: (tag) => this.adsController?.resetForNewItem(tag),
+                        requestFreshAd: (tag) => this.ads.ima?.resetForNewItem(tag),
                         i18n: this.i18n,
                     },
                     options.story!
@@ -1481,11 +1472,7 @@ export class HopePlayerElement extends ElementBase {
 
         await this.syncTapGestures();
 
-        await this.pauseAd.keyed(
-            options.pauseAd?.adUnitPath && getPrivacy().ads ? featureKey(options.pauseAd) : '',
-            () => import('./plugins/pause-ad'),
-            (m) => m.installPauseAd({ videoEl: this.videoEl, hostEl: this, videoArea: this.videoArea, i18n: this.i18n, isBlocked: () => this.chrome.blocked }, options.pauseAd!)
-        );
+        await this.ads.applyLate(options);
 
         this.dubbingKey = dubKey;
         await this.dubbing.keyed(
@@ -1527,22 +1514,6 @@ export class HopePlayerElement extends ElementBase {
         );
         // Canlıda seek bar hover'ında duvar saati tooltip'i gösterilir, varsayılan "-1:24" değil.
         this.controlBar.seekBar.liveHoverHandled = !!this.liveWallClock.instance;
-
-        if (options.dai && !this.daiController) {
-            const { installDai } = await import('./plugins/dai');
-            this.daiController = await installDai(
-                {
-                    videoEl: this.videoEl,
-                    hostEl: this,
-                    adUiEl: this.adLayerEl,
-                    loadStreamUrl: (url, type) => this.sourceManager.load(url, type),
-                    engines: () => ({ hls: this.sourceManager.hlsInstance, dash: this.sourceManager.dashPlayer }),
-                    disableSeeking: () => this.disableSeeking(),
-                    enableSeeking: () => this.enableSeeking(),
-                },
-                options.dai
-            );
-        }
 
         this.captions.setOptionTracks(options.subtitles);
     }
@@ -2013,8 +1984,7 @@ export class HopePlayerElement extends ElementBase {
                         contentKey: () => this.source.contentKey(),
                         onRemoteChange: (remote) => {
                             this.casting = remote;
-                            this.adsController?.setRemote(remote);
-                            if (remote) this.prerollGate.release(false);
+                            this.ads.setRemote(remote);
                         },
                     },
                     opts!
@@ -2048,78 +2018,6 @@ export class HopePlayerElement extends ElementBase {
             // Tag'ler Cast parçasında üretilir (castAds.ts) — VAST yardımcıları ana pakete girmesin.
             ads: { cast: c.ads, options: typeof o.ads === 'object' ? o.ads : null },
         };
-    }
-
-    private async applyAdTriggers(options: HopePlayerOptions): Promise<void> {
-        const opts = getPrivacy().ads ? options.adTriggers : undefined;
-        await this.adTriggers.persistent(
-            !!(opts?.endpoint || opts?.config),
-            () => import('./plugins/ad-triggers'),
-            ({ installAdTriggers }) =>
-                installAdTriggers(
-                    {
-                        hostEl: this,
-                        videoEl: this.videoEl,
-                        overlayEl: this.videoArea,
-                        i18n: this.i18n,
-                        log: (entry) => this.log.add({ source: 'ads', ...entry }),
-                        isBlocked: () => this.chrome.blocked || this.isAdPlaying() || this.casting,
-                        isFullscreen: () => this.fullscreen.active,
-                        isNativeFullscreen: () => this.fullscreen.nativeActive,
-                        contentKey: () => this.source.contentKey(),
-                    },
-                    opts!
-                ),
-            (f) => f.update(opts!)
-        );
-    }
-
-    private async applySponsorship(options: HopePlayerOptions): Promise<void> {
-        const opts = options.sponsorship;
-        await this.sponsorship.persistent(
-            !!opts?.endpoint,
-            () => import('./plugins/sponsorship'),
-            ({ installSponsorship }) =>
-                installSponsorship(
-                    {
-                        hostEl: this,
-                        videoEl: this.videoEl,
-                        overlayEl: this.videoArea,
-                        i18n: this.i18n,
-                        log: (entry) => this.log.add({ source: 'player', ...entry }),
-                    },
-                    opts!
-                ),
-            (f) => f.update(opts!)
-        );
-    }
-
-    // ── SCTE-35 (ayrı parça) ──
-    private scte35Tracker: import('./scte35').Scte35Tracker | null = null;
-    private scte35Queue: Scte35Signal[] | null = null;
-    private readonly scte35Sink = (s: Scte35Signal): void => {
-        if (this.scte35Tracker) this.scte35Tracker.push(s);
-        else this.scte35Queue?.push(s);
-    };
-
-    /** `scte35` / `ads.live.scte35`: sinyal okuma açılır; parça inene kadar gelen sinyaller sırada bekler. */
-    private applyScte35(on: boolean): void {
-        this.sourceManager.setScte35(on ? this.scte35Sink : null);
-        if (!on) {
-            this.scte35Tracker?.destroy();
-            this.scte35Tracker = null;
-            this.scte35Queue = null;
-            return;
-        }
-        if (this.scte35Tracker || this.scte35Queue) return;
-        this.scte35Queue = [];
-        void import('./scte35').then(({ Scte35Tracker }) => {
-            if (!this.scte35Queue) return;
-            const tracker = new Scte35Tracker(this);
-            this.scte35Tracker = tracker;
-            for (const s of this.scte35Queue) tracker.push(s);
-            this.scte35Queue = null;
-        });
     }
 
     /** Canlı yayında hedef uç: hls.js'in canlı konumu ya da seekable sonu. */
@@ -2305,7 +2203,7 @@ export class HopePlayerElement extends ElementBase {
         // kayan sayfa yüzünden bırakma başka bir kontrole (ör. seek bar) düşüyor, tıklama kayboluyordu.
         this.focus({ preventScroll: true });
         // AdDisplayContainer.initialize() bir kullanıcı jestinde çağrılmalı (IMA) — player'a ilk dokunuşta.
-        this.adsController?.initializeDisplayContainerOnce();
+        this.ads.ima?.initializeDisplayContainerOnce();
     };
 
     /**
@@ -2371,71 +2269,6 @@ export class HopePlayerElement extends ElementBase {
         }
     }
 
-    /** Ads plugin'ini bir kez kurar; erken (paralel) başlatılan kurulum varsa onu bekler. */
-    private installAdsOnce(options: HopePlayerOptions): Promise<void> {
-        if (!options.ads || this.adsController) return Promise.resolve();
-        if (!this.adsInstall) {
-            const adsOptions: AdsOptions = options.ads === true ? {} : options.ads;
-            this.adsInstall = (async () => {
-                // Reklamsız entegrasyonlarda bu import hiç tetiklenmez — bkz. plan:
-                // "eklenmeyen plugin yük bindirmemeli" (dinamik import = ayrı chunk).
-                await privacyReady();
-                if (!getPrivacy().ads) {
-                    // Gizlilik: reklam onayı yok — içerik reklamsız başlar; onay gelirse onPrivacyChanged kurar.
-                    this.prerollGate.release(true);
-                    this.adsInstall = null;
-                    return;
-                }
-                const { installAds } = await import('./plugins/ads');
-                this.adsController = await installAds(
-                    {
-                        videoEl: this.videoEl,
-                        hostEl: this,
-                        adLayerEl: this.adLayerEl,
-                        hideChrome: () => this.blockChrome('ads', 'reduced'),
-                        showChrome: () => this.unblockChrome('ads'),
-                        // IMA'nın KENDİ UI'ı üzerinden (ör. reklam video'suna
-                        // tıklama) duraklatılır/devam ettirilirse toolbar'ımızın
-                        // ikonu da senkron kalsın diye.
-                        onAdPlayStateChange: () => this.controlBar.refreshAdPlayState(),
-                        locale: this.localeCode,
-                        prerollGate: this.prerollGate,
-                        log: (entry) => this.log.add({ source: 'ads', ...entry }),
-                        onAdProgress: (info) => this.controlBar.setAdInfo(info),
-                        // Sürekli oynatma (vconp): playlist / story bir sonraki içeriği kendiliğinden başlatıyorsa.
-                        isContinuousPlayback: () => {
-                            const o = this._options;
-                            const auto = (v: unknown) => !!v && (v as { autoplayNext?: boolean }).autoplayNext !== false;
-                            return auto(o.playlist) || auto(o.story);
-                        },
-                        audioPoster: (() => {
-                            if (!options.audio) return undefined;
-                            const a = options.audio === true ? {} : options.audio;
-                            return a.adPoster ? new URL(a.adPoster, document.baseURI).href : undefined;
-                        })(),
-                        transformTag: (url, type) => this.adTagTransform(url, type),
-                        labels: () => this.i18n,
-                        isAtLiveEdge: () => this.isAtLiveEdge(),
-                        seekToLiveEdge: () => this.seekToLiveEdge(),
-                        surface: {
-                            videoEl: this.videoEl,
-                            containerEl: this.videoArea,
-                            enterFullscreen: () => this.fullscreen.enter(),
-                            labels: () => this.i18n,
-                        },
-                    },
-                    adsOptions
-                );
-            })().catch((err) => {
-                // Plugin parçası yüklenemedi — içerik reklamsız oynar, bekleyen oynatma isteği başlar.
-                this.prerollGate.release(true);
-                this.adsInstall = null;
-                this.dispatchEvent(new CustomEvent('hp:aderror', { detail: { message: String(err) } }));
-            });
-        }
-        return this.adsInstall;
-    }
-
     /** Preroll beklemesi başladı / bitti: halka döner, toolbar görünür kalır, oynat butonu "duraklat" görünür. */
     private onPrerollWaitChange(waiting: boolean): void {
         this.controlBar.setPendingPlay(waiting);
@@ -2445,12 +2278,4 @@ export class HopePlayerElement extends ElementBase {
         const showCenter = !waiting && this.videoEl.paused;
         this.centerPlay.setShown(showCenter);
     }
-
-    /** Preroll beklenirken basılan oynat/duraklat (buton, Space/K) beklemeyi iptal eder. */
-    private cancelPrerollWait(): boolean {
-        if (!this.prerollGate.isWaiting) return false;
-        this.prerollGate.cancelIntent();
-        return true;
-    }
-
 }
