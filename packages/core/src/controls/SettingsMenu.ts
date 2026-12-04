@@ -202,7 +202,6 @@ export class SettingsMenu {
             e.stopPropagation();
             this.toggle();
         });
-        document.addEventListener('click', this.onDocumentClick, { capture: true, signal: this.abort.signal });
         // Çizim parçası: fare / odak yaklaşınca ya da boşta önceden yüklenir — açılışta beklenmez.
         for (const ev of ['pointerenter', 'focusin', 'touchstart']) this.el.addEventListener(ev, () => void loadPanels(), { once: true, passive: true, signal: this.abort.signal });
         const idle = (globalThis as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
@@ -432,7 +431,21 @@ export class SettingsMenu {
         this.render();
     }
 
+    /** Dışarı tıklayınca kapanma (sayfa dinleyicisi; ControlBar bağlanınca kurar). */
+    private doc: AbortController | null = null;
+    connect(): void {
+        if (this.doc) return;
+        this.doc = new AbortController();
+        document.addEventListener('click', this.onDocumentClick, { capture: true, signal: this.doc.signal });
+    }
+
+    disconnect(): void {
+        this.doc?.abort();
+        this.doc = null;
+    }
+
     destroy(): void {
+        this.disconnect();
         this.abort.abort();
         this.panelObserver.disconnect();
         this.quickObserver.disconnect();
