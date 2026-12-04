@@ -829,6 +829,9 @@ async function testFeaturesAfterMove(browser) {
     await page.waitForTimeout(500);
     ok(JSON.stringify(await parts()) === all, `geri eklenince hepsi bir kez kuruldu (${JSON.stringify(await parts())})`);
     const ui = () => el(page, (p) => ({ time: p.shadowRoot.querySelector('[data-ctrl="time"]')?.textContent, play: p.shadowRoot.querySelector('[data-ctrl="play"]')?.getAttribute('aria-label'), paused: p.shadowRoot.querySelector('video').paused }));
+    // Çıkarılan videoyu duraklatmak tarayıcıya göre değişir (WebKit bazen sürdürür): duraklatılmış başla.
+    await el(page, (p) => p.shadowRoot.querySelector('video').pause());
+    await page.waitForTimeout(300);
     const before = await ui();
     await el(page, (p) => p.focus());
     await page.keyboard.press('k');
@@ -837,7 +840,7 @@ async function testFeaturesAfterMove(browser) {
     await page.waitForTimeout(1200);
     const b = await ui();
     ok(!b.paused && a.time !== b.time, `geri eklenince klavye oynattı, süre ilerliyor (${a.time} → ${b.time})`);
-    ok(before.paused && b.play !== before.play, `oynat butonu durumu güncel (${before.play} → ${b.play})`);
+    ok(before.paused && b.play !== before.play, `oynat butonu durumu güncel (${before.play} → ${b.play}, paused ${before.paused} → ${b.paused})`);
     ok(page.__errors.length === 0, `sayfa hatası yok (${page.__errors.join(' | ')})`);
     await context.close();
 }
