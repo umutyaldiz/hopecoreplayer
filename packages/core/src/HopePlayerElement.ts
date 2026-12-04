@@ -13,7 +13,6 @@ import { isAudioOutputError } from './utils/media-error';
 import { CaptionRenderer } from './subtitles/CaptionRenderer';
 import { MiniProgress } from './controls/MiniProgress';
 import { SeekFeedback } from './controls/SeekFeedback';
-import type { Announcements } from './controls/announce';
 import { ContextMenu } from './controls/ContextMenu';
 import { seekBy } from './utils/seek-by';
 import { durationText } from './utils/duration-text';
@@ -29,6 +28,7 @@ import { CenterPlay } from './controllers/CenterPlay';
 import { TapController } from './controllers/TapController';
 import { FullscreenController } from './controllers/FullscreenController';
 import { CaptionsController, streamTrackLabel, uniqueLabel } from './controllers/CaptionsController';
+import { A11yController } from './controllers/A11yController';
 import { FeatureRegistry } from './controllers/FeatureSlot';
 import { SourceController } from './controllers/SourceController';
 import { createPlayerStore, type PlayerStore } from './state/playerState';
@@ -62,7 +62,6 @@ import { getPrivacy, onPrivacyChange, privacyReady, setPrivacyPending, updatePri
 import type { PluginHost } from './plugin-api/PluginHost';
 import type { HopePlugin, PluginEntry, PluginInstanceHandle, PluginLoader } from './plugin-api/types';
 import { globalPluginEntries, onGlobalPluginsChange, registerPlugin } from './plugin-api/registry';
-import type { Accessibility } from './plugins/accessibility';
 import type { PlaybackHistory } from './plugins/history';
 import type { QoeTracker } from './plugins/analytics';
 import type { QrResume } from './plugins/qr-resume';
@@ -178,12 +177,7 @@ export class HopePlayerElement extends ElementBase {
     private readonly errorScreen: ErrorScreen;
     /** İleri/geri sarmada sağda/solda beliren anlık bildirim. */
     private readonly seekFeedback: SeekFeedback;
-    /** Ekran okuyucu duyuruları (oynat / duraklat, ses, hız, altyazı, tam ekran…) — tembel yüklenir. */
-    private announcements: Announcements | null = null;
-    private a11yAbort: AbortController | null = null;
     private connAbort: AbortController | null = null;
-    /** Kapsayıcıya bizim yazdığımız aria-label (sayfanınki ezilmez). */
-    private ownHostLabel: string | null = null;
     private readonly contextMenu: ContextMenu;
     /** options.contextMenu çözülmüş hali — null = kapalı (tarayıcının kendi menüsü). */
     private contextMenuConfig: { stats: boolean } | null = { stats: false };
@@ -248,8 +242,8 @@ export class HopePlayerElement extends ElementBase {
     private localeLabels: HopePlayerOptions['labels'];
     /** Eklenti metinleri yüklenince sözlük tamamlanır (eklentiler ana pakete metin taşımaz). */
     private offLocaleStrings: (() => void) | null = null;
-    private accessibility: Accessibility | null = null;
-    private accessibilityKey = '';
+    /** Kapsayıcı adı, ekran okuyucu duyuruları ve erişilebilirlik menüsü (bkz. controllers/A11yController). */
+    private readonly a11y: A11yController;
     private playbackHistory: PlaybackHistory | null = null;
     private qoeTracker: QoeTracker | null = null;
     private analyticsKey = '';
@@ -453,6 +447,24 @@ export class HopePlayerElement extends ElementBase {
                     details: { url: e.url, httpStatus: e.httpStatus, reason: e.reason, engine: e.engine ?? 'hls.js' },
                 }),
         });
+        this.a11y = new A11yController({
+            host: this,
+            root: this.root,
+            video: this.videoEl,
+            i18n: this.i18n,
+            mount: this.videoArea,
+            isAdPlaying: () => this.isAdPlaying(),
+            audioMode: () => this.audioMode,
+            slot: this.features.slot(true),
+            menu: () => ({
+                registerSubmenu: (def) => this.controlBar.settingsMenu.registerSubmenu(def),
+                unregisterSubmenu: (key) => this.controlBar.settingsMenu.unregisterSubmenu(key),
+                addQuickButton: (btn, getDef, getParents) => this.controlBar.settingsMenu.addQuickButton(btn, getDef, getParents),
+                seekStep: () => this.keyboard.seekStep,
+                keysFor: (action) => this.keyboard.keysFor(action),
+                extraShortcuts: () => this.pluginHost?.shortcuts() ?? [],
+            }),
+        });
         this.source = new SourceController({
             host: this,
             video: this.videoEl,
@@ -531,7 +543,7 @@ export class HopePlayerElement extends ElementBase {
             this.togglePip();
             return true;
         };
-        this.keyboard.onJump = (time) => this.announcePosition(time);
+        this.keyboard.onJump = (time) => this.a11y.say(this.i18n.srSeeked(durationText(time, this.i18n.lang)), 200);
         this.keyboard.onHotkeysChange = () => this.syncShortcuts();
         this.controlBar.onMobileChange = () => void this.syncTapGestures();
         this.syncShortcuts();
@@ -557,7 +569,7 @@ export class HopePlayerElement extends ElementBase {
         if (!this.hasAttribute('tabindex')) this.tabIndex = 0;
 
         this.syncFromAttributes();
-        this.wireA11y();
+        this.a11y.connect();
 
         // Yalnızca HTML attribute'larıyla kullanım için güvenlik ağı — .options set edilirse bu zamanlayıcı iptal edilir.
         if (!this.bootResolved) {
@@ -613,11 +625,7 @@ export class HopePlayerElement extends ElementBase {
     }
 
     disconnectedCallback(): void {
-        this.a11yAbort?.abort();
-        this.a11yAbort = null;
-        this.announcements?.destroy();
-        this.announcements = null;
-        this.announcing = null;
+        this.a11y.disconnect();
         this.centerPlay.disconnect();
         this.chrome.showCursor();
         this.miniProgress?.destroy();
@@ -675,9 +683,6 @@ export class HopePlayerElement extends ElementBase {
         this.offGlobalPlugins = null;
         this.offLocaleStrings?.();
         this.offLocaleStrings = null;
-        this.accessibility?.destroy();
-        this.accessibility = null;
-        this.accessibilityKey = '';
         this.playbackHistory?.destroy();
         this.playbackHistory = null;
         this.historyKey = '';
@@ -1443,33 +1448,7 @@ export class HopePlayerElement extends ElementBase {
             }
         }
 
-        // Erişilebilirlik alt menüsü — ayar değişince yeniden kurulur (izleyicinin seçimleri localStorage'dan geri gelir).
-        const a11yKey = options.accessibility ? JSON.stringify(options.accessibility) : '';
-        if (a11yKey !== this.accessibilityKey) {
-            this.accessibilityKey = a11yKey;
-            this.accessibility?.destroy();
-            this.accessibility = null;
-            if (options.accessibility) {
-                const { installAccessibility } = await import('./plugins/accessibility');
-                if (this.accessibilityKey === a11yKey) {
-                    this.accessibility = installAccessibility(
-                        {
-                            hostEl: this,
-                            videoEl: this.videoEl,
-                            videoAreaEl: this.videoArea,
-                            i18n: this.i18n,
-                            registerSubmenu: (def) => this.controlBar.settingsMenu.registerSubmenu(def),
-                            unregisterSubmenu: (key) => this.controlBar.settingsMenu.unregisterSubmenu(key),
-                            addQuickButton: (btn, getDef, getParents) => this.controlBar.settingsMenu.addQuickButton(btn, getDef, getParents),
-                            seekStep: () => this.keyboard.seekStep,
-                            keysFor: (action) => this.keyboard.keysFor(action),
-                            extraShortcuts: () => this.pluginHost?.shortcuts() ?? [],
-                        },
-                        options.accessibility === true ? {} : options.accessibility
-                    );
-                }
-            }
-        }
+        await this.a11y.apply(options);
         // Eklentiler: yerleşik olanlar (API üstüne kurulu) + sayfa geneli (registerPlugin) + options.plugins + player.use().
         await this.syncPlugins();
         // Zaman ve ses geçmişi — QR ile devamdan (?vtime=) ÖNCE kurulur: o parametreyi uygulayıp adresten siliyor; link
@@ -2213,7 +2192,7 @@ export class HopePlayerElement extends ElementBase {
     private refreshAllLabels(): void {
         this.root.querySelector('.hp-root')?.setAttribute('dir', isRtl(this.i18n.lang) ? 'rtl' : 'ltr');
         this.centerPlay.setLabel(this.i18n.play);
-        this.syncHostLabel();
+        this.a11y.syncLabel();
         this.controlBar.refreshLabels();
         // Menüye yazılmış "Kapalı" / "Otomatik" yeni dilde yeniden yazılsın (dil dosyası sonradan inebilir).
         this.captions.refreshLabels();
@@ -2229,7 +2208,6 @@ export class HopePlayerElement extends ElementBase {
         this.reconnect?.refreshLabels();
         this.engagement?.refreshLabels();
         this.pluginHost?.refreshLabels();
-        this.accessibility?.refreshLabels();
         this.playbackHistory?.refreshLabels();
         this.qrResume?.refreshLabels();
         this.pauseAd?.refreshLabels();
@@ -2282,38 +2260,6 @@ export class HopePlayerElement extends ElementBase {
         if (this.tapGestures) this.tapGestures.immediateSingle = o.tapGestures === undefined && o.tapToPlay !== true;
     }
 
-    /** Kapsayıcı rolü + adı; sayfa kendi rol / adını verdiyse dokunulmaz. */
-    private syncHostLabel(): void {
-        if (!this.isConnected) return;
-        if (!this.hasAttribute('role')) this.setAttribute('role', 'group');
-        const current = this.getAttribute('aria-label');
-        if (current !== null && current !== this.ownHostLabel) return;
-        this.ownHostLabel = this.audioMode ? this.i18n.audioPlayer : this.i18n.videoPlayer;
-        this.setAttribute('aria-label', this.ownHostLabel);
-    }
-
-    /** Ekran okuyucu duyuruları ayrı parçada: player'a odaklanınca / üstüne gelinince iner (duyurular yalnızca kullanıcı eyleminde). */
-    private wireA11y(): void {
-        this.syncHostLabel();
-        if (this.announcements || this.a11yAbort) return;
-        const ac = new AbortController();
-        this.a11yAbort = ac;
-        const load = (): void => void this.loadAnnouncements();
-        for (const ev of ['focusin', 'pointerover', 'pointerdown', 'keydown']) this.addEventListener(ev, load, { capture: true, once: true, signal: ac.signal });
-    }
-
-    private announcing: Promise<Announcements | null> | null = null;
-    private loadAnnouncements(): Promise<Announcements | null> {
-        this.a11yAbort?.abort();
-        this.a11yAbort = null;
-        this.announcing ??= import('./controls/announce').then(({ installAnnouncements }) => {
-            if (!this.isConnected) return (this.announcing = null);
-            this.announcements = installAnnouncements({ host: this, root: this.root, video: this.videoEl, i18n: this.i18n, mount: this.videoArea, isAdPlaying: () => this.isAdPlaying() });
-            return this.announcements;
-        });
-        return this.announcing;
-    }
-
     private syncShortcuts(): void {
         const k = (a: Parameters<KeyboardController['keysFor']>[0]): string[] => this.keyboard.keysFor(a);
         this.controlBar.setShortcuts({ play: k('togglePlay'), captions: k('toggleCaptions'), pip: k('togglePip'), fullscreen: k('toggleFullscreen'), mute: k('toggleMute') });
@@ -2350,11 +2296,6 @@ export class HopePlayerElement extends ElementBase {
         } catch (e) {
             if (!ac.signal.aborted) this.log.add({ source: 'player', message: `Chapters could not be loaded: ${(e as Error).message}`, details: { src } });
         }
-    }
-
-    /** Klavyeyle konuma atlandı (Home / End / rakamlar) — yeni konumu duyur. */
-    private announcePosition(time: number): void {
-        void this.loadAnnouncements().then((a) => a?.say(this.i18n.srSeeked(durationText(time, this.i18n.lang)), 200));
     }
 
 
@@ -2437,7 +2378,7 @@ export class HopePlayerElement extends ElementBase {
         const audio = options.audio ? (options.audio === true ? {} : options.audio) : null;
         this.audioMode = !!audio;
         this.toggleAttribute('data-audio', !!audio);
-        this.syncHostLabel();
+        this.a11y.syncLabel();
         this.controlBar.setAudioMode(!!audio);
         this.toggleAttribute('data-audio-compact', audio?.layout === 'compact');
         if (!audio) {
