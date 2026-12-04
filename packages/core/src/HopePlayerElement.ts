@@ -1243,6 +1243,14 @@ export class HopePlayerElement extends ElementBase {
         await this.playAfterGates(options);
     }
 
+    /** Eklentinin yüklediği yeni öğe (story, playlist, kamera): önceki öğenin hata ekranı kalmasın. */
+    private loadItem(src: string, type?: string): Promise<void> {
+        this.errorScreen.dismiss();
+        this.source.streamErrorCode = undefined;
+        this.reconnect?.reset();
+        return this.sourceManager.load(src, type);
+    }
+
     /** Kapılar (geri sayım, yaş) geçilene kadar kaynak / reklam / autoplay ertelenir. */
     private async playAfterGates(options: HopePlayerOptions): Promise<void> {
         const gate = [this.countdownScreen, this.ageGate].find((g) => g && !g.isComplete());
@@ -1335,7 +1343,7 @@ export class HopePlayerElement extends ElementBase {
                     videoEl: this.videoEl,
                     hostEl: this,
                     panelEl: this.getOrCreatePanelContainer(),
-                    loadSource: (src, type) => this.sourceManager.load(src, type),
+                    loadSource: (src, type) => this.loadItem(src, type),
                     setPoster: (url) => {
                         this.videoEl.poster = url;
                     },
@@ -1355,7 +1363,7 @@ export class HopePlayerElement extends ElementBase {
                     hostEl: this,
                     videoAreaEl: this.videoArea,
                     playerBodyEls: [this.root.querySelector<HTMLDivElement>('.media-layer')!, this.chromeEl, this.centerPlay.el],
-                    loadSource: (src, type) => this.sourceManager.load(src, type),
+                    loadSource: (src, type) => this.loadItem(src, type),
                     setPoster: (url) => {
                         this.videoEl.poster = url;
                     },
@@ -1831,7 +1839,7 @@ export class HopePlayerElement extends ElementBase {
                         videoAreaEl: this.videoArea,
                         i18n: this.i18n,
                         isAdActive: () => this.isAdPlaying(),
-                        loadSource: (src, type) => this.sourceManager.load(src, type),
+                        loadSource: (src, type) => this.loadItem(src, type),
                         mainHls: () => this.sourceManager.hlsInstance as unknown as import('./plugins/multiview').HlsLike | null,
                         addButton: (label, icon, onClick) => this.controlBar.addButton(label, icon, onClick, 'multiview'),
                     },
