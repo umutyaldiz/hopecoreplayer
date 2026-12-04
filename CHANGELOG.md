@@ -25,7 +25,7 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ### Internal
 
-- The logic that shows and hides the controls (auto-hide, plugins blocking the controls, open panels, cursor hiding) moved out of the main player file into its own module, and so did tap / click handling, the big center play button and fullscreen (including the iPhone video fullscreen, the in-page fallback and the landscape lock) and captions (track list, selection, the CC button, stream and native tracks, the iPhone fullscreen hand-over) — backed by a small shared state store with unit tests; no behaviour change.
+- The logic that shows and hides the controls (auto-hide, plugins blocking the controls, open panels, cursor hiding) moved out of the main player file into its own module, and so did tap / click handling, the big center play button and fullscreen (including the iPhone video fullscreen, the in-page fallback and the landscape lock) and captions (track list, selection, the CC button, stream and native tracks, the iPhone fullscreen hand-over) and sources (format groups and fallback, retry, MP4 / HLS quality menu, quality lock and limits) — backed by a small shared state store with unit tests; no behaviour change.
 - Unused code removed (a few fields that were only ever written, an old skip-segments helper, unused re-exports); no behaviour change.
 - New checks in CI: lint (Biome), unused files / exports / dependencies (knip), package structure (publint + arethetypeswrong) — the last one also runs before every npm release. The size report also shows the brotli size (what most CDNs serve).
 
