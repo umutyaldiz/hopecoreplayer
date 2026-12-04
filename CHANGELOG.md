@@ -21,11 +21,12 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ### Fixed
 
+- **Plugin buttons come back after the player is moved** — moving the player to another place on the page (taking it out and inserting it again) removed the transcript, share, review, multi-camera and Cast buttons (and the heatmap, interactive markers and audio description menu) for good; they are now set up again.
 - **`hp:fullscreen` exit reports the right mode** — leaving the in-page fullscreen (`fullscreenMode: 'browser'`) sent `mode: 'native'`; it now sends `'browser'`, the same as on entry.
 
 ### Internal
 
-- The logic that shows and hides the controls (auto-hide, plugins blocking the controls, open panels, cursor hiding) moved out of the main player file into its own module, and so did tap / click handling, the big center play button and fullscreen (including the iPhone video fullscreen, the in-page fallback and the landscape lock) and captions (track list, selection, the CC button, stream and native tracks, the iPhone fullscreen hand-over) and sources (format groups and fallback, retry, MP4 / HLS quality menu, quality lock and limits) — backed by a small shared state store with unit tests; no behaviour change.
+- The logic that shows and hides the controls (auto-hide, plugins blocking the controls, open panels, cursor hiding) moved out of the main player file into its own module, and so did tap / click handling, the big center play button and fullscreen (including the iPhone video fullscreen, the in-page fallback and the landscape lock) and captions (track list, selection, the CC button, stream and native tracks, the iPhone fullscreen hand-over) and sources (format groups and fallback, retry, MP4 / HLS quality menu, quality lock and limits); option-driven plugins (transcript, share, review, multi-camera, interactive, heatmap, audio description, Cast, ad triggers, sponsorship, rewarded unlock) are now set up, updated and removed in one uniform way — backed by a small shared state store with unit tests; no behaviour change.
 - Unused code removed (a few fields that were only ever written, an old skip-segments helper, unused re-exports); no behaviour change.
 - New checks in CI: lint (Biome), unused files / exports / dependencies (knip), package structure (publint + arethetypeswrong) — the last one also runs before every npm release. The size report also shows the brotli size (what most CDNs serve).
 
