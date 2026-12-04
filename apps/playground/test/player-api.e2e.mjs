@@ -495,13 +495,23 @@ async function testVolumePercent(browser) {
 }
 
 async function testSettingsInstant(browser) {
-    console.log('\n[9] Ayarlar: menü açılınca hız paneli parçası önceden yüklenir, "Hız"a basınca panel hemen açılır');
+    console.log('\n[9] Ayarlar: menü çizimi ayrı parçada, boşta önceden yüklenir; menü ve "Hız" paneli hemen açılır');
     const { context, page } = await open(browser, { src: '/sample-30s.mp4' });
-    const chunk = () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /settings-?panels/i.test(e.name)));
-    ok(!(await chunk()), 'başlangıçta hız paneli parçası yüklenmemiş');
-    await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('[aria-label="Ayarlar"]').click());
-    await page.waitForTimeout(400);
-    ok(await chunk(), 'menü açılınca parça önceden yüklendi');
+    const hasChunk = () => performance.getEntriesByType('resource').some((e) => /settings-?panels/i.test(e.name));
+    // Ana pakette değil; dokunulmadan boşta (en geç ~4 sn) iner.
+    await page.waitForFunction(hasChunk, null, { timeout: 8000 }).catch(() => {});
+    ok(await page.evaluate(hasChunk), 'menü çizim parçası boşta önceden yüklendi');
+    const openMs = await page.evaluate(async () => {
+        const s = document.getElementById('player').shadowRoot;
+        const t0 = performance.now();
+        s.querySelector('[aria-label="Ayarlar"]').click();
+        for (let i = 0; i < 60; i++) {
+            if ([...s.querySelectorAll('button')].some((b) => /Oynatma hızı|Playback speed/i.test(b.textContent))) return performance.now() - t0;
+            await new Promise((r) => requestAnimationFrame(r));
+        }
+        return -1;
+    });
+    ok(openMs >= 0 && openMs < 100, `menü ${openMs.toFixed(0)} ms içinde çizildi`);
     const ms = await page.evaluate(async () => {
         const s = document.getElementById('player').shadowRoot;
         const row = [...s.querySelectorAll('button')].find((b) => /Oynatma hızı|Playback speed/i.test(b.textContent));

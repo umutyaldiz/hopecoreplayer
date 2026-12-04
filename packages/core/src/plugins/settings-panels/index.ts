@@ -1,8 +1,11 @@
 // Ayarlar menüsünün az açılan panelleri (hız, altyazı görünümü) — ana pakete girmez.
-import type { SettingsMenu } from '../../controls/SettingsMenu';
+import type { PanelId, SettingsMenu } from '../../controls/SettingsMenu';
 import { registerLocaleStrings } from '../../i18n';
 import { adoptStyle } from '../../utils/plugin-style';
 import css from './settings-panels.css?inline';
+import { backRow, checkIcon, fit, renderCaptions, renderMain, renderQuality, renderSubmenu, row } from './menu';
+
+export { fit, renderMain, renderSubmenu };
 
 registerLocaleStrings({
     tr: { speedDown: 'Yavaşlat', speedUp: 'Hızlandır' },
@@ -12,14 +15,21 @@ registerLocaleStrings({
 /** İnce ayar adımı. */
 const STEP = 0.05;
 
-const checkIcon = (): HTMLElement => {
-    const i = document.createElement('i');
-    i.className = 'hp-icon hp-icon-check';
-    return i;
-};
+/** Açık paneli yeniden çizer. */
+export function render(menu: SettingsMenu): void {
+    const p = menu.currentPanel;
+    if (p === 'main') renderMain(menu);
+    else if (p === 'quality') renderQuality(menu);
+    else if (p === 'captions') renderCaptions(menu);
+    else if (p.startsWith('custom:')) {
+        const def = menu.submenus.find((s) => s.key === p.slice(7));
+        if (def) renderSubmenu(menu, def);
+        else renderMain(menu);
+    } else renderPanel(menu, p);
+}
 
-/** Ayarlar menüsü bu parçada çizilen panele geçer. */
-export function renderPanel(menu: SettingsMenu, id: string): void {
+/** Hız ve altyazı görünüm panelleri. */
+export function renderPanel(menu: SettingsMenu, id: PanelId): void {
     menu.beginRender(id);
     if (id === 'speed') speed(menu);
     else if (id === 'captions-settings') captionSettings(menu);
@@ -95,7 +105,7 @@ function speed(menu: SettingsMenu): void {
 
     wrap.append(value, row, chips);
     panel.innerHTML = '';
-    panel.append(menu.backRow(labels.playbackSpeed, () => menu.renderMain()), wrap);
+    panel.append(backRow(menu, labels.playbackSpeed, () => renderMain(menu)), wrap);
     video.addEventListener('ratechange', sync);
     sync();
 }
@@ -110,9 +120,9 @@ function captionSettings(menu: SettingsMenu): void {
     const { panel, labels } = menu;
     panel.innerHTML = '';
     panel.appendChild(
-        menu.backRow(labels.captionSettings, () => {
+        backRow(menu, labels.captionSettings, () => {
             menu.currentPanel = 'captions';
-            menu.renderCaptions();
+            renderCaptions(menu);
         })
     );
     const appearance = menu.captionAppearance;
@@ -124,11 +134,11 @@ function captionSettings(menu: SettingsMenu): void {
         el.style.background = color;
         return el;
     };
-    panel.appendChild(menu.row(appearance.sizeLabel, appearance.getSizeOptions().find((o) => o.active)?.label ?? '', () => go(menu, 'captions-size')));
-    panel.appendChild(menu.row(appearance.bgColorLabel, dot(appearance.getBgColorOptions().find((o) => o.active)?.value), () => go(menu, 'captions-bg')));
-    panel.appendChild(menu.row(appearance.textColorLabel, dot(appearance.getTextColorOptions().find((o) => o.active)?.value), () => go(menu, 'captions-text')));
+    panel.appendChild(row(appearance.sizeLabel, appearance.getSizeOptions().find((o) => o.active)?.label ?? '', () => go(menu, 'captions-size')));
+    panel.appendChild(row(appearance.bgColorLabel, dot(appearance.getBgColorOptions().find((o) => o.active)?.value), () => go(menu, 'captions-bg')));
+    panel.appendChild(row(appearance.textColorLabel, dot(appearance.getTextColorOptions().find((o) => o.active)?.value), () => go(menu, 'captions-text')));
     panel.appendChild(
-        menu.row(appearance.resetPositionLabel, '', () => {
+        row(appearance.resetPositionLabel, '', () => {
             appearance.onResetPosition();
             menu.close();
         })
@@ -139,11 +149,11 @@ function captionsSize(menu: SettingsMenu): void {
     const { panel } = menu;
     const appearance = menu.captionAppearance;
     panel.innerHTML = '';
-    panel.appendChild(menu.backRow(appearance?.sizeLabel ?? menu.labels.captionSize, () => go(menu, 'captions-settings')));
+    panel.appendChild(backRow(menu, appearance?.sizeLabel ?? menu.labels.captionSize, () => go(menu, 'captions-settings')));
     if (!appearance) return;
     for (const item of appearance.getSizeOptions()) {
         panel.appendChild(
-            menu.row(item.label, item.active ? checkIcon() : '', () => {
+            row(item.label, item.active ? checkIcon() : '', () => {
                 item.onSelect();
                 menu.close();
             })
@@ -157,7 +167,7 @@ function captionColors(menu: SettingsMenu, kind: 'bg' | 'text'): void {
     const appearance = menu.captionAppearance;
     panel.innerHTML = '';
     const title = kind === 'bg' ? (appearance?.bgColorLabel ?? labels.captionBgColor) : (appearance?.textColorLabel ?? labels.captionTextColor);
-    panel.appendChild(menu.backRow(title, () => go(menu, 'captions-settings')));
+    panel.appendChild(backRow(menu, title, () => go(menu, 'captions-settings')));
     if (!appearance) return;
 
     const grid = document.createElement('div');
