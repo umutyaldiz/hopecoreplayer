@@ -14,6 +14,8 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ## [Unreleased]
 
+## [1.19.0] — 2026-12-04
+
 ### Changed
 
 - **Faster start with several players on a page, especially in Safari** — the player's stylesheet is parsed once and shared by every player on the page instead of being copied into each one. With 40 players Safari / iOS sets them up in about 17 ms instead of about 195 ms; Chrome and Firefox were already caching it. Plugin styles still apply after the main stylesheet, and the Document Picture-in-Picture window still gets its own copy. Older browsers without shared stylesheets keep the previous behaviour.

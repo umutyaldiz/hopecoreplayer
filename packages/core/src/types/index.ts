@@ -3,10 +3,10 @@ import type { PluginEntry } from '../plugin-api/types';
 import type { AdTriggersOptions, AdsOptions, DaiOptions, PauseAdOptions, RewardedUnlockOptions, SponsorshipOptions } from './ads';
 import type { AccessibilityOptions, AgeGateOptions, AmbientOptions, AudioDescriptionOptions, AudioOptions, CastOptions, ClipOptions, ContextMenuOptions, CountdownScreenOptions, CourseOptions, DocumentPipOptions, DubbingOptions, GeoCheckerOptions, GestureOptions, HeatmapOptions, HistoryOptions, InViewAutoplayOptions, InteractiveOptions, LiveWallClockOptions, LoopSectionOptions, MarkersOptions, MultiviewOptions, PaywallOptions, PlaylistOptions, PodcastOptions, PrivacyOptions, QrResumeOptions, ReactionsOptions, ReconnectOptions, RedirectScreenOptions, ReviewOptions, SegmentItem, ShareOptions, SignLanguageOptions, SkipButtonsOptions, SkipSegment, SnapshotOptions, SpriteThumbnailsOptions, StableVolumeOptions, StickyOptions, StoryOptions, TapGesture, TouchLockOptions, TranscriptOptions, WatchPartyOptions, WatermarkOptions } from './features';
 import type { HopeAnalyticsOptions, HopeCmcdOptions, HopeDashOptions, HopeDrmOptions, HopeHlsOptions, HopeSourceFormat, HopeSourceOption, HopeSubtitleOption, HopeThemePreset, QualityLimitOptions } from './media';
-export type * from './media';
-export type * from './ads';
-export type * from './features';
-export type * from './events';
+export * from './media';
+export * from './ads';
+export * from './features';
+export * from './events';
 export type { HopeLocale, HopeLocaleStrings };
 
 export interface HopePlayerOptions {
