@@ -1,4 +1,4 @@
-// WebVTT REGION bloğu — ana pakette (küçük); çizim ayrı parçada (advanced.ts).
+// WebVTT REGION bloğu — ayrıştırıcı parçasında (vtt-parse.ts); çizim ayrı parçada (advanced.ts).
 
 export interface VttRegion {
     id: string;
