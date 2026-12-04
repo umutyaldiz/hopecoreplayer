@@ -24,6 +24,10 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 - **Controls keep working after the player is taken out of the page and put back** — the time display, play button, progress bar, keyboard shortcuts, tooltips and the settings menu stopped updating, and chapters, markers, the A-B loop, gestures, sticky, playlist, story, thumbnails and other option-driven features were gone. They now all come back once (no duplicate buttons).
 - **Turning off the A-B loop no longer removes the other progress bar markers** — closing the loop (button or `loopSection: false`) also removed the `markers` dots from the progress bar.
 
+### Internal
+
+- Ads (IMA set-up, the pre-roll gate, consent changes, pause ads, ad triggers, sponsorship, DAI and SCTE-35) moved out of the main player file into one module with unit tests; no behaviour change.
+
 ## [1.19.0] — 2026-12-04
 
 ### Changed
