@@ -1,8 +1,8 @@
 import tailwindCss from './theme/tailwind.css?inline';
 import type { HopeSourceOption, AdsOptions, HopePlayerOptions, HopeQoeMetrics, WatchPartyMessage, CourseProgress, PrivacyConsent, HopeQualityInfo, HopeSubtitleInfo, Scte35Signal } from './types';
 import type Hls from 'hls.js';
-import { SourceManager, type HlsQualityLevel, type PlaybackEngineInfo, type StreamAudioTrack } from './hls/SourceManager';
-import { cannotPlay, groupSources, sourceFormat, type SourceGroup } from './hls/sourceGroups';
+import { SourceManager, type PlaybackEngineInfo, type StreamAudioTrack } from './hls/SourceManager';
+import { sourceFormat } from './hls/sourceGroups';
 import { ControlBar } from './controls/ControlBar';
 import { LIVE_EDGE_TOLERANCE_SEC } from './controls/SeekBar';
 import { TooltipController } from './controls/Tooltip';
@@ -29,6 +29,7 @@ import { CenterPlay } from './controllers/CenterPlay';
 import { TapController } from './controllers/TapController';
 import { FullscreenController } from './controllers/FullscreenController';
 import { CaptionsController, streamTrackLabel, uniqueLabel } from './controllers/CaptionsController';
+import { SourceController } from './controllers/SourceController';
 import { createPlayerStore, type PlayerStore } from './state/playerState';
 import type { AdsController } from './plugins/ads';
 import type { GestureControls } from './plugins/gesture';
@@ -146,6 +147,8 @@ export class HopePlayerElement extends ElementBase {
     private readonly fullscreen: FullscreenController;
     /** Altyazılar (bkz. controllers/CaptionsController). */
     private readonly captions: CaptionsController;
+    /** Kaynaklar ve kalite menüsü (bkz. controllers/SourceController). */
+    private readonly source: SourceController;
     private lastUserInputAt = -Infinity;
     /** Son 1 sn içinde izleyici bir şeye bastı mı (bildirim animasyonları otomatik oynatmada çıkmasın). */
     private recentUserInput(): boolean {
@@ -200,19 +203,6 @@ export class HopePlayerElement extends ElementBase {
     private qualityGate: { isLocked(height: number | null): boolean; requestUnlock(): void } | null = null;
     private rewardedUnlock: import('./plugins/rewarded').RewardedUnlock | null = null;
     private sponsorship: import('./plugins/sponsorship').SponsorshipLayer | null = null;
-    /** Son uygulanan MP4 kaynak listesi ve seçili etiket — kilit açılınca menü yeniden kurulur. */
-    /** Çalan biçim grubunun kaynakları (kalite menüsü bunlar) — bkz. `sourceGroups`. */
-    private currentSources: HopeSourceOption[] = [];
-    /** `sources` biçime göre gruplu, `sourcePriority` sırasıyla; ölümcül hatada sıradakine geçilir. */
-    private sourceGroups: SourceGroup[] = [];
-    private activeGroup = 0;
-    /** Sıradaki gruba geçiş başladı — aynı arızanın ikinci hata olayı hata ekranı açmasın. */
-    private fallbackPending = false;
-    /** hls.js ölümcül hatasının MediaError karşılığı (video.error oluşmaz) — hp:sourcefallback detayı için. */
-    private streamErrorCode: number | undefined;
-    private activeSourceLabel = '';
-    private lastHlsLevels: HlsQualityLevel[] = [];
-    private lastHlsActive = -1;
     /** options.audio — kapak + plak sahnesi, kontroller hep görünür, tam ekran yok. */
     private audioMode = false;
     private inViewAutoplay: InViewAutoplay | null = null;
@@ -310,7 +300,6 @@ export class HopePlayerElement extends ElementBase {
     /** null = imleç hiç gizlenmez (options.cursorHideDelayMs: false). */
     private cursorHideDelayMs: number | null = DEFAULT_CURSOR_HIDE_DELAY_MS;
     /** Kalite menüsünde şu an HLS seviyeleri mi var (kaynak değişince temizlemek için). */
-    private hlsQualitiesShown = false;
     /** Son uygulanan options.showRemainingTime — bkz. applyOptions. */
     private appliedShowRemaining: boolean | undefined;
     private autoHideDelayMs = DEFAULT_AUTO_HIDE_DELAY_MS;
@@ -357,7 +346,7 @@ export class HopePlayerElement extends ElementBase {
         this.root.querySelector('.media-layer')!.appendChild(this.loadingSpinner.el);
 
         this.errorScreen = new ErrorScreen(this.videoEl, this.i18n);
-        this.errorScreen.setOnRetry(() => void this.retrySource());
+        this.errorScreen.setOnRetry(() => void this.source.retry());
         // hp:error yalnızca kullanıcı hatayı gerçekten görünce — kurtarılan hatalar (yedek kaynak, native → hls.js) sayılmaz.
         this.errorScreen.setOnShown(({ code, message }) => this.dispatchEvent(new CustomEvent('hp:error', { detail: { message, code } })));
         // Chrome'un (z-20) üstünde — merkez play butonu ve kontroller hata ekranına binmesin.
@@ -439,7 +428,7 @@ export class HopePlayerElement extends ElementBase {
                 this.streamChapters = url;
                 void this.syncChapters();
             },
-            onLevelsChanged: this.onHlsLevelsChanged,
+            onLevelsChanged: (levels, active) => this.source.onHlsLevels(levels, active),
             // Çözünürlüğü bildirilmeyen (RESOLUTION'sız) seviyede "0p" gibi anlamsız bir kalite bildirilmez.
             onRendition: ({ height, bitrate }, auto) => {
                 if (height > 0) this.dispatchEvent(new CustomEvent('hp:qualitychange', { detail: { label: `${height}p`, auto, height, bitrate } }));
@@ -457,7 +446,7 @@ export class HopePlayerElement extends ElementBase {
             onCues: this.captions.onStreamCues,
             onFatalError: (kind) => {
                 const code = kind === 'drm' ? 5 : kind === 'unsupported' ? 4 : kind === 'network' ? 2 : 3;
-                this.streamErrorCode = code;
+                this.source.streamErrorCode = code;
                 this.errorScreen.showStreamError(code);
             },
             onStreamError: (e) =>
@@ -468,8 +457,20 @@ export class HopePlayerElement extends ElementBase {
                     details: { url: e.url, httpStatus: e.httpStatus, reason: e.reason, engine: e.engine ?? 'hls.js' },
                 }),
         });
+        this.source = new SourceController({
+            host: this,
+            video: this.videoEl,
+            sources: this.sourceManager,
+            i18n: this.i18n,
+            controlBar: () => this.controlBar,
+            options: () => this._options,
+            gate: () => this.qualityGate,
+            log: (entry) => this.log.add({ source: 'player', ...entry }),
+            dismissError: () => this.errorScreen.dismiss(),
+            onQualitiesChanged: () => this.rewardedUnlock?.onQualitiesChanged(),
+        });
         // Her ölümcül hata (video.error ve hls.js) buradan geçer: sıradaki biçim grubuna geçilecekse ekran açılmaz.
-        this.errorScreen.setShouldShow(() => !this.sourceManager.isRecovering() && !this.reconnectHandles() && !this.tryNextSourceGroup());
+        this.errorScreen.setShouldShow(() => !this.sourceManager.isRecovering() && !this.reconnectHandles() && !this.source.tryNext());
 
         this.controlBar = new ControlBar(
             this.videoEl,
@@ -1286,31 +1287,7 @@ export class HopePlayerElement extends ElementBase {
         const dubKey = options.dubbing ? JSON.stringify(options.dubbing) : '';
         if (dubKey !== this.dubbingKey) this.dubbingIndex = null;
         this.playOptions = options;
-        this.sourceGroups = groupSources(this.playbackSources(options), options.sourcePriority);
-        // O an yüklü kaynak listede varsa (ve kilitli değilse) korunur: seçenekler yeniden uygulanınca (ör. React prop)
-        // kullanıcının seçtiği kalite `selected` olana geri dönmesin — yedek gruba düşülmüşse o grupta kalınır.
-        const isLive = (s: HopeSourceOption): boolean => this.sourceManager.isLoaded(s.src, s.type) && !this.isSourceLocked(s);
-        const loadedGroup = this.sourceGroups.findIndex((g) => g.sources.some(isLive));
-        this.activeGroup = loadedGroup !== -1 ? loadedGroup : this.firstPlayableGroup();
-        const sources = this.limitSources(this.sourceGroups[this.activeGroup]?.sources ?? []);
-        this.currentSources = sources;
-        this.fallbackPending = false;
-        const loaded = sources.find(isLive);
-        const initial = loaded ?? this.pickInitialSource(sources);
-        // Kaynak değişmediyse yeniden yükleme: başka bir seçenek değişince (ör. React'te prop) çalan medya başa sarılmasın.
-        if (initial && !this.sourceManager.isLoaded(initial.src, initial.type)) {
-            // Tek kaynakta önceki kaynağın (MP4 sources) kalite listesi kalmasın — yüklemeden ÖNCE temizle,
-            // ki hls.js'in birazdan bildireceği seviyeler silinmesin.
-            if (sources.length <= 1) {
-                this.controlBar.setQualities([], '');
-                this.hlsQualitiesShown = false;
-            }
-            await this.sourceManager.load(initial.src, initial.type);
-            if (options.autoplay) this.videoEl.play().catch(() => {});
-        }
-
-        if (initial) this.activeSourceLabel = initial.label;
-        this.renderSourceQualities();
+        await this.source.start(this.playbackSources(options), options);
 
         await this.installAdsOnce(options);
         await this.applySponsorship(options);
@@ -1815,7 +1792,7 @@ export class HopePlayerElement extends ElementBase {
     /** Ağ hatasını bağlantı koptu ekranı üstlenirse true. */
     private reconnectHandles(): boolean {
         if (!this.reconnect) return false;
-        return this.reconnect.handle(this.videoEl.error?.code ?? this.streamErrorCode ?? 0);
+        return this.reconnect.handle(this.videoEl.error?.code ?? this.source.streamErrorCode ?? 0);
     }
 
     /** İnceleme panelini aç / kapat (`options.review` gerekir). */
@@ -2043,100 +2020,9 @@ export class HopePlayerElement extends ElementBase {
 
     // ── Kalite kilidi (ödüllü reklam) ─────────────────────────────────────
 
-    /** Kaynağın yüksekliği: `height` ya da etiketten ("1080p" → 1080); bilinmiyorsa null. */
-    private sourceHeight(s: HopeSourceOption): number | null {
-        if (typeof s.height === 'number' && s.height > 0) return s.height;
-        const m = /(\d{3,4})\s*p\b/i.exec(s.label);
-        return m ? Number(m[1]) : null;
-    }
-
-    private isSourceLocked(s: HopeSourceOption): boolean {
-        return !!this.qualityGate?.isLocked(this.sourceHeight(s));
-    }
-
-    /** Başlangıç kaynağı: `selected` (ya da ilk); kilitliyse serbest kaynakların en yükseği. */
-    /** `qualityLimit.max` üstü yükseklikler; hepsi üstündeyse en düşüğü kalır. */
-    private limitSources(sources: HopeSourceOption[]): HopeSourceOption[] {
-        const max = this._options.qualityLimit?.max;
-        if (!max || sources.length < 2) return sources;
-        const ok = sources.filter((s) => (this.sourceHeight(s) ?? 0) <= max);
-        if (ok.length) return ok;
-        return [sources.reduce((a, b) => ((this.sourceHeight(b) ?? Infinity) < (this.sourceHeight(a) ?? Infinity) ? b : a))];
-    }
-
-    /** Veri tasarrufu açık ve tarayıcı tasarruf / yavaş bağlantı bildiriyorsa üst sınır (px). */
-    private dataSaverHeight(): number | null {
-        const ds = this._options.qualityLimit?.dataSaver;
-        if (!ds) return null;
-        const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-        const slow = !!c && (c.saveData === true || ['slow-2g', '2g', '3g'].includes(c.effectiveType ?? ''));
-        return slow ? (typeof ds === 'number' && ds > 0 ? ds : 480) : null;
-    }
-
-    private pickInitialSource(sources: HopeSourceOption[]): HopeSourceOption | undefined {
-        const saver = this.dataSaverHeight();
-        if (saver) {
-            // Tasarrufta sınırın altındaki en yüksek kalite (izleyici menüden değiştirebilir).
-            const fit = sources.filter((s) => !this.isSourceLocked(s) && (this.sourceHeight(s) ?? Infinity) <= saver);
-            if (fit.length) return fit.reduce((a, b) => ((this.sourceHeight(b) ?? 0) > (this.sourceHeight(a) ?? 0) ? b : a));
-        }
-        const preferred = sources.find((s) => s.selected) ?? sources[0];
-        if (!preferred || !this.isSourceLocked(preferred)) return preferred;
-        const free = sources.filter((s) => !this.isSourceLocked(s));
-        if (!free.length) return preferred;
-        return free.reduce((a, b) => ((this.sourceHeight(b) ?? 0) > (this.sourceHeight(a) ?? 0) ? b : a));
-    }
-
-    private renderSourceQualities(): void {
-        const sources = this.currentSources;
-        if (sources.length <= 1) return;
-        this.controlBar.setQualities(
-            sources.map((s) => {
-                const locked = this.isSourceLocked(s);
-                return {
-                    label: s.label,
-                    locked,
-                    onSelect: locked ? () => this.qualityGate?.requestUnlock() : () => void this.switchQualitySource(s),
-                };
-            }),
-            this.activeSourceLabel || sources[0]!.label
-        );
-    }
-
     /** Kilitli kalite var mı (ödüllü reklam butonu yalnızca o zaman görünür) ve en yükseğinin etiketi. */
     lockedQualityLabel(): string | null {
-        if (!this.qualityGate) return null;
-        const heights: number[] = [];
-        if (this.lastHlsLevels.length > 1) {
-            for (const l of this.lastHlsLevels) if (this.qualityGate.isLocked(l.height)) heights.push(l.height);
-        } else {
-            for (const s of this.currentSources) {
-                const h = this.sourceHeight(s);
-                if (this.currentSources.length > 1 && this.qualityGate.isLocked(h)) heights.push(h ?? 0);
-            }
-        }
-        if (!heights.length) return null;
-        return `${Math.max(...heights)}p`;
-    }
-
-    /** Kilit durumu değişti: menüleri yeniden kur, HLS üst sınırını güncelle; `upgrade` ise en iyi kaliteye geç. */
-    private refreshQualityGate(upgrade: boolean): void {
-        if (this.lastHlsLevels.length > 1) {
-            this.onHlsLevelsChanged(this.lastHlsLevels, upgrade ? -1 : this.lastHlsActive);
-            if (upgrade) this.sourceManager.setLevel(-1);
-        } else if (this.currentSources.length > 1) {
-            const best = upgrade
-                ? this.currentSources
-                      .filter((s) => !this.isSourceLocked(s))
-                      .reduce<HopeSourceOption | null>((a, b) => (!a || (this.sourceHeight(b) ?? 0) > (this.sourceHeight(a) ?? 0) ? b : a), null)
-                : null;
-            const active = this.currentSources.find((s) => s.label === this.activeSourceLabel);
-            // Kilit geri geldi ve şu an kilitli bir kalitedeysek serbest olanın en yükseğine in.
-            const target = best ?? (active && this.isSourceLocked(active) ? this.pickInitialSource(this.currentSources) : null);
-            if (target && target.label !== this.activeSourceLabel) void this.switchQualitySource(target);
-            else this.renderSourceQualities();
-        }
-        this.rewardedUnlock?.onQualitiesChanged();
+        return this.source.lockedLabel();
     }
 
     private async applyRewardedUnlock(options: HopePlayerOptions): Promise<void> {
@@ -2146,7 +2032,7 @@ export class HopePlayerElement extends ElementBase {
                 this.rewardedUnlock.destroy();
                 this.rewardedUnlock = null;
                 this.qualityGate = null;
-                this.refreshQualityGate(false);
+                this.source.refreshGate(false);
             }
             return;
         }
@@ -2166,8 +2052,8 @@ export class HopePlayerElement extends ElementBase {
                     },
                     lockedQualityLabel: () => this.lockedQualityLabel(),
                     // Kalite dosyası değil içerik: aynı videonun 240p ↔ 720p geçişi (ya da HLS → MP4 yedeği) kilidi kapatmasın.
-                    contentKey: () => this.contentKey(),
-                    onLockChange: (upgrade) => this.refreshQualityGate(upgrade),
+                    contentKey: () => this.source.contentKey(),
+                    onLockChange: (upgrade) => this.source.refreshGate(upgrade),
                 },
                 opts
             );
@@ -2175,16 +2061,6 @@ export class HopePlayerElement extends ElementBase {
         } else {
             this.rewardedUnlock.update(opts);
         }
-    }
-
-    /**
-     * İçerik kimliği: `sources` çalıyorsa tüm kaynakları (kalite değişimi / yedek kaynak aynı içerik), eklentinin
-     * yüklediği medya (playlist, hikâye, dublaj) çalıyorsa onun adresi.
-     */
-    private contentKey(): string {
-        const all = this.sourceGroups.flatMap((g) => g.sources.map((s) => s.src));
-        const current = this.sourceManager.currentSrc ?? '';
-        return !current || all.includes(current) ? all.join('|') : current;
     }
 
     private async applyCast(options: HopePlayerOptions): Promise<void> {
@@ -2207,7 +2083,7 @@ export class HopePlayerElement extends ElementBase {
                     getMedia: () => this.castMedia(),
                     isAdPlaying: () => this.isAdPlaying(),
                     isMse: () => this.sourceManager.engine.engine === 'hls.js' || this.sourceManager.engine.engine === 'dash.js',
-                    contentKey: () => this.contentKey(),
+                    contentKey: () => this.source.contentKey(),
                     onRemoteChange: (remote) => {
                         this.casting = remote;
                         this.adsController?.setRemote(remote);
@@ -2227,7 +2103,7 @@ export class HopePlayerElement extends ElementBase {
         const c = o.cast ?? {};
         const currentSrc = this.sourceManager.currentSrc;
         if (!currentSrc) return null;
-        const currentType = this.currentSources.find((s) => s.src === currentSrc)?.type;
+        const currentType = this.source.find(currentSrc)?.type;
         const picked = typeof c.source === 'function' ? c.source({ src: currentSrc, type: currentType }) : (c.source ?? { src: currentSrc, type: currentType });
         const source = typeof picked === 'string' ? { src: picked, type: undefined } : picked;
         const abs = (u: string): string => new URL(u, document.baseURI).href;
@@ -2267,7 +2143,7 @@ export class HopePlayerElement extends ElementBase {
                     isBlocked: () => this.chrome.blocked || this.isAdPlaying() || this.casting,
                     isFullscreen: () => this.fullscreen.active,
                     isNativeFullscreen: () => this.fullscreen.nativeActive,
-                    contentKey: () => this.contentKey(),
+                    contentKey: () => this.source.contentKey(),
                 },
                 opts
             );
@@ -2298,18 +2174,6 @@ export class HopePlayerElement extends ElementBase {
         } else {
             this.sponsorship.update(opts);
         }
-    }
-
-    /** Kalite değişirken oynatma konumunu ve play/pause durumunu korur. */
-    private async switchQualitySource(source: NonNullable<HopePlayerOptions['sources']>[number]): Promise<void> {
-        this.activeSourceLabel = source.label;
-        this.renderSourceQualities();
-        const resumeTime = this.videoEl.currentTime;
-        const wasPlaying = !this.videoEl.paused;
-        await this.sourceManager.load(source.src, source.type);
-        this.videoEl.currentTime = resumeTime;
-        if (wasPlaying) this.videoEl.play().catch(() => {});
-        this.dispatchEvent(new CustomEvent('hp:qualitychange', { detail: { label: source.label, auto: false, height: this.sourceHeight(source) ?? null, bitrate: null } }));
     }
 
     // ── SCTE-35 (ayrı parça) ──
@@ -2362,82 +2226,6 @@ export class HopePlayerElement extends ElementBase {
         if (target !== null && this.videoEl.duration === Infinity) this.videoEl.currentTime = target;
     }
 
-    /** `from`'dan itibaren tarayıcının oynatabileceği ilk grup (oynatamadıkları atlanır); hiçbiri yoksa -1 (from 0'sa 0 — yine de dene). */
-    private firstPlayableGroup(from = 0): number {
-        for (let i = from; i < this.sourceGroups.length; i++) {
-            const g = this.sourceGroups[i]!;
-            if (!cannotPlay(g, this.videoEl)) {
-                if (i > from) {
-                    const skipped = this.sourceGroups[from]!.format;
-                    this.dispatchEvent(new CustomEvent('hp:sourcefallback', { detail: { from: skipped, to: g.format, code: 4, skipped: true } }));
-                }
-                return i;
-            }
-            this.log.add({ source: 'player', message: `Source format "${g.format}" is not playable in this browser — skipped`, details: { src: g.sources[0]?.src } });
-        }
-        return from === 0 ? 0 : -1;
-    }
-
-    /**
-     * Ölümcül hata: sıradaki biçim grubuna geç (konum ve oynatma durumu korunur).
-     * true = geçiliyor, hata ekranı gösterilmez. Hata ekranının `shouldShow`'undan çağrılır.
-     */
-    private tryNextSourceGroup(): boolean {
-        if (this.fallbackPending) return true;
-        const group = this.sourceGroups[this.activeGroup];
-        // Eklentinin yüklediği başka bir medya (playlist, dublaj, hikâye) çalıyorsa gruplara dönülmez.
-        if (!group || this.sourceGroups.length < 2 || !group.sources.some((s) => s.src === this.sourceManager.currentSrc)) return false;
-        const code = this.videoEl.error?.code ?? this.streamErrorCode;
-        this.streamErrorCode = undefined;
-        if (code === 1) return false; // MEDIA_ERR_ABORTED: kullanıcı/kaynak değişimi iptali, arıza değil
-        const next = this.firstPlayableGroup(this.activeGroup + 1);
-        if (next === -1) return false;
-        this.fallbackPending = true;
-        const resumeTime = Number.isFinite(this.videoEl.duration) ? this.videoEl.currentTime : 0;
-        const play = !this.videoEl.paused || !!this._options.autoplay;
-        this.log.add({
-            source: 'player',
-            message: `Source "${group.format}" failed — falling back to "${this.sourceGroups[next]!.format}"`,
-            details: { code, src: this.sourceManager.currentSrc ?? undefined },
-        });
-        this.dispatchEvent(new CustomEvent('hp:sourcefallback', { detail: { from: group.format, to: this.sourceGroups[next]!.format, code } }));
-        // Hata olayının işlenmesi bitsin, sonra yükle (ErrorScreen/ErrorLog dinleyicileri eski kaynağı görsün).
-        queueMicrotask(() => void this.activateSourceGroup(next, resumeTime, play));
-        return true;
-    }
-
-    /** `preferLabel`: varsa aynı kalite etiketiyle başlar (dublaj geçişinde seçili kalite korunur). */
-    private async activateSourceGroup(index: number, resumeTime: number, play: boolean, preferLabel?: string): Promise<void> {
-        const group = this.sourceGroups[index];
-        if (!group) return;
-        this.activeGroup = index;
-        this.currentSources = this.limitSources(group.sources);
-        const initial = this.currentSources.find((s) => s.label === preferLabel && !this.isSourceLocked(s)) ?? this.pickInitialSource(this.currentSources)!;
-        this.errorScreen.dismiss();
-        this.controlBar.setQualities([], '');
-        this.hlsQualitiesShown = false;
-        this.activeSourceLabel = initial.label;
-        if (resumeTime > 0) {
-            const v = this.videoEl;
-            v.addEventListener('loadedmetadata', () => (v.currentTime = resumeTime), { once: true });
-            // WebKit (GStreamer) duraklatılmış yeni kaynakta erken sarmayı başa döndürüyor — bir iki kez yeniden dene.
-            let tries = 0;
-            const keep = (): void => {
-                if (resumeTime > 0.5 && v.currentTime < 0.5 && tries++ < 2) v.currentTime = resumeTime;
-                else v.removeEventListener('seeked', keep);
-            };
-            v.addEventListener('seeked', keep);
-        }
-        try {
-            await this.sourceManager.load(initial.src, initial.type);
-        } finally {
-            this.fallbackPending = false;
-        }
-        this.renderSourceQualities();
-        this.rewardedUnlock?.onQualitiesChanged();
-        if (play) this.videoEl.play().catch(() => {});
-    }
-
     /**
      * Çalınacak kaynak listesi: seçili dublaj dilinin `sources` / `src`'si; dil kendi kaynağını vermiyorsa (eski kullanımda
      * varsayılan dil) `sources` / `src`; o da yoksa çoklu kameranın başlangıç kamerası.
@@ -2459,72 +2247,10 @@ export class HopePlayerElement extends ElementBase {
     /** Dublaj dili seçildi: o dilin kaynakları yüklenir; konum, oynatma, biçim (MP4'e düşüldüyse MP4) ve kalite korunur. */
     private async selectDubbing(index: number): Promise<void> {
         this.dubbingIndex = index;
-        const format = this.sourceGroups[this.activeGroup]?.format;
-        const label = this.activeSourceLabel;
-        const resume = Number.isFinite(this.videoEl.duration) ? this.videoEl.currentTime : 0;
-        const play = !this.videoEl.paused;
-        this.sourceGroups = groupSources(this.playbackSources(this.playOptions), this.playOptions.sourcePriority);
-        const same = this.sourceGroups.findIndex((g) => g.format === format && !cannotPlay(g, this.videoEl));
-        this.fallbackPending = true;
-        await this.activateSourceGroup(same >= 0 ? same : this.firstPlayableGroup(), resume, play, label);
+        await this.source.switchList(this.playbackSources(this.playOptions), this.playOptions.sourcePriority);
         const t = this.playOptions.dubbing?.tracks[index];
         this.dispatchEvent(new CustomEvent('hp:dubbing', { detail: { index, label: t?.label, srclang: t?.srclang } }));
     }
-
-    /** Hata ekranındaki "Tekrar dene": birden fazla grup varsa en öncelikli gruptan baştan başla. */
-    private async retrySource(): Promise<void> {
-        const owned = this.sourceGroups.some((g) => g.sources.some((s) => s.src === this.sourceManager.currentSrc));
-        if (this.sourceGroups.length < 2 || !owned) return this.sourceManager.reload();
-        const resumeTime = Number.isFinite(this.videoEl.duration) ? this.videoEl.currentTime : 0;
-        this.fallbackPending = true;
-        await this.activateSourceGroup(this.firstPlayableGroup(), resumeTime, true);
-    }
-
-    private readonly onHlsLevelsChanged = (levels: HlsQualityLevel[], activeIndex: number): void => {
-        this.lastHlsLevels = levels;
-        this.lastHlsActive = activeIndex;
-        // Kaynak değişince boş liste gelir — önceki HLS kaynağının seviyeleri menüde (ve kilit hesabında) kalmasın.
-        if (levels.length === 0 && this.hlsQualitiesShown) {
-            this.hlsQualitiesShown = false;
-            this.controlBar.setQualities([], '');
-            return;
-        }
-        if (levels.length <= 1) return;
-        this.hlsQualitiesShown = true;
-        const label = (l: HlsQualityLevel) => `${l.height}p`;
-        const gate = this.qualityGate;
-        const locked = (l: HlsQualityLevel) => !!gate?.isLocked(l.height);
-        // qualityLimit.max üstü seviyeler hiç kullanılmaz (menüde de yok).
-        const max = this._options.qualityLimit?.max;
-        const lowest = levels.reduce((a, b) => (b.height < a.height ? b : a));
-        const allowed = max ? levels.filter((l) => l.height <= max) : levels;
-        if (!allowed.length) allowed.push(lowest);
-        // ABR üst sınırı: kilit (serbestlerin en yükseği), max ve veri tasarrufu — en düşüğü geçerli.
-        const saver = this.dataSaverHeight();
-        const free = allowed.filter((l) => !locked(l));
-        let pool = gate ? (free.length ? free : [lowest]) : allowed;
-        if (saver) {
-            const under = pool.filter((l) => l.height <= saver);
-            pool = under.length ? under : [pool.reduce((a, b) => (b.height < a.height ? b : a))];
-        }
-        const capped = !!gate || !!saver || allowed.length < levels.length;
-        this.sourceManager.setMaxLevel(capped ? pool.reduce((a, b) => (b.height > a.height ? b : a)).index : -1);
-        this.controlBar.setQualities(
-            [
-                { label: this.i18n.autoQuality, onSelect: () => this.sourceManager.setLevel(-1) },
-                // Yüksekten düşüğe (hls.js artan sıralıyor) — l.index hls.js'teki gerçek seviye numarası, sıradan bağımsız.
-                ...[...allowed]
-                    .sort((x, y) => y.height - x.height)
-                    .map((l) => ({
-                        label: label(l),
-                        locked: locked(l),
-                        onSelect: locked(l) ? () => gate?.requestUnlock() : () => this.sourceManager.setLevel(l.index),
-                    })),
-            ],
-            activeIndex === -1 || !levels[activeIndex] ? this.i18n.autoQuality : label(levels[activeIndex]!)
-        );
-        this.rewardedUnlock?.onQualitiesChanged();
-    };
 
     /** Dil değişince (ya da dil dosyası inince) tüm görünür metinler + yazı yönü. */
     private refreshAllLabels(): void {
@@ -2534,7 +2260,7 @@ export class HopePlayerElement extends ElementBase {
         this.controlBar.refreshLabels();
         // Menüye yazılmış "Kapalı" / "Otomatik" yeni dilde yeniden yazılsın (dil dosyası sonradan inebilir).
         this.captions.refreshLabels();
-        if (this.hlsQualitiesShown) this.onHlsLevelsChanged(this.lastHlsLevels, this.lastHlsActive);
+        this.source.refreshLabels();
         this.captionRenderer.refreshLabels(this.i18n);
         this.errorScreen.refreshLabels();
         this.playlistRunner?.refreshLabels();
