@@ -474,6 +474,42 @@ async function testStory(browser) {
     await page.close();
 }
 
+async function testBrokenItemErrorScreen(browser) {
+    console.log("\n[7b] Bozuk öğe: story'de hata ekranı sonraki öğeye geçince kalkar; playlist bozuk öğeyi kendisi atlar");
+    const open = async (kind) => {
+        const page = await openFeature(browser, 'none');
+        await page.evaluate((kind) => {
+            const item = (src, title) => ({ title, mp4: [{ src, label: 'Oto', selected: true }] });
+            const items = [item('/yok-boyle-video.mp4', 'Bozuk'), item('/sample.mp4', 'Sağlam')];
+            document.getElementById('player').options = { muted: true, [kind]: { items } };
+        }, kind);
+        return page;
+    };
+    const errorShown = (page) => page.evaluate(() => !!document.getElementById('player').shadowRoot.querySelector('[part="error-screen"][data-visible]'));
+    const ready = (page) =>
+        page.waitForFunction(() => {
+            const v = document.getElementById('player').shadowRoot.querySelector('video');
+            return v.currentSrc.endsWith('/sample.mp4') && v.readyState >= 2;
+        }, null, { timeout: 10000 }).then(() => true, () => false);
+
+    const story = await open('story');
+    const shown = await story
+        .waitForFunction(() => !!document.getElementById('player').shadowRoot.querySelector('[part="error-screen"][data-visible]'), null, { timeout: 10000 })
+        .then(() => true, () => false);
+    ok(shown, 'story: bozuk öğede hata ekranı açıldı');
+    await story.evaluate(() => document.getElementById('player').shadowRoot.querySelector('[aria-label="Sonraki video"]').click());
+    ok(await ready(story), 'story: sonraki öğe yüklendi');
+    await story.waitForTimeout(300);
+    ok(!(await errorShown(story)), 'story: sonraki öğeye geçince hata ekranı kalktı');
+    await story.close();
+
+    const playlist = await open('playlist');
+    ok(await ready(playlist), 'playlist: bozuk öğe atlandı, sağlam öğe yüklendi');
+    await playlist.waitForTimeout(300);
+    ok(!(await errorShown(playlist)), 'playlist: hata ekranı kalmadı');
+    await playlist.close();
+}
+
 async function testTimeDisplayToggle(browser) {
     console.log('\n[12] Zaman göstergesi toggle: tıklandığında geçen süre (0:05 / 0:10) ile kalan süre (-0:05 / 0:10) arasında geçiş yapıyor mu?');
     const page = await openFeature(browser, 'none');
@@ -908,6 +944,7 @@ async function testFrameStep(browser) {
         await testStickyWithAutoplayRace(browser);
         await testPlaylist(browser);
         await testStory(browser);
+        await testBrokenItemErrorScreen(browser);
         await testTimeDisplayToggle(browser);
         await testSkipButtons(browser);
         await testSeekFeedback(browser);

@@ -21,6 +21,7 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ### Fixed
 
+- **Story: the error screen no longer stays on the next video** — when a story video could not be played (for example error code 4, unsupported source), the error screen stayed on top of the following stories even though they loaded fine. Moving to another story (or another multi-camera angle) now closes it.
 - **Plugin buttons come back after the player is moved** — moving the player to another place on the page (taking it out and inserting it again) removed the transcript, share, review, multi-camera and Cast buttons (and the heatmap, interactive markers and audio description menu) for good; they are now set up again.
 - **`hp:fullscreen` exit reports the right mode** — leaving the in-page fullscreen (`fullscreenMode: 'browser'`) sent `mode: 'native'`; it now sends `'browser'`, the same as on entry.
 
