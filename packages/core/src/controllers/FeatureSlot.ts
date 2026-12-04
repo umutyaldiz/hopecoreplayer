@@ -1,3 +1,9 @@
+/** Seçenekten slot anahtarı: kapalıysa '' (kaldırır). */
+export const featureKey = (o: unknown): string => (o ? JSON.stringify(o) : '');
+
+/** `true` → varsayılan ayarlar. */
+export const featureOptions = <T extends object>(o: T | boolean | undefined): T => (typeof o === 'object' ? o : ({} as T));
+
 /** Seçenekle kurulan özellik: kaldırılabilir, dili yenilenebilir. */
 export interface Feature {
     destroy(): void;

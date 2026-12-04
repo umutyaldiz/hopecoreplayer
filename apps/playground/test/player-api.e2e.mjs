@@ -780,22 +780,64 @@ async function testGlobalShortcuts(browser) {
 }
 
 async function testFeaturesAfterMove(browser) {
-    console.log('\n[14] Seçenekle kurulan özellikler: kapatınca kalkar, player DOM\'da taşınınca geri kurulur');
-    const { context, page } = await open(browser, { src: '/sample-30s.mp4', transcript: true, share: true });
-    const ctrls = () => el(page, (p) => ['transcript', 'share'].filter((k) => p.shadowRoot.querySelector(`[data-ctrl="${k}"]`)));
+    console.log('\n[14] Seçenekle kurulan özellikler: kapatınca kalkar; taşımada oynatma sürer, çıkarıp geri ekleyince her şey bir kez geri kurulur');
+    const segments = [
+        { start: 0, end: 10, text: 'A' },
+        { start: 10, end: 30, text: 'B' },
+    ];
+    const { context, page } = await open(browser, { src: '/sample-30s.mp4', muted: true, transcript: true, share: true, loopSection: true, segments, markers: { items: [{ time: 5, title: 'M' }] } });
+    // Her özelliğin izi: kontrol çubuğu butonları + seek bar bölümleri / işaretleri.
+    const parts = () =>
+        el(page, (p) => {
+            const r = p.shadowRoot;
+            const n = (s) => r.querySelectorAll(s).length;
+            return { transcript: n('[data-ctrl="transcript"]'), share: n('[data-ctrl="share"]'), loop: n('[data-ctrl="loop"]'), chapters: n('.hp-chapters'), markers: n('.hp-seek-marker') };
+        });
+    const all = '{"transcript":1,"share":1,"loop":1,"chapters":1,"markers":1}';
     await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('[data-ctrl="share"]'), null, { timeout: 5000 }).catch(() => {});
-    ok((await ctrls()).length === 2, `transkript ve paylaşım butonu var (${await ctrls()})`);
-    await el(page, (p) => (p.options = { ...p.options, share: false }));
+    ok(JSON.stringify(await parts()) === all, `hepsi kurulu (${JSON.stringify(await parts())})`);
+    await el(page, (p) => (p.options = { ...p.options, share: false, loopSection: false }));
     await page.waitForTimeout(300);
-    ok(JSON.stringify(await ctrls()) === '["transcript"]', `share: false → paylaşım kalktı (${await ctrls()})`);
-    // Başka bir kutuya taşı: kaldırılıp yeniden eklenir.
+    const off = await parts();
+    ok(off.share === 0 && off.loop === 0 && off.transcript === 1, `share / loopSection: false → butonları kalktı (${JSON.stringify(off)})`);
+    await el(page, (p) => (p.options = { ...p.options, share: true, loopSection: true }));
+    await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('[data-ctrl="share"]'), null, { timeout: 5000 }).catch(() => {});
+    ok(JSON.stringify(await parts()) === all, `geri açınca bir kez kuruldu (${JSON.stringify(await parts())})`);
+
+    // Taşıma (aynı görevde başka kutuya): hiçbir şey yıkılmaz, video durmadan sürer.
+    await el(page, (p) => p.shadowRoot.querySelector('video').play());
+    await page.waitForTimeout(800);
+    const t0 = await el(page, (p) => p.shadowRoot.querySelector('video').currentTime);
     await el(page, (p) => {
         const box = document.createElement('div');
         document.body.append(box);
         box.append(p);
     });
-    await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('[data-ctrl="transcript"]'), null, { timeout: 5000 }).catch(() => {});
-    ok(JSON.stringify(await ctrls()) === '["transcript"]', `taşındıktan sonra transkript geri kuruldu (${await ctrls()})`);
+    await page.waitForTimeout(800);
+    const moved = await el(page, (p) => ({ t: p.shadowRoot.querySelector('video').currentTime, paused: p.shadowRoot.querySelector('video').paused }));
+    ok(!moved.paused && moved.t > t0, `taşımada oynatma sürdü (${t0.toFixed(1)} → ${moved.t.toFixed(1)} sn)`);
+    ok(JSON.stringify(await parts()) === all, `taşımadan sonra hepsi yerinde (${JSON.stringify(await parts())})`);
+
+    // Çıkarıp bir süre sonra geri ekleme: söküm olur, sonra her şey bir kez geri kurulur ve kontroller çalışır.
+    await el(page, async (p) => {
+        const parent = p.parentElement;
+        p.remove();
+        await new Promise((r) => setTimeout(r, 300));
+        parent.append(p);
+    });
+    await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('[data-ctrl="share"]'), null, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    ok(JSON.stringify(await parts()) === all, `geri eklenince hepsi bir kez kuruldu (${JSON.stringify(await parts())})`);
+    const ui = () => el(page, (p) => ({ time: p.shadowRoot.querySelector('[data-ctrl="time"]')?.textContent, play: p.shadowRoot.querySelector('[data-ctrl="play"]')?.getAttribute('aria-label'), paused: p.shadowRoot.querySelector('video').paused }));
+    const before = await ui();
+    await el(page, (p) => p.focus());
+    await page.keyboard.press('k');
+    await page.waitForTimeout(1500);
+    const a = await ui();
+    await page.waitForTimeout(1200);
+    const b = await ui();
+    ok(!b.paused && a.time !== b.time, `geri eklenince klavye oynattı, süre ilerliyor (${a.time} → ${b.time})`);
+    ok(before.paused && b.play !== before.play, `oynat butonu durumu güncel (${before.play} → ${b.play})`);
     ok(page.__errors.length === 0, `sayfa hatası yok (${page.__errors.join(' | ')})`);
     await context.close();
 }

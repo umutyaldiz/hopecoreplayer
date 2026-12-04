@@ -621,6 +621,8 @@ export class SeekBar {
         if (label) marker.dataset.label = label;
         marker.style.left = `${r * 100}%`;
         this.el.appendChild(marker);
+        // Eklentilerin kaldırdığı işaretler listeden düşer.
+        for (let i = this.markerEls.length - 1; i >= 0; i--) if (this.markerEls[i]?.parentNode !== this.el) this.markerEls.splice(i, 1);
         this.markerEls.push(marker);
         this.render();
         return marker;
@@ -657,6 +659,11 @@ export class SeekBar {
     refreshLabels(): void {
         this.el.setAttribute('aria-label', this.labels.seekBar);
         this.valueKey = '';
+    }
+
+    /** Sayfadan ayrılınca çizim döngüsü durur (oynayınca yeniden başlar). */
+    disconnect(): void {
+        this.stopLoop();
     }
 
     destroy(): void {

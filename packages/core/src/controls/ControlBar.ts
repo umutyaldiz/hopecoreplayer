@@ -157,6 +157,8 @@ export class ControlBar {
     private spacerEl!: HTMLDivElement;
     private readonly resizeObserver: ResizeObserver;
     private readonly abort = new AbortController();
+    /** Sayfa geneli dinleyiciler: ayrılınca kalkar, bağlanınca geri gelir. */
+    private page: AbortController | null = null;
     private readonly liveBadge: HTMLButtonElement;
     private readonly liveText: HTMLSpanElement;
     private adMode = false;
@@ -351,9 +353,8 @@ export class ControlBar {
         this.resizeObserver = new ResizeObserver(() => this.updateLayout());
         this.resizeObserver.observe(this.el);
 
+        this.connect();
         const o = { signal: this.abort.signal };
-        // Dokunmatik ↔ fare değişince (tablete klavye / fare takılması, geliştirici araçlarında cihaz görünümü) mobil düzen yenilensin.
-        if (typeof matchMedia === 'function') matchMedia(TOUCH_QUERY).addEventListener('change', () => this.syncMobile(this.compact), o);
         video.addEventListener('play', this.renderPlayState, o);
         video.addEventListener('pause', this.renderPlayState, o);
         video.addEventListener('timeupdate', this.renderTime, o);
@@ -903,7 +904,25 @@ export class ControlBar {
         this.renderTime();
     };
 
+    /** Sayfaya (yeniden) bağlanınca: sayfa geneli dinleyiciler. */
+    connect(): void {
+        if (this.page) return;
+        const o = { signal: (this.page = new AbortController()).signal };
+        // Dokunmatik ↔ fare değişince (tablete klavye / fare takılması, geliştirici araçlarında cihaz görünümü) mobil düzen yenilensin.
+        if (typeof matchMedia === 'function') matchMedia(TOUCH_QUERY).addEventListener('change', () => this.syncMobile(this.compact), o);
+        this.settingsMenu.connect();
+    }
+
+    /** Sayfadan ayrılınca: DOM ve kendi dinleyicileri kalır (geri eklenince çalışır), sayfaya bağlı olanlar kalkar. */
+    disconnect(): void {
+        this.page?.abort();
+        this.page = null;
+        this.settingsMenu.disconnect();
+        this.seekBar.disconnect();
+    }
+
     destroy(): void {
+        this.disconnect();
         this.abort.abort();
         if (this.loadingTimer) clearTimeout(this.loadingTimer);
         if (this.loadingOffTimer) clearTimeout(this.loadingOffTimer);

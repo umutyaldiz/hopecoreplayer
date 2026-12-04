@@ -49,6 +49,7 @@ export function installLoopSection(ctx: LoopSectionPlayerContext, options: LoopS
     const originalDestroy = engine.destroy.bind(engine);
     engine.destroy = () => {
         ac.abort();
+        btn.remove();
         originalDestroy();
     };
 

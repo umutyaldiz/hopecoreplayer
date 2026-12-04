@@ -273,10 +273,16 @@ export class KeyboardController {
         }
     }
 
-    destroy(): void {
+    /** Sayfadan ayrılınca: sayfa geneli tuşlar bırakılır; player'ın kendi dinleyicileri kalır. */
+    disconnect(): void {
         this.setGlobal(false);
         if (lastActive === this) lastActive = null;
-        this.abort.abort();
         if (this.frameCb !== null) (this.video as FrameVideo).cancelVideoFrameCallback?.(this.frameCb);
+        this.frameCb = null;
+    }
+
+    destroy(): void {
+        this.disconnect();
+        this.abort.abort();
     }
 }

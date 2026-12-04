@@ -29,7 +29,7 @@ import { TapController } from './controllers/TapController';
 import { FullscreenController } from './controllers/FullscreenController';
 import { CaptionsController, streamTrackLabel, uniqueLabel } from './controllers/CaptionsController';
 import { A11yController } from './controllers/A11yController';
-import { FeatureRegistry } from './controllers/FeatureSlot';
+import { FeatureRegistry, featureKey, featureOptions, type Feature } from './controllers/FeatureSlot';
 import { SourceController } from './controllers/SourceController';
 import { createPlayerStore, type PlayerStore } from './state/playerState';
 import type { AdsController } from './plugins/ads';
@@ -37,12 +37,10 @@ import type { GestureControls } from './plugins/gesture';
 import type { LoopSection } from './plugins/loop-section';
 import type { AudioStage } from './plugins/audio';
 import type { InViewAutoplay } from './plugins/in-view-autoplay';
-import type { StickyUnregister } from './plugins/sticky';
 import type { PlaylistRunner } from './plugins/playlist';
 import type { HopeStory } from './plugins/story';
 import { MediaEvents } from './events/MediaEvents';
 import type { MarkProgress } from './plugins/markers';
-import type { Segments } from './plugins/segments';
 import type { SpriteThumbnails } from './plugins/sprite-thumbnails';
 import type { CountdownScreen } from './plugins/countdown-screen';
 import type { AgeGate } from './plugins/age-gate';
@@ -191,8 +189,6 @@ export class HopePlayerElement extends ElementBase {
     /** options.tapGestures kuruluysa (plugins/tap-gestures). */
     private tapGestures: TapGestures | null = null;
     private adsController: AdsController | null = null;
-    private gestureControls: GestureControls | null = null;
-    private loopSection: LoopSection | null = null;
     private audioStage: AudioStage | null = null;
     /** Seçenekle kurulan tembel özellikler (bkz. controllers/FeatureSlot). */
     private readonly features = new FeatureRegistry();
@@ -202,18 +198,19 @@ export class HopePlayerElement extends ElementBase {
     private readonly sponsorship = this.features.slot<import('./plugins/sponsorship').SponsorshipLayer>();
     /** options.audio — kapak + plak sahnesi, kontroller hep görünür, tam ekran yok. */
     private audioMode = false;
-    private inViewAutoplay: InViewAutoplay | null = null;
-    private unregisterSticky: StickyUnregister | null = null;
-    private playlistRunner: PlaylistRunner | null = null;
-    private hopeStory: HopeStory | null = null;
-    private markProgress: MarkProgress | null = null;
-    private segments: Segments | null = null;
-    private spriteThumbnails: SpriteThumbnails | null = null;
+    private readonly gesture = this.features.slot<GestureControls>();
+    private readonly loopSection = this.features.slot<LoopSection>();
+    private readonly inViewAutoplay = this.features.slot<InViewAutoplay>();
+    private readonly sticky = this.features.slot<Feature>();
+    private readonly playlistRunner = this.features.slot<PlaylistRunner>();
+    private readonly hopeStory = this.features.slot<HopeStory>();
+    private readonly markProgress = this.features.slot<MarkProgress>();
+    private readonly segments = this.features.slot<Feature>();
+    private readonly spriteThumbnails = this.features.slot<SpriteThumbnails>();
     private countdownScreen: CountdownScreen | null = null;
     private ageGate: AgeGate | null = null;
     private geoChecker: GeoChecker | null = null;
-    private redirectScreen: RedirectScreen | null = null;
-    private redirectKey = '';
+    private readonly redirectScreen = this.features.slot<RedirectScreen>();
     private readonly transcript = this.features.slot<Transcript>(true);
     private readonly heatmap = this.features.slot<Heatmap>(true);
     private docPip: DocumentPip | null = null;
@@ -244,24 +241,23 @@ export class HopePlayerElement extends ElementBase {
     private offLocaleStrings: (() => void) | null = null;
     /** Kapsayıcı adı, ekran okuyucu duyuruları ve erişilebilirlik menüsü (bkz. controllers/A11yController). */
     private readonly a11y: A11yController;
-    private playbackHistory: PlaybackHistory | null = null;
+    private readonly playbackHistory = this.features.slot<PlaybackHistory>();
     private qoeTracker: QoeTracker | null = null;
     private analyticsKey = '';
-    private historyKey = '';
-    private qrResume: QrResume | null = null;
-    private pauseAd: PauseAd | null = null;
+    private readonly qrResume = this.features.slot<QrResume>();
+    private readonly pauseAd = this.features.slot<PauseAd>();
     private readonly adTriggers = this.features.slot<AdTriggers>();
     private readonly castController = this.features.slot<CastController>(true);
     /** İçerik Chromecast'te oynuyor (player kumanda) — yerel reklam / otomatik oynatma devre dışı. */
     private casting = false;
-    private dubbing: Dubbing | null = null;
+    private readonly dubbing = this.features.slot<Dubbing>();
     /** Kurulu dublaj menüsünün seçenekleri (değişince yeniden kurulur). */
     private dubbingKey = '';
     /** Seçili dublaj dili (null = varsayılan); seçenekler yeniden uygulansa da korunur. */
     private dubbingIndex: number | null = null;
     /** Son uygulanan seçenekler — dublaj geçişi kaynak listesini buradan kurar. */
     private playOptions: HopePlayerOptions = {};
-    private liveWallClock: LiveWallClock | null = null;
+    private readonly liveWallClock = this.features.slot<LiveWallClock>();
     private daiController: DaiController | null = null;
     private readonly instanceKey: string;
 
@@ -408,7 +404,7 @@ export class HopePlayerElement extends ElementBase {
             video: this.videoEl,
             chrome: this.chrome,
             tapGestures: () => this.tapGestures,
-            isHolding: () => !!this.gestureControls?.isCurrentlyHolding(),
+            isHolding: () => !!this.gesture.instance?.isCurrentlyHolding(),
             compact: () => this.videoArea.hasAttribute('data-compact'),
             fullscreen: () => this.fullscreen.active,
         });
@@ -416,7 +412,7 @@ export class HopePlayerElement extends ElementBase {
         this.sourceManager = new SourceManager(this.videoEl, {
             onChaptersUrl: (url) => {
                 this.streamChapters = url;
-                void this.syncChapters();
+                void this.syncSegments();
             },
             onLevelsChanged: (levels, active) => this.source.onHlsLevels(levels, active),
             // Çözünürlüğü bildirilmeyen (RESOLUTION'sız) seviyede "0p" gibi anlamsız bir kalite bildirilmez.
@@ -427,7 +423,7 @@ export class HopePlayerElement extends ElementBase {
                 this.scte35Tracker?.reset();
                 if (this.streamChapters) {
                     this.streamChapters = null;
-                    void this.syncChapters();
+                    void this.syncSegments();
                 }
                 this.dispatchEvent(new CustomEvent('hp:sourcechange', { detail: { src, format } }));
             },
@@ -568,6 +564,7 @@ export class HopePlayerElement extends ElementBase {
         // ulaşılamıyordu). Sayfanın kendi verdiği değere (ör. -1) dokunulmaz.
         if (!this.hasAttribute('tabindex')) this.tabIndex = 0;
 
+        this.controlBar.connect();
         this.syncFromAttributes();
         this.a11y.connect();
 
@@ -624,7 +621,20 @@ export class HopePlayerElement extends ElementBase {
         });
     }
 
+    /** `moveBefore()` ile taşıma: hiçbir şey yıkılmaz, oynatma sürer. */
+    connectedMoveCallback(): void {
+        /* bilerek boş: tanımlı olması taşımada disconnected / connected çağrılarını önler */
+    }
+
     disconnectedCallback(): void {
+        // Taşıma (aynı görevde çıkarıp başka yere ekleme) yıkmaz: oynatma ve kurulu eklentiler sürer.
+        queueMicrotask(() => {
+            if (!this.isConnected) this.teardown();
+        });
+    }
+
+    /** Sayfadan gerçekten çıkınca: medya, eklentiler ve sayfa dinleyicileri kalkar; geri eklenince baştan kurulur. */
+    private teardown(): void {
         this.a11y.disconnect();
         this.centerPlay.disconnect();
         this.chrome.showCursor();
@@ -635,39 +645,32 @@ export class HopePlayerElement extends ElementBase {
         this.mediaEvents.detach();
         this.controlBar.settingsMenu.onOpenChange = null;
         this.fullscreen.destroy();
-        this.controlBar.destroy();
-        this.captionRenderer.destroy();
-        this.keyboard.destroy();
-        this.tooltip.destroy();
-        this.loadingSpinner.destroy();
-        this.errorScreen.destroy();
-        this.seekFeedback.destroy();
-        this.contextMenu.destroy();
+        this.controlBar.disconnect();
+        this.keyboard.disconnect();
+        this.contextMenu.close();
         this.statsPanel?.destroy();
+        this.statsPanel = null;
         this.debugPanel?.destroy();
+        this.debugPanel = null;
         this.videoEl.removeEventListener('error', this.onMediaError);
         this.videoEl.removeEventListener('durationchange', this.onDurationForReconnect);
         this.videoEl.removeEventListener('hp-internal:subtitle-error', this.onSubtitleError);
         this.tapGestures?.destroy();
         this.sourceManager.destroy();
         this.adsController?.destroy();
-        this.gestureControls?.destroy();
-        this.loopSection?.destroy();
+        this.adsController = null;
+        this.adsInstall = null;
         this.audioStage?.destroy();
         this.audioStage = null;
         this.features.destroy();
-        this.inViewAutoplay?.destroy();
-        this.unregisterSticky?.();
-        this.playlistRunner?.destroy();
-        this.hopeStory?.destroy();
-        this.markProgress?.destroy();
-        this.segments?.destroy();
-        this.spriteThumbnails?.destroy();
         this.countdownScreen?.destroy();
+        this.countdownScreen = null;
         this.ageGate?.destroy();
+        this.ageGate = null;
         this.geoChecker?.destroy();
-        this.redirectScreen?.destroy();
+        this.geoChecker = null;
         this.docPip?.destroy();
+        this.docPip = null;
         this.reconnect?.destroy();
         this.reconnect = null;
         this.engagement?.destroy();
@@ -683,20 +686,12 @@ export class HopePlayerElement extends ElementBase {
         this.offGlobalPlugins = null;
         this.offLocaleStrings?.();
         this.offLocaleStrings = null;
-        this.playbackHistory?.destroy();
-        this.playbackHistory = null;
-        this.historyKey = '';
         this.qoeTracker?.destroy();
         this.qoeTracker = null;
         this.analyticsKey = '';
-        this.qrResume?.destroy();
-        this.pauseAd?.destroy();
-        this.pauseAd = null;
-        this.dubbing?.destroy();
-        this.dubbing = null;
         this.dubbingKey = '';
-        this.liveWallClock?.destroy();
         this.daiController?.destroy();
+        this.daiController = null;
         this.prerollGate.release(false);
         this.chrome.cancelAutoHide();
         if (this.bootGraceTimer) clearTimeout(this.bootGraceTimer);
@@ -813,8 +808,8 @@ export class HopePlayerElement extends ElementBase {
         const tracks = this.playOptions.dubbing?.tracks;
         if (!tracks?.length) return false;
         const index = typeof indexOrLang === 'number' ? indexOrLang : tracks.findIndex((t) => t.srclang === indexOrLang);
-        if (!tracks[index] || !this.dubbing) return false;
-        this.dubbing.select(index);
+        if (!tracks[index] || !this.dubbing.instance) return false;
+        this.dubbing.instance.select(index);
         return true;
     }
 
@@ -1023,7 +1018,7 @@ export class HopePlayerElement extends ElementBase {
     }
     /** `options.qrResume` kuruluysa "telefonundan devam et" QR ekranını manuel göster (ör. entegratörün kendi "telefona gönder" butonu) — otomatik gösterim kuralları (minElapsed/minRemaining) burada uygulanmaz. */
     showQrResume(): void {
-        this.qrResume?.show();
+        this.qrResume.instance?.show();
     }
 
     get showRemainingTime(): boolean {
@@ -1082,8 +1077,7 @@ export class HopePlayerElement extends ElementBase {
         this.dispatchEvent(new CustomEvent('hp:privacy', { detail: { consent: { ...state }, source } }));
         const o = this._options;
         if (!state.ads) {
-            this.pauseAd?.destroy();
-            this.pauseAd = null;
+            this.pauseAd.destroy();
             this.adTriggers.destroy();
         } else if (this.isConnected) {
             if (o.ads && !this.adsController) void this.installAdsOnce(o);
@@ -1289,126 +1283,125 @@ export class HopePlayerElement extends ElementBase {
         await this.applyAdTriggers(options);
         await this.applyCast(options);
 
-        if (options.gesture && !this.gestureControls) {
-            const gestureOptions = options.gesture === true ? {} : options.gesture;
-            const { installGesture } = await import('./plugins/gesture');
-            this.gestureControls = installGesture(
-                { videoEl: this.videoEl, overlayContainerEl: this.videoArea, isAdActive: () => this.isAdPlaying() },
-                gestureOptions
-            );
-        }
+        // Seçenek değişince yeniden kurulur, kaldırılınca kalkar (bkz. controllers/FeatureSlot).
+        await this.gesture.keyed(
+            featureKey(options.gesture),
+            () => import('./plugins/gesture'),
+            (m) => m.installGesture({ videoEl: this.videoEl, overlayContainerEl: this.videoArea, isAdActive: () => this.isAdPlaying() }, featureOptions(options.gesture))
+        );
 
-        if (options.loopSection && !this.loopSection) {
-            const loopOptions = options.loopSection === true ? {} : options.loopSection;
-            const { installLoopSection } = await import('./plugins/loop-section');
-            this.loopSection = installLoopSection(
-                {
-                    videoEl: this.videoEl,
-                    seekBarEl: this.controlBar.seekBar.el,
-                    markers: this.controlBar.seekBar,
-                    addControlButton: (label, icon, onClick) => this.controlBar.addButton(label, icon, onClick, 'loop'),
-                    i18n: this.i18n,
-                },
-                loopOptions
-            );
-        }
-
-        if (options.inViewAutoplay && !this.inViewAutoplay) {
-            const inViewOptions = options.inViewAutoplay === true ? {} : options.inViewAutoplay;
-            const { installInViewAutoplay } = await import('./plugins/in-view-autoplay');
-            this.inViewAutoplay = installInViewAutoplay(
-                // Video TV'deyken ya da Document PiP penceresindeyken sayfa kaydırılınca duraklatma.
-                { videoEl: this.videoEl, observeEl: this, isAdActive: () => this.isAdPlaying() || this.casting || !!this.docPip?.active },
-                inViewOptions
-            );
-        }
-
-        if (options.sticky && !this.unregisterSticky) {
-            const stickyOptions = options.sticky === true ? {} : options.sticky;
-            const { installSticky } = await import('./plugins/sticky');
-            this.unregisterSticky = installSticky(
-                {
-                    key: this.instanceKey,
-                    videoEl: this.videoEl,
-                    hostEl: this,
-                    wrapperEl: this,
-                    closeButtonMountEl: this.videoArea,
-                    isAdActive: () => this.isAdPlaying(),
-                    isSuspended: () => !!this.docPip?.active,
-                    i18n: this.i18n,
-                },
-                stickyOptions
-            );
-        }
-
-        if (options.playlist && !this.playlistRunner) {
-            const { installPlaylist } = await import('./plugins/playlist');
-            this.playlistRunner = installPlaylist(
-                {
-                    videoEl: this.videoEl,
-                    hostEl: this,
-                    panelEl: this.getOrCreatePanelContainer(),
-                    loadSource: (src, type) => this.loadItem(src, type),
-                    setPoster: (url) => {
-                        this.videoEl.poster = url;
+        await this.loopSection.keyed(
+            featureKey(options.loopSection),
+            () => import('./plugins/loop-section'),
+            (m) =>
+                m.installLoopSection(
+                    {
+                        videoEl: this.videoEl,
+                        seekBarEl: this.controlBar.seekBar.el,
+                        markers: this.controlBar.seekBar,
+                        addControlButton: (label, icon, onClick) => this.controlBar.addButton(label, icon, onClick, 'loop'),
+                        i18n: this.i18n,
                     },
-                    requestFreshAd: (tag) => this.adsController?.resetForNewItem(tag),
-                    isAdActive: () => this.isAdPlaying(),
-                    i18n: this.i18n,
-                },
-                options.playlist
-            );
-        }
+                    featureOptions(options.loopSection)
+                )
+        );
 
-        if (options.story && !this.hopeStory) {
-            const { installStory } = await import('./plugins/story');
-            this.hopeStory = installStory(
-                {
-                    videoEl: this.videoEl,
-                    hostEl: this,
-                    videoAreaEl: this.videoArea,
-                    playerBodyEls: [this.root.querySelector<HTMLDivElement>('.media-layer')!, this.chromeEl, this.centerPlay.el],
-                    loadSource: (src, type) => this.loadItem(src, type),
-                    setPoster: (url) => {
-                        this.videoEl.poster = url;
+        await this.inViewAutoplay.keyed(
+            featureKey(options.inViewAutoplay),
+            () => import('./plugins/in-view-autoplay'),
+            (m) =>
+                m.installInViewAutoplay(
+                    // Video TV'deyken ya da Document PiP penceresindeyken sayfa kaydırılınca duraklatma.
+                    { videoEl: this.videoEl, observeEl: this, isAdActive: () => this.isAdPlaying() || this.casting || !!this.docPip?.active },
+                    featureOptions(options.inViewAutoplay)
+                )
+        );
+
+        await this.sticky.keyed(
+            featureKey(options.sticky),
+            () => import('./plugins/sticky'),
+            (m) => {
+                const off = m.installSticky(
+                    {
+                        key: this.instanceKey,
+                        videoEl: this.videoEl,
+                        hostEl: this,
+                        wrapperEl: this,
+                        closeButtonMountEl: this.videoArea,
+                        isAdActive: () => this.isAdPlaying(),
+                        isSuspended: () => !!this.docPip?.active,
+                        i18n: this.i18n,
                     },
-                    requestFreshAd: (tag) => this.adsController?.resetForNewItem(tag),
-                    i18n: this.i18n,
-                },
-                options.story
-            );
-        }
+                    featureOptions(options.sticky)
+                );
+                return { destroy: off, refreshLabels: () => off.refreshLabels?.() };
+            }
+        );
 
-        if (options.markers && !this.markProgress) {
-            const { installMarkers } = await import('./plugins/markers');
-            this.markProgress = installMarkers(
-                {
-                    videoEl: this.videoEl,
-                    overlayContainerEl: this.videoArea,
-                    addSeekBarMarker: (ratio, extraClass, label) => this.controlBar.seekBar.addMarker(ratio, extraClass, label),
-                    i18n: this.i18n,
-                },
-                options.markers
-            );
-        }
+        await this.playlistRunner.keyed(
+            featureKey(options.playlist),
+            () => import('./plugins/playlist'),
+            (m) =>
+                m.installPlaylist(
+                    {
+                        videoEl: this.videoEl,
+                        hostEl: this,
+                        panelEl: this.getOrCreatePanelContainer(),
+                        loadSource: (src, type) => this.loadItem(src, type),
+                        setPoster: (url) => {
+                            this.videoEl.poster = url;
+                        },
+                        requestFreshAd: (tag) => this.adsController?.resetForNewItem(tag),
+                        isAdActive: () => this.isAdPlaying(),
+                        i18n: this.i18n,
+                    },
+                    options.playlist!
+                )
+        );
 
-        void this.syncChapters();
-        if (options.segments?.length && !this.segments) {
-            const { installSegments } = await import('./plugins/segments');
-            this.segments = installSegments({ videoEl: this.videoEl, seekBar: this.controlBar.seekBar }, options.segments);
-        }
+        await this.hopeStory.keyed(
+            featureKey(options.story),
+            () => import('./plugins/story'),
+            (m) =>
+                m.installStory(
+                    {
+                        videoEl: this.videoEl,
+                        hostEl: this,
+                        videoAreaEl: this.videoArea,
+                        playerBodyEls: [this.root.querySelector<HTMLDivElement>('.media-layer')!, this.chromeEl, this.centerPlay.el],
+                        loadSource: (src, type) => this.loadItem(src, type),
+                        setPoster: (url) => {
+                            this.videoEl.poster = url;
+                        },
+                        requestFreshAd: (tag) => this.adsController?.resetForNewItem(tag),
+                        i18n: this.i18n,
+                    },
+                    options.story!
+                )
+        );
 
-        if (options.spriteThumbnails && !this.spriteThumbnails) {
-            const { installSpriteThumbnails } = await import('./plugins/sprite-thumbnails');
-            this.spriteThumbnails = installSpriteThumbnails(
-                {
-                    videoEl: this.videoEl,
-                    seekBar: this.controlBar.seekBar,
-                    playerWidth: () => this.videoArea.clientWidth,
-                },
-                options.spriteThumbnails
-            );
-        }
+        await this.markProgress.keyed(
+            featureKey(options.markers),
+            () => import('./plugins/markers'),
+            (m) =>
+                m.installMarkers(
+                    {
+                        videoEl: this.videoEl,
+                        overlayContainerEl: this.videoArea,
+                        addSeekBarMarker: (ratio, extraClass, label) => this.controlBar.seekBar.addMarker(ratio, extraClass, label),
+                        i18n: this.i18n,
+                    },
+                    options.markers!
+                )
+        );
+
+        await this.syncSegments();
+
+        await this.spriteThumbnails.keyed(
+            featureKey(options.spriteThumbnails),
+            () => import('./plugins/sprite-thumbnails'),
+            (m) => m.installSpriteThumbnails({ videoEl: this.videoEl, seekBar: this.controlBar.seekBar, playerWidth: () => this.videoArea.clientWidth }, options.spriteThumbnails!)
+        );
 
         await this.applyTranscript(options);
         await this.applyHeatmap(options);
@@ -1434,117 +1427,106 @@ export class HopePlayerElement extends ElementBase {
         }
 
         // Ayar değişince (ör. playlist'te sıradaki video, mode) yeniden kurulur — eski kart / ekran kalmasın.
-        const redirectKey = options.redirectScreen ? JSON.stringify(options.redirectScreen) : '';
-        if (redirectKey !== this.redirectKey) {
-            this.redirectKey = redirectKey;
-            this.redirectScreen?.destroy();
-            this.redirectScreen = null;
-            if (options.redirectScreen) {
-                const { installRedirectScreen } = await import('./plugins/redirect-screen');
-                this.redirectScreen = installRedirectScreen(
+        await this.redirectScreen.keyed(
+            featureKey(options.redirectScreen),
+            () => import('./plugins/redirect-screen'),
+            (m) =>
+                m.installRedirectScreen(
                     { hostEl: this, videoEl: this.videoEl, overlayContainerEl: this.videoArea, isAdActive: () => this.isAdPlaying(), i18n: this.i18n },
-                    options.redirectScreen
-                );
-            }
-        }
+                    options.redirectScreen!
+                )
+        );
 
         await this.a11y.apply(options);
         // Eklentiler: yerleşik olanlar (API üstüne kurulu) + sayfa geneli (registerPlugin) + options.plugins + player.use().
         await this.syncPlugins();
         // Zaman ve ses geçmişi — QR ile devamdan (?vtime=) ÖNCE kurulur: o parametreyi uygulayıp adresten siliyor; link
         // ile gelen konum bu açılışta kayıtlı konumu ezer.
-        const historyKey = options.history ? JSON.stringify(options.history) : '';
-        if (historyKey !== this.historyKey) {
-            this.historyKey = historyKey;
-            this.playbackHistory?.destroy();
-            this.playbackHistory = null;
-            if (options.history) {
+        await this.playbackHistory.keyed(
+            featureKey(options.history),
+            async () => {
                 const qrParam = options.qrResume ? (options.qrResume.paramName ?? 'vtime') : null;
                 const linkTimePresent = !!qrParam && new URL(location.href).searchParams.has(qrParam);
-                const { installHistory } = await import('./plugins/history');
-                if (this.historyKey === historyKey) {
-                    this.playbackHistory = installHistory(
-                        {
-                            hostEl: this,
-                            videoEl: this.videoEl,
-                            overlayContainerEl: this.videoArea,
-                            i18n: this.i18n,
-                            currentSrc: () => this.sourceManager.currentSrc,
-                            isAdActive: () => this.isAdPlaying(),
-                            mutedRequested: () => !!this._options.muted,
-                            linkTimePresent,
-                        },
-                        options.history === true ? {} : options.history
-                    );
-                }
-            }
-        }
-        if (options.qrResume && !this.qrResume) {
-            const { installQrResume } = await import('./plugins/qr-resume');
-            this.qrResume = installQrResume({ videoEl: this.videoEl, overlayContainerEl: this.videoArea, i18n: this.i18n }, options.qrResume);
-        }
-        if (this.qrResume) {
-            // QrResume aç/kapa satırı her initPlayback'te yeniden eklenir (dil değişimi vb.).
-            const qr = this.qrResume;
-            this.controlBar.settingsMenu.setQrResumeToggle({
+                return { m: await import('./plugins/history'), linkTimePresent };
+            },
+            ({ m, linkTimePresent }) =>
+                m.installHistory(
+                    {
+                        hostEl: this,
+                        videoEl: this.videoEl,
+                        overlayContainerEl: this.videoArea,
+                        i18n: this.i18n,
+                        currentSrc: () => this.sourceManager.currentSrc,
+                        isAdActive: () => this.isAdPlaying(),
+                        mutedRequested: () => !!this._options.muted,
+                        linkTimePresent,
+                    },
+                    featureOptions(options.history)
+                )
+        );
+        await this.qrResume.keyed(
+            featureKey(options.qrResume),
+            () => import('./plugins/qr-resume'),
+            (m) => m.installQrResume({ videoEl: this.videoEl, overlayContainerEl: this.videoArea, i18n: this.i18n }, options.qrResume!)
+        );
+        // QrResume aç/kapa satırı her initPlayback'te yeniden eklenir (dil değişimi vb.); kapalıysa kalkar.
+        const qr = this.qrResume.instance;
+        this.controlBar.settingsMenu.setQrResumeToggle(
+            qr && {
                 label: this.i18n.qrResumeMenuLabel,
                 getValueLabel: () => (qr.isEnabled() ? this.i18n.qrResumeOn : this.i18n.qrResumeOff),
                 onToggle: () => qr.setEnabled(!qr.isEnabled()),
-            });
-        }
+            }
+        );
 
         await this.syncTapGestures();
 
-        if (options.pauseAd?.adUnitPath && !this.pauseAd && getPrivacy().ads) {
-            const { installPauseAd } = await import('./plugins/pause-ad');
-            this.pauseAd = installPauseAd(
-                { videoEl: this.videoEl, hostEl: this, videoArea: this.videoArea, i18n: this.i18n, isBlocked: () => this.chrome.blocked },
-                options.pauseAd
-            );
-        }
+        await this.pauseAd.keyed(
+            options.pauseAd?.adUnitPath && getPrivacy().ads ? featureKey(options.pauseAd) : '',
+            () => import('./plugins/pause-ad'),
+            (m) => m.installPauseAd({ videoEl: this.videoEl, hostEl: this, videoArea: this.videoArea, i18n: this.i18n, isBlocked: () => this.chrome.blocked }, options.pauseAd!)
+        );
 
-        if (dubKey !== this.dubbingKey) {
-            this.dubbingKey = dubKey;
-            this.dubbing?.destroy();
-            this.dubbing = null;
-            if (options.dubbing?.tracks?.length) {
-                const { installDubbing } = await import('./plugins/dubbing');
-                if (this.dubbingKey === dubKey)
-                    this.dubbing = installDubbing(
-                        {
-                            selectTrack: (index) => this.selectDubbing(index),
-                            registerSubmenu: (def) => this.controlBar.settingsMenu.registerSubmenu(def),
-                            unregisterSubmenu: (key) => this.controlBar.settingsMenu.unregisterSubmenu(key),
-                            i18n: this.i18n,
-                        },
-                        options.dubbing
-                    );
-            }
-        }
-
-        if (options.liveWallClock && !this.liveWallClock) {
-            const liveWallClockOptions = options.liveWallClock === true ? {} : options.liveWallClock;
-            const { installLiveWallClock } = await import('./plugins/live');
-            this.liveWallClock = installLiveWallClock(
-                {
-                    videoEl: this.videoEl,
-                    seekBarEl: this.controlBar.seekBar.el,
-                    addControlElement: (el) => this.controlBar.addElement(el, 'liveClock'),
-                    i18n: this.i18n,
-                    getPlayingDate: () => {
-                        const playing = this.sourceManager.hlsInstance?.playingDate;
-                        if (playing) return playing;
-                        // Safari native HLS: yayının başlangıç tarihi + konum.
-                        const start = (this.videoEl as HTMLVideoElement & { getStartDate?: () => Date }).getStartDate?.();
-                        const ms = start?.getTime() ?? NaN;
-                        return Number.isFinite(ms) && ms > 0 ? new Date(ms + this.videoEl.currentTime * 1000) : null;
+        this.dubbingKey = dubKey;
+        await this.dubbing.keyed(
+            options.dubbing?.tracks?.length ? dubKey : '',
+            () => import('./plugins/dubbing'),
+            (m) =>
+                m.installDubbing(
+                    {
+                        selectTrack: (index) => this.selectDubbing(index),
+                        registerSubmenu: (def) => this.controlBar.settingsMenu.registerSubmenu(def),
+                        unregisterSubmenu: (key) => this.controlBar.settingsMenu.unregisterSubmenu(key),
+                        i18n: this.i18n,
                     },
-                },
-                liveWallClockOptions
-            );
-            // Canlıda seek bar hover'ında duvar saati tooltip'i gösterilir, varsayılan "-1:24" değil.
-            this.controlBar.seekBar.liveHoverHandled = true;
-        }
+                    options.dubbing!
+                )
+        );
+
+        await this.liveWallClock.keyed(
+            featureKey(options.liveWallClock),
+            () => import('./plugins/live'),
+            (m) =>
+                m.installLiveWallClock(
+                    {
+                        videoEl: this.videoEl,
+                        seekBarEl: this.controlBar.seekBar.el,
+                        addControlElement: (el) => this.controlBar.addElement(el, 'liveClock'),
+                        i18n: this.i18n,
+                        getPlayingDate: () => {
+                            const playing = this.sourceManager.hlsInstance?.playingDate;
+                            if (playing) return playing;
+                            // Safari native HLS: yayının başlangıç tarihi + konum.
+                            const start = (this.videoEl as HTMLVideoElement & { getStartDate?: () => Date }).getStartDate?.();
+                            const ms = start?.getTime() ?? NaN;
+                            return Number.isFinite(ms) && ms > 0 ? new Date(ms + this.videoEl.currentTime * 1000) : null;
+                        },
+                    },
+                    featureOptions(options.liveWallClock)
+                )
+        );
+        // Canlıda seek bar hover'ında duvar saati tooltip'i gösterilir, varsayılan "-1:24" değil.
+        this.controlBar.seekBar.liveHoverHandled = !!this.liveWallClock.instance;
 
         if (options.dai && !this.daiController) {
             const { installDai } = await import('./plugins/dai');
@@ -2199,28 +2181,17 @@ export class HopePlayerElement extends ElementBase {
         this.source.refreshLabels();
         this.captionRenderer.refreshLabels(this.i18n);
         this.errorScreen.refreshLabels();
-        this.playlistRunner?.refreshLabels();
-        this.hopeStory?.refreshLabels();
         this.countdownScreen?.refreshLabels();
         this.ageGate?.refreshLabels();
         this.geoChecker?.refreshLabels();
-        this.redirectScreen?.refreshLabels();
         this.reconnect?.refreshLabels();
         this.engagement?.refreshLabels();
         this.pluginHost?.refreshLabels();
-        this.playbackHistory?.refreshLabels();
-        this.qrResume?.refreshLabels();
-        this.pauseAd?.refreshLabels();
-        this.dubbing?.refreshLabels();
         this.onStreamAudioTracks(this.streamAudio.tracks, this.streamAudio.active);
         this.statsPanel?.refreshLabels();
         this.debugPanel?.refreshLabels();
-        this.liveWallClock?.refreshLabels();
-        this.loopSection?.refreshLabels();
         this.audioStage?.refreshLabels();
         this.features.refreshLabels();
-        this.markProgress?.refreshLabels();
-        this.unregisterSticky?.refreshLabels?.();
     }
 
     /** Çift dokunma hareketleri: options.tapGestures; verilmediyse mobil düzende ±10 sn (sarma butonları gizli). */
@@ -2267,37 +2238,27 @@ export class HopePlayerElement extends ElementBase {
 
     /** HLS yayınının bildirdiği bölüm dosyası (kaynak değişince sıfırlanır). */
     private streamChapters: string | null = null;
-    private chaptersSrc: string | null = null;
-    private chaptersAbort: AbortController | null = null;
-    private segmentsFromChapters = false;
-    /** options.chapters ya da yayın bölümleri → seek bar bölümleri (options.segments yoksa). */
-    private async syncChapters(): Promise<void> {
+    /** Seek bar bölümleri: options.segments; yoksa options.chapters ya da yayının bölüm dosyası. */
+    private async syncSegments(): Promise<void> {
         const o = this._options;
-        const src = o.segments?.length || o.chapters === false ? null : (o.chapters ?? this.streamChapters);
-        if (src === this.chaptersSrc) return;
-        this.chaptersSrc = src;
-        this.chaptersAbort?.abort();
-        this.chaptersAbort = null;
-        if (this.segmentsFromChapters) {
-            this.segmentsFromChapters = false;
-            this.segments?.destroy();
-            this.segments = null;
-        }
-        if (!src) return;
-        const ac = new AbortController();
-        this.chaptersAbort = ac;
-        try {
-            const { installSegments, loadChapters } = await import('./plugins/segments');
-            const items = await loadChapters(src, this.i18n.lang, ac.signal);
-            if (ac.signal.aborted || !items.length) return;
-            if (this.segments) return; // bu arada options.segments geldi
-            this.segments = installSegments({ videoEl: this.videoEl, seekBar: this.controlBar.seekBar }, items);
-            this.segmentsFromChapters = true;
-        } catch (e) {
-            if (!ac.signal.aborted) this.log.add({ source: 'player', message: `Chapters could not be loaded: ${(e as Error).message}`, details: { src } });
-        }
+        const ctx = { videoEl: this.videoEl, seekBar: this.controlBar.seekBar };
+        const items = o.segments;
+        if (items?.length) return this.segments.keyed(`o${JSON.stringify(items)}`, () => import('./plugins/segments'), (m) => m.installSegments(ctx, items));
+        const src = o.chapters === false ? null : (o.chapters ?? this.streamChapters);
+        const lang = this.i18n.lang;
+        // Dosya inerken başlatma beklemez; bu arada kaynak değişirse slot sonucu atar.
+        this.segments
+            .keyed(
+                src ? `c${src}` : '',
+                async () => {
+                    const m = await import('./plugins/segments');
+                    return { m, list: await m.loadChapters(src!, lang) };
+                },
+                // Boş dosya: bölüm yok (ama aynı dosya tekrar indirilmesin).
+                ({ m, list }) => (list.length ? m.installSegments(ctx, list) : { destroy() {} })
+            )
+            .catch((e: Error) => this.log.add({ source: 'player', message: `Chapters could not be loaded: ${e.message}`, details: { src: src ?? undefined } }));
     }
-
 
     // ── Oynatma durumuna göre merkez buton + otomatik gizlenme ──
 

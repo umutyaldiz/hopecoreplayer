@@ -2,7 +2,6 @@ import type { LoopSectionOptions } from '../../types';
 
 export interface LoopSeekBarMarkers {
     addMarker(ratio: number, extraClass?: string): HTMLDivElement;
-    clearMarkers(): void;
 }
 
 export interface LoopSectionState {
@@ -62,7 +61,7 @@ export class LoopSection {
         this.loopEnd = null;
         this.ac?.abort();
         this.ac = null;
-        this.markers.clearMarkers();
+        this.clearOwnMarkers();
     }
 
     getState(): LoopSectionState {
@@ -91,16 +90,23 @@ export class LoopSection {
         }
     };
 
+    /** Yalnızca kendi A / B işaretleri (diğer eklentilerin işaretlerine dokunmaz). */
+    private own: HTMLElement[] = [];
+    private clearOwnMarkers(): void {
+        for (const m of this.own) m.remove();
+        this.own = [];
+    }
+
     private updateMarkers(): void {
-        this.markers.clearMarkers();
+        this.clearOwnMarkers();
         const duration = this.video.duration;
         if (!duration || !Number.isFinite(duration)) return;
 
         if (this.loopStart !== null) {
-            this.markers.addMarker(this.loopStart / duration, 'hp-seek-marker-loop');
+            this.own.push(this.markers.addMarker(this.loopStart / duration, 'hp-seek-marker-loop'));
         }
         if (this.loopEnd !== null) {
-            this.markers.addMarker(this.loopEnd / duration, 'hp-seek-marker-loop');
+            this.own.push(this.markers.addMarker(this.loopEnd / duration, 'hp-seek-marker-loop'));
         }
     }
 }
