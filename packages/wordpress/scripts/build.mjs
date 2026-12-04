@@ -44,6 +44,32 @@ const prune = (dir) => {
     if (dir !== target && !readdirSync(dir).length) rmSync(dir, { recursive: true });
 };
 prune(target);
+
+// Source pointer on every minified file (WordPress.org: human-readable source must be documented).
+const REPO = 'https://github.com/umutyaldiz/hopecoreplayer';
+const libVersion = (name) => JSON.parse(readFileSync(join(root, 'node_modules', name, 'package.json'), 'utf8')).version;
+const LIBS = [
+    [/^hls(Light)?-/, `hls.js ${libVersion('hls.js')} (Apache-2.0), source: https://github.com/video-dev/hls.js`],
+    [/^dash-/, `dash.js ${libVersion('dashjs')} (BSD-3-Clause), source: https://github.com/Dash-Industry-Forum/dash.js`],
+    [/^qrResume-/, `qrcode-generator ${libVersion('qrcode-generator')} (MIT), source: https://github.com/kazuhikoarase/qrcode-generator`],
+];
+const banner = (name) => {
+    const lib = LIBS.find(([re]) => re.test(name))?.[1];
+    const own = `HopeCorePlayer ${version}, minified build of ${REPO} (packages/core/src); build steps: readme.txt, "Source code and building"`;
+    return `/*! ${lib ? `Includes ${lib}. ` : ''}${own}. */\n`;
+};
+const stamp = (dir) => {
+    for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        if (statSync(p).isDirectory()) stamp(p);
+        else if (name.endsWith('.js')) {
+            // Source maps are not shipped: drop the dangling reference.
+            const code = readFileSync(p, 'utf8').replace(/\n?\/\/# sourceMappingURL=\S+\s*$/, '\n');
+            writeFileSync(p, banner(name) + code);
+        }
+    }
+};
+stamp(target);
 cpSync(join(root, 'LICENSE'), join(plugin, 'LICENSE'));
 
 const walk = (dir) =>

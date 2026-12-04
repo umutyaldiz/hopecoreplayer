@@ -96,6 +96,15 @@ The player in `assets/player/` is generated (bundled and minified) from the open
 * Player source: `packages/core/src` (TypeScript) — every file in `assets/player/` is built from it.
 * WordPress plugin source: `packages/wordpress`.
 
+Every JavaScript file in `assets/player/` starts with a comment naming its source. Files in `assets/player/chunks/` are named after the source module they are built from (the part after the dash is a content hash), for example:
+
+* `chunks/review-*.js` → `packages/core/src/plugins/review/`
+* `chunks/gesture-*.js` → `packages/core/src/plugins/gesture/`
+* `chunks/qrResume-*.js` → `packages/core/src/plugins/qr-resume/` (plus qrcode-generator, see below)
+* `chunks/skipSegments-*.js` → `packages/core/src/plugins/skip-segments/`
+* `chunks/shareNetworks-*.js` → `packages/core/src/plugins/shared/shareNetworks.ts`
+* `chunks/fi-*.js`, `chunks/ca-*.js`, `chunks/bn-*.js` and the other language files → `packages/core/src/i18n/locales/extra/<language>.ts`
+
 To build it yourself (Node.js 20 or newer):
 
 1. `git clone https://github.com/umutyaldiz/hopecoreplayer.git && cd hopecoreplayer`
@@ -120,6 +129,7 @@ Open-source libraries bundled into the player (loaded only when needed):
 == Changelog ==
 
 = 1.19.0 =
+* Readme and bundled files: every minified player file now starts with a comment naming its source, and the readme maps each file to its source folder.
 * Player 1.19.0: faster start with several players on a page (especially in Safari), smaller first download, story videos no longer keep the previous video's error screen, plugin buttons come back after the player is moved on the page.
 
 = 1.18.2 =
