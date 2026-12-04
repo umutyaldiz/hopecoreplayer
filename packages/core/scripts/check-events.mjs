@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const src = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
-const types = readFileSync(join(src, 'types/index.ts'), 'utf8');
+const types = readFileSync(join(src, 'types/events.ts'), 'utf8');
 const map = /export (?:interface|type) HopePlayerEventMap\s*=?\s*\{([\s\S]*?)\r?\n\};?/.exec(types)?.[1] ?? '';
 const declared = [...map.matchAll(/^\s+'(hp:[a-z0-9]+)':/gm)].map((m) => m[1]);
 
@@ -15,7 +15,7 @@ const walk = (dir) => {
     for (const f of readdirSync(dir)) {
         const p = join(dir, f);
         if (statSync(p).isDirectory()) walk(p);
-        else if (p.endsWith('.ts') && !p.endsWith('.d.ts') && !p.includes(`${join('types', 'index.ts')}`)) files.push(readFileSync(p, 'utf8'));
+        else if (p.endsWith('.ts') && !p.endsWith('.d.ts') && !p.includes(`${join('src', 'types')}`)) files.push(readFileSync(p, 'utf8'));
     }
 };
 walk(src);
