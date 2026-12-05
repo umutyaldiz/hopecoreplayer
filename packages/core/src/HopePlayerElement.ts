@@ -40,6 +40,7 @@ import type { InViewAutoplay } from './plugins/in-view-autoplay';
 import type { PlaylistRunner } from './plugins/playlist';
 import type { HopeStory } from './plugins/story';
 import { MediaEvents } from './events/MediaEvents';
+import { PlayerState, type HopePlayerStateStore } from './controllers/PlayerState';
 import type { MarkProgress } from './plugins/markers';
 import type { SpriteThumbnails } from './plugins/sprite-thumbnails';
 import type { CountdownScreen } from './plugins/countdown-screen';
@@ -131,6 +132,8 @@ export class HopePlayerElement extends ElementBase {
     private readonly videoArea: HTMLDivElement;
     private readonly videoEl: HTMLVideoElement;
     private readonly mediaEvents: MediaEvents;
+    /** Oynatma durumu: `get()` anlık görüntü, `subscribe()` değişimler. */
+    readonly state: HopePlayerStateStore;
     /** Son bildirilen durumlar — olay yalnızca değişince gelir. */
     private readonly adLayerEl: HTMLDivElement;
     private readonly chromeEl: HTMLDivElement;
@@ -302,6 +305,7 @@ export class HopePlayerElement extends ElementBase {
             isAdActive: () => this.isAdPlaying(),
             segments: () => this._options.segments,
         });
+        this.state = new PlayerState(this, this.videoEl);
 
         // Preroll kapısı reklam eklentisinden önce kurulur: videonun ilk play / pause dinleyicisi olmalı
         // (yuttuğu olayları UI ve hp:play görmesin), autoplay / ilk play araya kaçmasın.
@@ -1003,6 +1007,7 @@ export class HopePlayerElement extends ElementBase {
             const { PluginHost } = await import('./plugin-api/PluginHost');
             this.pluginHost ??= new PluginHost({
                 element: this,
+                state: this.state,
                 video: this.videoEl,
                 videoArea: this.videoArea,
                 chromeEl: this.chromeEl,

@@ -48,8 +48,9 @@ jobs:
         run: |
           npm run build:core
           npm run build:react-native
-          # vue-wrapper.e2e: playground'daki Vue sayfası @hopeplayer/vue'yu dist'ten yükler.
+          # vue-wrapper / react-wrapper.e2e: playground sayfaları sarmalayıcıları dist'ten yükler.
           npm run build:vue
+          npm run build:react
 
       - name: Start playground
         run: |

@@ -2,6 +2,7 @@ import { parseKey, matchesKey, type KeySpec } from '../keyboard/keys';
 // Eklentileri kurar / kaldırır; eklenenleri izler ve temizler, hataları yakalar.
 import { createIcon } from '../icons/Icon';
 import { PluginAds } from './PluginAds';
+import type { HopePlayerStateStore } from '../controllers/PlayerState';
 import type { SettingsSubmenuDef, SettingsSubmenuItem } from '../controls/SettingsMenu';
 import { storageGet, storageSet, storageRemove } from '../utils/storage';
 import { getPrivacy, onPrivacyChange } from '../utils/privacy';
@@ -23,6 +24,7 @@ import {
 /** Player → PluginHost bağlamı (eklentiler görmez). */
 export interface PluginHostContext {
     element: HTMLElement;
+    state: HopePlayerStateStore;
     video: HTMLVideoElement;
     videoArea: HTMLElement;
     /** Alt katmanlar bunun önüne eklenir. */
@@ -259,6 +261,7 @@ export class PluginHost {
             apiVersion: PLUGIN_API_VERSION,
             element: ctx.element,
             video: ctx.video,
+            state: ctx.state,
             get locale() {
                 return ctx.locale();
             },
