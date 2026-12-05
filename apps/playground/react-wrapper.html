@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="tr">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>React sarmalayıcı testi</title>
+    </head>
+    <body>
+        <!-- react-wrapper.e2e.mjs: @hopeplayer/react'in useHopeState hook'unu gerçek React ile sınar. -->
+        <div id="app"></div>
+        <script type="module">
+            import { createElement as h, useRef } from 'react';
+            import { createRoot } from 'react-dom/client';
+            import { HopePlayer, useHopeState } from '@hopeplayer/react';
+
+            window.__renders = 0;
+            function App() {
+                const ref = useRef(null);
+                const paused = useHopeState(ref, (s) => s.paused);
+                const time = useHopeState(ref, (s) => Math.floor(s.currentTime));
+                window.__renders++;
+                return h('div', null, h(HopePlayer, { ref, src: '/sample.mp4', muted: true, style: { display: 'block', width: 640 } }), h('p', { id: 'react-state' }, `${paused}|${time}`));
+            }
+            createRoot(document.getElementById('app')).render(h(App));
+        </script>
+    </body>
+</html>

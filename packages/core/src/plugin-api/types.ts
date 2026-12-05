@@ -1,4 +1,5 @@
 // Herkese açık eklenti API'si — semver altında; eklentiler yalnızca bu tiplere dayanır.
+import type { HopePlayerStateStore } from '../controllers/PlayerState';
 
 /** API sürümü; eklenti daha yenisini isterse uyarı yazılır. */
 export const PLUGIN_API_VERSION = 1;
@@ -198,6 +199,8 @@ export interface PlayerApi {
     readonly isAdPlaying: boolean;
     readonly isFullscreen: boolean;
     readonly src: string | null;
+    /** Oynatma durumu: `get()` / `subscribe()` (bkz. `player.state`). */
+    readonly state: HopePlayerStateStore;
 
     play(): Promise<void>;
     pause(): void;

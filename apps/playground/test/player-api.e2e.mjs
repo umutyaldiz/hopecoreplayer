@@ -845,9 +845,46 @@ async function testFeaturesAfterMove(browser) {
     await context.close();
 }
 
+async function testStateStore(browser) {
+    console.log('\n[15] player.state: anlık durum + abonelik; aynı görevdeki değişimler tek bildirimde');
+    const { context, page } = await open(browser, { src: '/sample-30s.mp4' });
+    await el(page, (p) => {
+        window.__st = [];
+        p.state.subscribe((s, prev) => window.__st.push({ paused: s.paused, t: s.currentTime, prevPaused: prev.paused }));
+    });
+    const s0 = await el(page, (p) => ({ ...p.state.get(), frozen: Object.isFrozen(p.state.get()) }));
+    ok(
+        s0.paused && s0.src?.endsWith('/sample-30s.mp4') && s0.format === 'native' && s0.duration > 25 && s0.muted && s0.frozen,
+        `başlangıç (${JSON.stringify({ src: s0.src, format: s0.format, paused: s0.paused, duration: s0.duration, muted: s0.muted, frozen: s0.frozen })})`
+    );
+    await el(page, (p) => p.play());
+    await page.waitForTimeout(1500);
+    const s1 = await el(page, (p) => p.state.get());
+    const log = await page.evaluate(() => window.__st);
+    ok(!s1.paused && s1.currentTime > 0.5, `oynatınca paused false, konum ilerliyor (${s1.currentTime.toFixed(2)} sn)`);
+    ok(log.length >= 2 && log[0].prevPaused === true && log[0].paused === false, `abone değişimi aldı (${log.length} bildirim)`);
+    ok(log.length <= 12, `bildirimler seyrek (1,5 sn'de ${log.length})`);
+    // Ses kapalı kalır (sessiz test): yalnızca seviye ve hız.
+    await el(page, (p) => {
+        p.volume = 0.4;
+        p.playbackRate = 1.5;
+        p.currentTime = 10;
+    });
+    await page.waitForTimeout(400);
+    const s2 = await el(page, (p) => p.state.get());
+    ok(Math.abs(s2.volume - 0.4) < 0.01 && s2.muted && s2.playbackRate === 1.5, `ses ve hız (${s2.volume.toFixed(2)}, muted ${s2.muted}, ${s2.playbackRate}x)`);
+    ok(s2.currentTime >= 10 && !s2.seeking, `sarma sonrası konum (${s2.currentTime.toFixed(2)} sn, seeking ${s2.seeking})`);
+    await el(page, (p) => p.pause());
+    await page.waitForTimeout(200);
+    ok((await el(page, (p) => p.state.get().paused)) === true, 'duraklatınca paused true');
+    ok(page.__errors.length === 0, `sayfa hatası yok (${page.__errors.join(' | ')})`);
+    await context.close();
+}
+
 (async () => {
     const browser = await launchBrowser();
     try {
+        await testStateStore(browser);
         await testFeaturesAfterMove(browser);
         await testGlobalShortcuts(browser);
         await testMicroAnimations(browser);

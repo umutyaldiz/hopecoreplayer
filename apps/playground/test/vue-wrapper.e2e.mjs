@@ -48,6 +48,15 @@ const ok = (cond, msg) => {
         await page.waitForTimeout(500);
         const paused = await page.evaluate(() => document.querySelector('hope-player').shadowRoot.querySelector('video').paused);
         ok(!paused, 'tıklayınca oynadı');
+
+        console.log('\n[3] useHopeState: durum dışarıdaki bileşende güncel');
+        const text = () => page.evaluate(() => document.getElementById('vue-state')?.textContent);
+        const playing = await page.waitForFunction(() => /^false\|[1-9]/.test(document.getElementById('vue-state')?.textContent ?? ''), null, { timeout: 5000 }).then(() => true, () => false);
+        ok(playing, `oynarken paused false, saniye ilerliyor (${await text()})`);
+        await page.evaluate(() => document.querySelector('hope-player').pause());
+        const stopped = await page.waitForFunction(() => document.getElementById('vue-state')?.textContent.startsWith('true|'), null, { timeout: 3000 }).then(() => true, () => false);
+        ok(stopped, `duraklatınca paused true (${await text()})`);
+        ok(errors.length === 0, `sayfa hatası yok (${errors.join(' | ')})`);
     } finally {
         await page.close();
         await browser.close();

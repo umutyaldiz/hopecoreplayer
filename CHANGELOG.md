@@ -16,10 +16,15 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ## [1.20.0] — 2026-12-05
 
+### Added
+
+- **Playback state — `player.state`** — the whole player state in one object: playing or paused, position, duration, buffer, volume, speed, source and format, live and live edge, fullscreen, PiP, casting, the ad that is playing, quality, subtitle, chapter and the error on screen. `player.state.get()` returns the current state; `player.state.subscribe((state, prev) => …)` is called on every change, with changes that happen together in one call. It is built from the `hp:*` events, so it always agrees with them; events and getters keep working as before. Plugins get it as `player.state` too.
+- **`useHopeState` for React and Vue** — `@hopeplayer/react` and `@hopeplayer/vue` read the state outside the player and redraw only when the picked value changes: `useHopeState(ref, (s) => s.paused)`. Useful for your own play button, a "now playing" bar or a playlist sidebar next to the player.
+
 ### Changed
 
 - **Moving the player no longer interrupts playback** — moving the player to another place on the page (for example into a modal or another column, or a framework reordering its list) keeps the video playing from the same position, with all controls and plugins in place; it used to reload the source. `moveBefore()` is supported too. Changing or turning off an option such as `playlist`, `story`, `markers`, `segments`, `loopSection`, `sticky`, `gesture`, `inViewAutoplay`, `spriteThumbnails`, `qrResume`, `pauseAd` or `liveWallClock` now updates or removes that feature; before, the first setup stayed.
-- **Smaller first download** — the WebVTT subtitle reader is loaded only when a subtitle file is used, together with the file itself, so subtitles appear just as fast. The main file is about 1 KB (gzip) smaller.
+- **Smaller first download** — the WebVTT subtitle reader is loaded only when a subtitle file is used, together with the file itself, so subtitles appear just as fast. This saves about 1 KB (gzip); with `player.state` added, the first load is 78.5 KB gzip (78.8 KB in 1.19.0).
 
 ### Fixed
 

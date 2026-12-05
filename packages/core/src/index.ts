@@ -33,6 +33,7 @@ export type {
     PluginAdBreakType,
 } from './plugin-api/types';
 export type { PlaybackEngineInfo } from './hls/SourceManager';
+export type { HopePlayerState, HopePlayerStateStore, HopePlayerStateListener } from './controllers/PlayerState';
 export type {
     HopeThemePreset,
     HopeLocale,
