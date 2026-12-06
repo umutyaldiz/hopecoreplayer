@@ -1,6 +1,6 @@
 import type { HopeLocale, HopeLocaleStrings } from '../i18n/types';
 import type { PluginEntry } from '../plugin-api/types';
-import type { AdTriggersOptions, AdsOptions, DaiOptions, PauseAdOptions, RewardedUnlockOptions, SponsorshipOptions } from './ads';
+import type { AdTriggersOptions, AdsOptions, DaiOptions, OutstreamOptions, PauseAdOptions, RewardedUnlockOptions, SponsorshipOptions } from './ads';
 import type { AccessibilityOptions, AgeGateOptions, AmbientOptions, AudioDescriptionOptions, AudioOptions, CastOptions, ClipOptions, ContextMenuOptions, CountdownScreenOptions, CourseOptions, DocumentPipOptions, DubbingOptions, GeoCheckerOptions, GestureOptions, HeatmapOptions, HistoryOptions, InViewAutoplayOptions, InteractiveOptions, LiveWallClockOptions, LoopSectionOptions, MarkersOptions, MultiviewOptions, PaywallOptions, PlaylistOptions, PodcastOptions, PrivacyOptions, QrResumeOptions, ReactionsOptions, ReconnectOptions, RedirectScreenOptions, ReviewOptions, SegmentItem, ShareOptions, SignLanguageOptions, SkipButtonsOptions, SkipSegment, SnapshotOptions, SpriteThumbnailsOptions, StableVolumeOptions, StickyOptions, StoryOptions, TapGesture, TouchLockOptions, TranscriptOptions, WatchPartyOptions, WatermarkOptions } from './features';
 import type { HopeAnalyticsOptions, HopeCmcdOptions, HopeDashOptions, HopeDrmOptions, HopeHlsOptions, HopeSourceFormat, HopeSourceOption, HopeSubtitleOption, HopeThemePreset, QualityLimitOptions } from './media';
 export * from './media';
@@ -288,6 +288,8 @@ export interface HopePlayerOptions {
     qrResume?: QrResumeOptions;
     /** Duraklatınca video sola sıkışır, sağda Google display (GPT) reklamı gösterilir. */
     pauseAd?: PauseAdOptions;
+    /** Outstream: içerik olmadan yalnızca reklam; görünür olunca açılır, bitince kapanır (`src` gerekmez). */
+    outstream?: OutstreamOptions;
     /** Ayarlar menüsüne "Ses/Dil" alt menüsü ekler — seçim TÜM kaynağı değiştirir (ayrı dublaj dosyaları). */
     dubbing?: DubbingOptions;
     /** Canlı yayında kontrol çubuğunda duvar saati + seekbar hover tooltip'inde "ne zaman izleniyor / canlıdan ne kadar geride". */

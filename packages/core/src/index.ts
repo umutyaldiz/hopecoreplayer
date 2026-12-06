@@ -120,6 +120,7 @@ export type {
     InteractiveChoice,
     QrResumeOptions,
     PauseAdOptions,
+    OutstreamOptions,
     SkipButtonsOptions,
     HopeHlsOptions,
     HopeDashOptions,

@@ -125,7 +125,7 @@ const ElementBase = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement
 /** <hope-player> — çekirdek oynatma ve kontroller; plugin'ler ilgili option verilince dinamik import edilir. */
 export class HopePlayerElement extends ElementBase {
     static get observedAttributes(): string[] {
-        return ['src', 'poster', 'autoplay', 'muted', 'loop', 'theme', 'locale'];
+        return ['src', 'poster', 'autoplay', 'muted', 'loop', 'theme', 'locale', 'outstream'];
     }
 
     private readonly root: ShadowRoot;
@@ -191,6 +191,7 @@ export class HopePlayerElement extends ElementBase {
     /** options.audio — kapak + plak sahnesi, kontroller hep görünür, tam ekran yok. */
     private audioMode = false;
     private readonly gesture = this.features.slot<GestureControls>();
+    private readonly outstream = this.features.slot<import('./plugins/outstream').OutstreamController>();
     private readonly loopSection = this.features.slot<LoopSection>();
     private readonly inViewAutoplay = this.features.slot<InViewAutoplay>();
     private readonly sticky = this.features.slot<Feature>();
@@ -1056,6 +1057,7 @@ export class HopePlayerElement extends ElementBase {
             loop: this.hasAttribute('loop'),
             theme: this.getAttribute('theme') ?? undefined,
             locale: this.getAttribute('locale') ?? undefined,
+            outstream: this.getAttribute('outstream') ? { adTag: this.getAttribute('outstream')! } : undefined,
         };
         const attrs = JSON.stringify(attrOptions);
         if (this.bootResolved) {
@@ -1205,6 +1207,30 @@ export class HopePlayerElement extends ElementBase {
 
     /** applyOptions'ın asenkron kısmı — yalnızca queuePluginApply üzerinden, sırayla çalışır. */
     private async applyPluginsAndPlayback(options: HopePlayerOptions): Promise<void> {
+        // Outstream: içerik yok, yalnızca reklam — oynatma akışının geri kalanı atlanır.
+        await this.outstream.keyed(
+            featureKey(options.outstream),
+            () => import('./plugins/outstream'),
+            (m) =>
+                m.installOutstream(
+                    {
+                        hostEl: this,
+                        videoArea: this.videoArea,
+                        videoEl: this.videoEl,
+                        adLayerEl: this.adLayerEl,
+                        locale: this.localeCode,
+                        labels: () => this.i18n,
+                        log: (entry) => this.log.add({ source: 'ads', ...entry }),
+                    },
+                    options.outstream!
+                )
+        );
+        if (options.outstream) {
+            this.blockChrome('outstream');
+            this.unblockChrome('boot');
+            return;
+        }
+        this.unblockChrome('outstream');
         this.ads.prepare(options);
 
         await this.applyAudioMode(options);

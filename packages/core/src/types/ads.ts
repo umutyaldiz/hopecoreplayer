@@ -494,6 +494,22 @@ export interface PauseAdOptions {
     showResumeButton?: boolean;
 }
 
+/** Outstream: içerik videosu olmadan, metin içinde yalnızca reklam oynatan alan. */
+export interface OutstreamOptions {
+    /** VAST tag adresi ya da sıralı yedek zinciri (ilki dolmazsa sonraki). */
+    adTag: string | string[];
+    /** Reklam bu görünürlük oranında başlar, altına inince duraklar. Varsayılan 0.5. */
+    threshold?: number;
+    /** Kapatma düğmesi kaç saniye sonra görünsün; false → hiç. Varsayılan 5. */
+    closeAfter?: number | false;
+    /** Alan baştan açık dursun (düzen kayması olmaz); reklam gelmezse kapanır. Varsayılan false. */
+    reserve?: boolean;
+    /** GAM key-value hedefleme (cust_params). */
+    custParams?: CustParams;
+    /** VAST yanıtı için bekleme sınırı (ms). Varsayılan 10000. */
+    vastLoadTimeoutMs?: number;
+}
+
 export interface DaiOptions {
     /** GAM DAI canlı yayın asset key'i. */
     assetKey: string;

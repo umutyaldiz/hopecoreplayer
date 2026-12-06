@@ -28,7 +28,7 @@ export interface HopePlayerState {
     /** İçerik TV'de (Chromecast / AirPlay). */
     casting: boolean;
     /** Oynayan reklam; yoksa null. */
-    ad: { type: 'preroll' | 'midroll' | 'postroll'; linear: boolean } | null;
+    ad: { type: 'preroll' | 'midroll' | 'postroll' | 'outstream'; linear: boolean } | null;
     quality: { label: string; auto: boolean; height: number | null; bitrate: number | null } | null;
     subtitle: { label: string; srclang?: string } | null;
     chapter: { index: number; title?: string; start?: number; end?: number } | null;

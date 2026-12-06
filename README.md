@@ -97,7 +97,7 @@ See the [install guide](https://umutyaldiz.com/hopecoreplayer/install) for Vue, 
 **Monetization**
 - Google IMA: preroll / midroll / postroll, VMAP, overlay ads, retry and waterfall, OM SDK, SCTE-35 for live, Google DAI.
 - Prebid video header bidding (direct VAST or GAM, with custom `cust_params`), consent (TCF / USP / GPP).
-- Rewarded quality unlock, sponsorship layer from your own API, pause ads, rule-driven Ad Manager out-of-page ads (`adTriggers`).
+- Rewarded quality unlock, sponsorship layer from your own API, pause ads, outstream (in-article, ad-only) slots, rule-driven Ad Manager out-of-page ads (`adTriggers`).
 - Paywall with a free preview that hooks into your membership system (`checkAccess`, subscribe / sign-in callbacks), and a moving personal watermark against screen-recording piracy.
 - Casting keeps the ads: VAST / VMAP breaks are sent to the TV.
 - Age verification: an animated date-of-birth screen; content and ads load only after the viewer passes the age limit, with `checkAge` / `onSubmit` callbacks and an `hp:agegate` event that carries the age group, never the birth date.

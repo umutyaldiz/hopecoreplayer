@@ -1,0 +1,71 @@
+/* Outstream: alan kapalıyken yükseklik 0, reklam gelince açılır. */
+:host([data-outstream]) {
+    display: block;
+}
+:host([data-outstream]) .hp-root {
+    display: grid;
+    grid-template-rows: 0fr;
+    overflow: hidden;
+    transition: grid-template-rows 450ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:host([data-outstream='open']) .hp-root {
+    grid-template-rows: 1fr;
+}
+:host([data-outstream]) .hp-root > .video-area {
+    min-height: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    :host([data-outstream]) .hp-root {
+        transition: none;
+    }
+}
+
+.hp-os-ui {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 30;
+    display: flex;
+    gap: 6px;
+}
+.hp-os-label {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    z-index: 30;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font: 600 12px/1.4 var(--hp-font-family, system-ui, sans-serif);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+.hp-os-ui[hidden],
+.hp-os-label[hidden],
+.hp-os-btn[hidden] {
+    display: none;
+}
+.hp-os-btn {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--hp-chip-border);
+    background: rgba(0, 0, 0, 0.55);
+    color: var(--hp-chip-text);
+    font-size: 16px;
+    cursor: pointer;
+    backdrop-filter: blur(var(--hp-chip-blur));
+    -webkit-backdrop-filter: blur(var(--hp-chip-blur));
+}
+.hp-os-btn:hover {
+    background: rgba(0, 0, 0, 0.75);
+    border-color: var(--hp-chip-border-hover);
+}
+.hp-os-btn:focus-visible {
+    outline: 2px solid var(--hp-color-accent, #fff);
+    outline-offset: 2px;
+}

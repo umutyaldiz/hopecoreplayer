@@ -1,0 +1,214 @@
+// Outstream: içeriksiz, yalnızca reklam oynatan alan (IMA mock'lu).
+// Çalıştırmadan önce playground dev server açık olmalı (HOPE_TEST_PORT, varsayılan 5183).
+import { launchBrowser } from './_browser.mjs';
+import { readFileSync } from 'fs';
+
+const BASE = `http://localhost:${process.env.HOPE_TEST_PORT ?? 5183}`;
+const MOCK_IMA = readFileSync(new URL('./_mock-ima.js', import.meta.url), 'utf8');
+let failures = 0;
+const ok = (cond, msg) => {
+    if (cond) console.log(`  OK  ${msg}`);
+    else {
+        console.log(`  FAIL ${msg}`);
+        failures++;
+    }
+};
+
+/** Uzun bir makale, ortasında outstream player; olaylar window.__os'a yazılır. */
+async function setup(browser, options, { attr } = {}) {
+    const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.addInitScript(MOCK_IMA);
+    await page.goto(`${BASE}/`);
+    await page.waitForFunction(() => !!customElements.get('hope-player'));
+    await page.evaluate(
+        ({ options, attr }) => {
+            document.body.innerHTML = '';
+            const filler = (h) => Object.assign(document.createElement('div'), { style: `height:${h}px` });
+            document.body.append(filler(2400));
+            const p = document.createElement('hope-player');
+            p.id = 'os';
+            p.style.width = '640px';
+            window.__os = [];
+            for (const ev of ['hp:outstream', 'hp:adstart', 'hp:adend']) p.addEventListener(ev, (e) => window.__os.push({ ev, ...e.detail }));
+            if (attr) p.setAttribute('outstream', attr);
+            else p.options = options;
+            document.body.append(p, filler(2400));
+        },
+        { options, attr }
+    );
+    return { page, errors };
+}
+
+const height = (page) => page.evaluate(() => document.getElementById('os').getBoundingClientRect().height);
+const log = (page) => page.evaluate(() => window.__adsLog.map((e) => e.ev));
+const states = (page) => page.evaluate(() => window.__os.map((e) => (e.ev === 'hp:outstream' ? e.state : `${e.ev}:${e.type}`)));
+const scrollTo = (page, y) => page.evaluate((y) => window.scrollTo(0, y), y);
+/** Player'ı görünür alanın ortasına getirir. */
+const scrollIntoView = (page) => page.evaluate(() => document.getElementById('os').scrollIntoView({ block: 'center' }));
+const loadManager = (page) =>
+    page.evaluate(() => {
+        const loader = window.__mockIma.adsLoaderInstances.at(-1);
+        const mgr = new window.google.ima.AdsManager();
+        window.__mgr = mgr;
+        loader.dispatch('adsManagerLoaded', new window.google.ima.AdsManagerLoadedEvent(mgr));
+    });
+const mgrEvent = (page, type) => page.evaluate((t) => window.__mgr.dispatch(t, new window.google.ima.AdEvent(t)), type);
+
+async function testFlow(browser) {
+    console.log('\n[1] Akış: geç istek → dolum → açılma → görünürken başlama → duraklama → bitince kapanma');
+    const { page, errors } = await setup(browser, { outstream: { adTag: 'https://example.com/vast/os', closeAfter: 0.3, custParams: { bolum: 'haber' } } });
+    try {
+        await page.waitForTimeout(600);
+        ok((await log(page)).filter((e) => e === 'requestAds').length === 0, 'ekrandan uzakken istek yok');
+        ok((await height(page)) === 0, 'başta yükseklik 0');
+        const bar = await page.evaluate(() => {
+            // Kendisi ya da bir atası gizliyse (opacity 0 / visibility / display) görünmez.
+            for (let el = document.getElementById('os').shadowRoot.querySelector('[part="control-bar"]'); el && el.nodeType === 1; el = el.parentNode) {
+                const cs = getComputedStyle(el);
+                if (cs.opacity === '0' || cs.visibility === 'hidden' || cs.display === 'none') return false;
+            }
+            return true;
+        });
+        ok(!bar, 'kontrol çubuğu görünmüyor');
+
+        await scrollTo(page, 1500);
+        await page.waitForFunction(() => window.__adsLog.some((e) => e.ev === 'requestAds'), null, { timeout: 5000 }).catch(() => {});
+        const req = await page.evaluate(() => ({ url: window.__lastRequest?.adTagUrl ?? '', auto: window.__lastRequest?.adWillAutoPlay, muted: window.__lastRequest?.adWillPlayMuted, w: window.__lastRequest?.linearAdSlotWidth, h: window.__lastRequest?.linearAdSlotHeight }));
+        ok(req.url.startsWith('https://example.com/vast/os'), `ekrana yaklaşınca istek (${req.url.slice(0, 40)})`);
+        ok(decodeURIComponent(req.url).includes('bolum=haber'), 'custParams eklendi');
+        ok(req.auto === true && req.muted === true, 'sessiz otomatik oynatma bildirildi');
+        ok(req.w === 640 && req.h === 360, `16:9 reklam yuvası (${req.w}×${req.h})`);
+        ok((await log(page)).includes('displayContainer.initialize'), 'AdDisplayContainer.initialize');
+
+        await loadManager(page);
+        await page.waitForTimeout(600);
+        ok(Math.round(await height(page)) === 360, `dolunca açıldı (${await height(page)})`);
+        ok((await states(page)).includes('fill'), 'hp:outstream fill');
+        let l = await log(page);
+        ok(l.includes('adsManager.init'), 'adsManager.init');
+        ok(!l.includes('adsManager.start'), 'görünür değilken başlamadı');
+
+        await scrollIntoView(page);
+        await page.waitForFunction(() => window.__adsLog.some((e) => e.ev === 'adsManager.start'), null, { timeout: 3000 }).catch(() => {});
+        ok((await log(page)).includes('adsManager.start'), 'görünür olunca başladı');
+        await mgrEvent(page, 'started');
+        const ui = await page.evaluate(() => {
+            const r = document.getElementById('os').shadowRoot;
+            return { ui: !r.querySelector('.hp-os-ui').hidden, close: !r.querySelector('.hp-os-close').hidden, state: document.getElementById('os').state.get().ad };
+        });
+        ok(ui.ui && !ui.close, 'ses düğmesi göründü, kapatma henüz yok');
+        ok(ui.state?.type === 'outstream', `player.state.ad = outstream (${JSON.stringify(ui.state)})`);
+        await page.waitForTimeout(450);
+        ok(await page.evaluate(() => !document.getElementById('os').shadowRoot.querySelector('.hp-os-close').hidden), 'closeAfter sonra kapatma düğmesi');
+
+        await page.evaluate(() => document.getElementById('os').shadowRoot.querySelector('.hp-os-mute').click());
+        ok(await page.evaluate(() => window.__adsLog.some((e) => e.ev === 'adsManager.setVolume' && e.v === 1)), 'ses açıldı (setVolume 1)');
+
+        await scrollTo(page, 0);
+        await page.waitForTimeout(400);
+        ok((await log(page)).includes('adsManager.pause') && (await states(page)).includes('pause'), 'ekrandan çıkınca duraklıyor');
+        await scrollIntoView(page);
+        await page.waitForTimeout(400);
+        ok((await log(page)).includes('adsManager.resume') && (await states(page)).includes('resume'), 'geri gelince devam ediyor');
+
+        await mgrEvent(page, 'allAdsCompleted');
+        await page.waitForTimeout(700);
+        ok((await height(page)) === 0, 'bitince kapandı');
+        const s = await states(page);
+        ok(s.includes('complete') && s.includes('hp:adstart:outstream') && s.includes('hp:adend:outstream'), `olaylar: ${s.join(',')}`);
+        ok((await log(page)).includes('adsManager.destroy'), 'reklam yöneticisi kaldırıldı');
+        ok(errors.length === 0, `sayfa hatası yok ${errors.join(' | ')}`);
+    } finally {
+        await page.close();
+    }
+}
+
+async function testFallbackNoFill(browser) {
+    console.log('\n[2] Yedek tag zinciri → hiçbiri dolmazsa alan hiç açılmaz');
+    const { page, errors } = await setup(browser, { outstream: { adTag: ['https://example.com/vast/a', 'https://example.com/vast/b'] } });
+    try {
+        await scrollIntoView(page);
+        await page.waitForFunction(() => window.__adsLog.some((e) => e.ev === 'requestAds'), null, { timeout: 5000 });
+        await page.evaluate(() => window.__mockIma.adsLoaderInstances.at(-1).dispatch('adError', new window.google.ima.AdErrorEvent('boş VAST')));
+        const urls = await page.evaluate(() => window.__adsLog.filter((e) => e.ev === 'requestAds').map((e) => e.adTagUrl));
+        ok(urls.length === 2 && urls[1].startsWith('https://example.com/vast/b'), 'ilk tag dolmayınca ikincisi istendi');
+        await page.evaluate(() => window.__mockIma.adsLoaderInstances.at(-1).dispatch('adError', new window.google.ima.AdErrorEvent('boş VAST')));
+        await page.waitForTimeout(600);
+        ok((await states(page)).includes('nofill'), 'hp:outstream nofill');
+        ok((await height(page)) === 0, 'alan hiç açılmadı');
+        ok(errors.length === 0, 'sayfa hatası yok');
+    } finally {
+        await page.close();
+    }
+}
+
+async function testReserveAndClose(browser) {
+    console.log('\n[3] reserve: alan baştan açık; kapatma düğmesi alanı kapatır');
+    const { page } = await setup(browser, { outstream: { adTag: 'https://example.com/vast/os', reserve: true, closeAfter: 0 } });
+    try {
+        await page.waitForTimeout(600);
+        ok(Math.round(await height(page)) === 360, 'reserve: başta açık');
+        await scrollIntoView(page);
+        await page.waitForFunction(() => window.__adsLog.some((e) => e.ev === 'requestAds'), null, { timeout: 5000 });
+        await loadManager(page);
+        await page.waitForFunction(() => window.__adsLog.some((e) => e.ev === 'adsManager.start'), null, { timeout: 3000 });
+        await mgrEvent(page, 'started');
+        await page.waitForTimeout(100);
+        await page.evaluate(() => document.getElementById('os').shadowRoot.querySelector('.hp-os-close').click());
+        await page.waitForTimeout(700);
+        ok((await states(page)).includes('close'), 'hp:outstream close');
+        ok((await height(page)) === 0, 'kapatınca alan kapandı');
+    } finally {
+        await page.close();
+    }
+}
+
+async function testReserveNoFill(browser) {
+    console.log('\n[4] reserve + no-fill → alan kapanır; attribute ile kullanım');
+    const { page } = await setup(browser, null, { attr: 'https://example.com/vast/attr' });
+    try {
+        await scrollIntoView(page);
+        await page.waitForFunction(() => window.__adsLog.some((e) => e.ev === 'requestAds'), null, { timeout: 5000 });
+        ok(await page.evaluate(() => window.__lastRequest.adTagUrl.startsWith('https://example.com/vast/attr')), 'outstream="…" attribute ile istek');
+    } finally {
+        await page.close();
+    }
+    const r = await setup(browser, { outstream: { adTag: 'https://example.com/vast/os', reserve: true } });
+    try {
+        await scrollIntoView(r.page);
+        await r.page.waitForFunction(() => window.__adsLog.some((e) => e.ev === 'requestAds'), null, { timeout: 5000 });
+        await r.page.evaluate(() => window.__mockIma.adsLoaderInstances.at(-1).dispatch('adError', new window.google.ima.AdErrorEvent('boş')));
+        await r.page.waitForTimeout(700);
+        ok((await height(r.page)) === 0, 'reserve alanı no-fill sonrası kapandı');
+    } finally {
+        await r.page.close();
+    }
+}
+
+async function testRemoveOption(browser) {
+    console.log('\n[5] outstream kaldırılınca normal player');
+    const { page } = await setup(browser, { outstream: { adTag: 'https://example.com/vast/os' } });
+    try {
+        await page.evaluate(() => (document.getElementById('os').options = { src: '/sample.mp4' }));
+        await page.waitForTimeout(800);
+        const r = await page.evaluate(() => ({ attr: document.getElementById('os').hasAttribute('data-outstream'), h: document.getElementById('os').getBoundingClientRect().height }));
+        ok(!r.attr && Math.round(r.h) === 360, `data-outstream kalktı, player normal boyutta (${r.h})`);
+    } finally {
+        await page.close();
+    }
+}
+
+const browser = await launchBrowser();
+try {
+    await testFlow(browser);
+    await testFallbackNoFill(browser);
+    await testReserveAndClose(browser);
+    await testReserveNoFill(browser);
+    await testRemoveOption(browser);
+} finally {
+    await browser.close();
+}
+console.log(failures ? `\n${failures} FAIL` : '\nHepsi geçti');
+process.exit(failures ? 1 : 0);
