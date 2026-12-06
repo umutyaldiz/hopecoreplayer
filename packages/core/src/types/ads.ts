@@ -514,6 +514,12 @@ export interface OutstreamOptions {
     custParams?: CustParams;
     /** VAST yanıtı için bekleme sınırı (ms). Varsayılan 10000. */
     vastLoadTimeoutMs?: number;
+    /** Reklam oynarken alan ekrandan çıkınca köşeye yapışır (duraklamak yerine); alan geri gelince yerine döner. */
+    sticky?: boolean | { corner?: 'br' | 'bl' | 'tr' | 'tl'; width?: number };
+    /** Reklam bitince bir süre sonra yeni reklam istenir. `max` toplam reklam (varsayılan 3), `afterSec` bekleme (varsayılan 30). */
+    refill?: boolean | { max?: number; afterSec?: number };
+    /** Header bidding: ilk tag'den önce Prebid auction (outstream sinyalleriyle). `enabled: false` kapatır. */
+    prebid?: Omit<PrebidOptions, 'midroll'>;
 }
 
 export interface DaiOptions {

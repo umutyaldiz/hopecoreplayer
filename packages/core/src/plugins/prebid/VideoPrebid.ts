@@ -54,19 +54,22 @@ export class VideoPrebid {
     private readonly applyLossFactor: boolean;
     private readonly lossFactors: Record<string, number>;
     private readonly consentManagement: PrebidOptions['consentManagement'];
+    private readonly outstream: boolean;
 
     private cacheWarned = false;
     private gamWarned = false;
     private cacheKeyWarned = false;
 
-    constructor(opts: PrebidBreakOptions & { consentManagement?: PrebidOptions['consentManagement'] } = {}) {
+    constructor(opts: PrebidBreakOptions & { consentManagement?: PrebidOptions['consentManagement']; placement?: 'instream' | 'outstream' } = {}) {
+        this.outstream = opts.placement === 'outstream';
         this.timeout = opts.timeout ?? 1500;
         this.adUnitCode = opts.adUnitCode || 'hope-video-preroll';
         this.sizes = opts.sizes || [[640, 360]];
         this.bidders = opts.bidders || [];
         this.gamAdUnit = opts.gamAdUnit ?? null;
         this.gpid = opts.gpid ?? this.gamAdUnit ?? null;
-        this.playbackMethod = opts.playbackMethod ?? 2;
+        // Outstream: görünür olunca sessiz başlar (6); instream: tıklamayla (2).
+        this.playbackMethod = opts.playbackMethod ?? (this.outstream ? 6 : 2);
         this.skip = opts.skip ?? 0;
         this.skipafter = opts.skipafter ?? 5;
         this.maxduration = opts.maxduration ?? 30;
@@ -189,8 +192,9 @@ export class VideoPrebid {
                     startdelay: 0,
                     playbackmethod: [this.playbackMethod],
                     linearity: 1,
-                    plcmt: 1,
-                    placement: 1,
+                    // Outstream'de de 'instream' context: renderer'sız outstream bid'i Prebid reddeder; sinyal plcmt / placement'ta.
+                    plcmt: this.outstream ? 4 : 1,
+                    placement: this.outstream ? 3 : 1,
                     skip: this.skip,
                     ...(this.skip ? { skipafter: this.skipafter } : {}),
                     pos: 1,

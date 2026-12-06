@@ -6,6 +6,7 @@ import { getPrivacy, privacyReady } from '../../utils/privacy';
 import { privacyAdTag } from '../../utils/privacy-adtag';
 import type { HopeLocaleStrings } from '../../i18n/types';
 import type { OutstreamOptions } from '../../types';
+import type { VideoPrebid } from '../prebid/VideoPrebid';
 
 export interface OutstreamContext {
     hostEl: HTMLElement;
@@ -24,7 +25,7 @@ export interface OutstreamContext {
 }
 
 type Phase = 'idle' | 'requesting' | 'ready' | 'playing' | 'done';
-type OutstreamState = 'fill' | 'nofill' | 'start' | 'pause' | 'resume' | 'complete' | 'close';
+type OutstreamState = 'fill' | 'nofill' | 'start' | 'pause' | 'resume' | 'complete' | 'close' | 'refill';
 
 /** Reklam alan ekrana bir ekran boyu yaklaşınca istenir. */
 const REQUEST_MARGIN = '100% 0px 100% 0px';
@@ -32,6 +33,8 @@ const DEFAULT_CLOSE_AFTER = 5;
 /** Kapanma animasyonu bitince reklam yöneticisi kaldırılır (son kare animasyonda görünsün). */
 const COLLAPSE_MS = 500;
 const PROGRESS_MS = 250;
+const DEFAULT_REFILL_MAX = 3;
+const DEFAULT_REFILL_AFTER = 30;
 
 /** '2:1' / '2 / 1' / 2 → CSS aspect-ratio; geçersizse null. */
 function parseRatio(v: string | number | undefined): string | null {
@@ -67,7 +70,13 @@ export class OutstreamController {
     private closeTimer: ReturnType<typeof setTimeout> | null = null;
     private teardownTimer: ReturnType<typeof setTimeout> | null = null;
     private progressTimer: ReturnType<typeof setInterval> | null = null;
+    private refillTimer: ReturnType<typeof setTimeout> | null = null;
     private readonly closeBtn: HTMLButtonElement;
+    /** Bu alanda oynamaya başlayan reklam sayısı (refill sınırı için). */
+    private adsShown = 0;
+    private destroyed = false;
+    private placeholder: HTMLElement | null = null;
+    private prebid: VideoPrebid | null = null;
 
     constructor(
         private readonly ctx: OutstreamContext,
@@ -97,21 +106,26 @@ export class OutstreamController {
             this.noFill('no ad tag');
             return;
         }
+        this.armRequest();
+        document.addEventListener('visibilitychange', this.onPageVisibility);
+    }
+
+    /** Alan ekrana yaklaşınca istek atılır. */
+    private armRequest(): void {
         if (typeof IntersectionObserver === 'undefined') {
             void this.request();
-        } else {
-            this.nearObserver = new IntersectionObserver(
-                (entries) => {
-                    if (!entries.some((e) => e.isIntersecting)) return;
-                    this.nearObserver?.disconnect();
-                    this.nearObserver = null;
-                    void this.request();
-                },
-                { rootMargin: REQUEST_MARGIN }
-            );
-            this.nearObserver.observe(ctx.hostEl);
+            return;
         }
-        document.addEventListener('visibilitychange', this.onPageVisibility);
+        this.nearObserver = new IntersectionObserver(
+            (entries) => {
+                if (!entries.some((e) => e.isIntersecting)) return;
+                this.nearObserver?.disconnect();
+                this.nearObserver = null;
+                void this.request();
+            },
+            { rootMargin: REQUEST_MARGIN }
+        );
+        this.nearObserver.observe(this.ctx.hostEl);
     }
 
     refreshLabels(): void {
@@ -159,6 +173,8 @@ export class OutstreamController {
     destroy(): void {
         const wasAdMode = this.started && this.phase !== 'done';
         this.phase = 'done';
+        this.destroyed = true;
+        this.undock();
         this.nearObserver?.disconnect();
         this.viewObserver?.disconnect();
         this.resizeObserver?.disconnect();
@@ -169,25 +185,30 @@ export class OutstreamController {
         this.disposeIma();
         this.closeBtn.remove();
         const s = this.ctx.videoArea.style;
-        s.removeProperty('aspect-ratio');
-        s.removeProperty('height');
-        s.removeProperty('background');
+        for (const k of ['aspect-ratio', 'height', 'background', '--hp-os-h', '--hp-os-h0']) s.removeProperty(k);
         this.ctx.hostEl.removeAttribute('data-outstream');
     }
 
     /** Alanın boyutu: `height` (tam genişlik, sabit yükseklik) ya da `aspectRatio`; video içinde ortalanır. */
     private applyBox(): void {
         const s = this.ctx.videoArea.style;
-        const { height, aspectRatio, background } = this.options;
-        const h = typeof height === 'number' ? (height > 0 ? `${height}px` : '') : (height ?? '').trim();
+        const { aspectRatio, background } = this.options;
+        const h = this.heightCss();
         if (h) {
             s.aspectRatio = 'auto';
             s.height = h;
+            s.setProperty('--hp-os-h', h);
+            s.setProperty('--hp-os-h0', '0px');
         } else {
             const ratio = parseRatio(aspectRatio);
             if (ratio) s.aspectRatio = ratio;
         }
         if (background) s.background = background;
+    }
+
+    private heightCss(): string {
+        const { height } = this.options;
+        return typeof height === 'number' ? (height > 0 ? `${height}px` : '') : (height ?? '').trim();
     }
 
     private emit(state: OutstreamState, reason?: string): void {
@@ -200,6 +221,7 @@ export class OutstreamController {
         await privacyReady();
         if (this.phase !== 'requesting') return;
         if (!getPrivacy().ads) return this.noFill('privacy: no consent for ads');
+        if (this.tagIndex === 0) await this.loadPrebid();
         let ima: typeof google.ima;
         try {
             ima = await loadImaSdk();
@@ -229,21 +251,61 @@ export class OutstreamController {
         this.loader = new ima.AdsLoader(this.container);
         this.loader.addEventListener(ima.AdsManagerLoadedEvent.Type.ADS_MANAGER_LOADED, this.onManagerLoaded);
         this.loader.addEventListener(ima.AdErrorEvent.Type.AD_ERROR, this.onLoadError);
-        this.requestTag();
+        void this.requestTag();
     }
 
+    /** Alanın açık hâldeki boyutu (kapalıyken / animasyon sırasında da). */
     private size(): [number, number] {
         const area = this.ctx.videoArea;
         const w = area.clientWidth || this.ctx.hostEl.clientWidth || 640;
-        return [w, area.clientHeight || Math.round((w * 9) / 16)];
+        const css = this.placeholder ? '' : this.heightCss();
+        let h = area.clientHeight;
+        if (css && area.parentNode) {
+            // max-height kapanışı clientHeight'ı küçültür: yüksekliği görünmez bir ölçü kutusuyla al.
+            const probe = document.createElement('div');
+            probe.style.cssText = `position:absolute;visibility:hidden;width:0;height:${css}`;
+            area.parentNode.appendChild(probe);
+            h = probe.offsetHeight;
+            probe.remove();
+        }
+        return [w, h || Math.round((w * 9) / 16)];
     }
 
-    private requestTag(): void {
+    /** Prebid ayarı varsa ve kişiselleştirme onayı varsa VideoPrebid yüklenir (bir kez). */
+    private async loadPrebid(): Promise<void> {
+        const cfg = this.options.prebid;
+        if (this.prebid || !cfg || cfg.enabled === false || !getPrivacy().personalizedAds) return;
+        try {
+            const { VideoPrebid } = await import('../prebid/VideoPrebid');
+            const suffix = this.ctx.hostEl.id || Math.random().toString(36).slice(2, 8);
+            this.prebid = new VideoPrebid({
+                ...cfg,
+                adUnitCode: `${cfg.adUnitCode || 'hope-video-outstream'}-${suffix}`,
+                sizes: cfg.sizes ?? [this.size()],
+                placement: 'outstream',
+            });
+        } catch (err) {
+            this.ctx.log?.({ message: `outstream prebid: ${String(err)}` });
+        }
+    }
+
+    private async requestTag(): Promise<void> {
         const ima = this.ima;
         const tag = this.tags[this.tagIndex];
         if (!ima || !this.loader || !tag) return this.noFill('no fill');
         let url = generateVastUrl(tag);
         url = mergeCustParams(url, this.options.custParams);
+        const pb = this.prebid ? this.options.prebid : undefined;
+        if (pb?.custParams) url = mergeCustParams(url, pb.custParams);
+        // Auction yalnızca zincirin ilk tag'inde; yedek tag'ler doğrudan istenir.
+        if (this.prebid && this.tagIndex === 0 && this.prebid.isAvailable()) {
+            try {
+                url = await this.prebid.runAuction(url);
+            } catch (err) {
+                this.ctx.log?.({ message: `outstream prebid: ${String(err)}` });
+            }
+            if (this.phase !== 'requesting' || !this.loader) return;
+        }
         url = privacyAdTag(url);
         const req = new ima.AdsRequest();
         req.adTagUrl = url;
@@ -273,7 +335,7 @@ export class OutstreamController {
         if (this.phase === 'done') return;
         this.phase = 'requesting';
         this.tagIndex++;
-        if (this.tagIndex < this.tags.length) this.requestTag();
+        if (this.tagIndex < this.tags.length) void this.requestTag();
         else this.noFill(message);
     }
 
@@ -367,6 +429,16 @@ export class OutstreamController {
             return;
         }
         if (this.phase !== 'playing' || !this.manager) return;
+        if (this.stickyCfg() && this.started) {
+            if (!this.visible && !this.placeholder) this.dock();
+            else if (this.visible && this.placeholder) this.undock();
+        }
+        const inView = (this.visible || !!this.placeholder) && document.visibilityState !== 'hidden';
+        this.applyView(inView);
+    }
+
+    private applyView(shown: boolean): void {
+        if (!this.manager) return;
         if (!shown && !this.adPaused) {
             this.pausedByView = true;
             this.manager.pause();
@@ -401,6 +473,7 @@ export class OutstreamController {
         this.ctx.setAdMode(true);
         this.reportProgress();
         this.progressTimer = setInterval(this.reportProgress, PROGRESS_MS);
+        this.adsShown++;
         this.ctx.hostEl.dispatchEvent(new CustomEvent('hp:adstart', { detail: { type: 'outstream', linear: true } }));
         this.emit('start');
         const after = this.options.closeAfter ?? DEFAULT_CLOSE_AFTER;
@@ -436,16 +509,93 @@ export class OutstreamController {
     private finish(state: 'complete' | 'close', reason?: string): void {
         if (this.phase === 'done') return;
         this.phase = 'done';
-        if (this.started) {
+        const played = this.started;
+        if (played) {
             this.leaveAdMode();
             this.ctx.hostEl.dispatchEvent(new CustomEvent('hp:adend', { detail: { type: 'outstream', linear: true } }));
         }
         this.collapse();
         this.emit(state, reason);
+        if (state === 'complete' && played) this.scheduleRefill();
+    }
+
+    private refillCfg(): { max: number; afterSec: number } | null {
+        const r = this.options.refill;
+        if (!r) return null;
+        const o = r === true ? {} : r;
+        return { max: o.max ?? DEFAULT_REFILL_MAX, afterSec: Math.max(1, o.afterSec ?? DEFAULT_REFILL_AFTER) };
+    }
+
+    /** Reklam bitti: süre dolunca alan yeniden istenir (kapatılırsa ya da sınıra gelinirse yok). */
+    private scheduleRefill(): void {
+        const cfg = this.refillCfg();
+        if (!cfg || this.adsShown >= cfg.max || this.destroyed) return;
+        this.refillTimer = setTimeout(() => {
+            this.refillTimer = null;
+            if (this.destroyed) return;
+            this.disposeIma();
+            this.phase = 'idle';
+            this.tagIndex = 0;
+            this.started = false;
+            this.adPaused = this.pausedByUser = this.pausedByView = false;
+            this.visible = false;
+            this.emit('refill');
+            this.armRequest();
+        }, cfg.afterSec * 1000);
+    }
+
+    private stickyCfg(): { corner: 'br' | 'bl' | 'tr' | 'tl'; width?: number } | null {
+        const s = this.options.sticky;
+        if (!s) return null;
+        const o = s === true ? {} : s;
+        return { corner: o.corner ?? 'br', width: o.width };
+    }
+
+    /** Alanın yerini tutan boşluk bırakılır, player köşeye yapışır; görünürlük artık boşluktan izlenir. */
+    private dock(): void {
+        const cfg = this.stickyCfg();
+        const host = this.ctx.hostEl;
+        if (!cfg || this.placeholder || !host.parentNode) return;
+        const ph = document.createElement('div');
+        ph.setAttribute('data-hope-sticky-placeholder', '');
+        ph.style.height = `${this.size()[1]}px`;
+        host.parentNode.insertBefore(ph, host);
+        this.placeholder = ph;
+        const s = this.ctx.videoArea.style;
+        for (const k of ['height', '--hp-os-h', '--hp-os-h0']) s.removeProperty(k);
+        s.aspectRatio = '16 / 9';
+        if (cfg.width) host.style.setProperty('--hp-os-sticky-w', `min(${cfg.width}px, 92vw)`);
+        host.setAttribute('data-sticky-corner', cfg.corner);
+        host.setAttribute('data-sticky', '');
+        this.observeView(ph);
+        host.dispatchEvent(new CustomEvent('hp:sticky', { detail: { sticky: true, corner: cfg.corner } }));
+    }
+
+    private undock(): void {
+        const ph = this.placeholder;
+        if (!ph) return;
+        this.placeholder = null;
+        const host = this.ctx.hostEl;
+        host.removeAttribute('data-sticky');
+        host.removeAttribute('data-sticky-corner');
+        host.style.removeProperty('--hp-os-sticky-w');
+        const s = this.ctx.videoArea.style;
+        s.removeProperty('aspect-ratio');
+        this.applyBox();
+        ph.remove();
+        if (this.viewObserver) this.observeView(this.ctx.videoArea);
+        host.dispatchEvent(new CustomEvent('hp:sticky', { detail: { sticky: false } }));
+    }
+
+    private observeView(target: Element): void {
+        if (!this.viewObserver) return;
+        this.viewObserver.disconnect();
+        this.viewObserver.observe(target);
     }
 
     private collapse(): void {
         this.clearTimers();
+        this.undock();
         this.viewObserver?.disconnect();
         this.viewObserver = null;
         this.nearObserver?.disconnect();
@@ -459,7 +609,8 @@ export class OutstreamController {
         if (this.closeTimer) clearTimeout(this.closeTimer);
         if (this.teardownTimer) clearTimeout(this.teardownTimer);
         if (this.progressTimer) clearInterval(this.progressTimer);
-        this.closeTimer = this.teardownTimer = this.progressTimer = null;
+        if (this.refillTimer) clearTimeout(this.refillTimer);
+        this.closeTimer = this.teardownTimer = this.progressTimer = this.refillTimer = null;
     }
 
     private disposeIma(): void {

@@ -13,13 +13,20 @@
 }
 :host([data-outstream]) .hp-root > .video-area {
     min-height: 0;
+    /* Sabit yükseklikte grid 0fr yetmez: max-height ile kapanır. */
+    max-height: var(--hp-os-h, none);
+    transition: max-height 450ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:host([data-outstream='closed']) .hp-root > .video-area {
+    max-height: var(--hp-os-h0, none);
 }
 /* Video alanda ortalanır; çevredeki boşluk alanın rengini (background seçeneği) gösterir. */
 :host([data-outstream]) :is(.media-layer, [part='video'], [part='ad-layer'], [part='ad-layer'] div, [part='ad-layer'] video) {
     background: transparent !important;
 }
 @media (prefers-reduced-motion: reduce) {
-    :host([data-outstream]) .hp-root {
+    :host([data-outstream]) .hp-root,
+    :host([data-outstream]) .hp-root > .video-area {
         transition: none;
     }
 }
@@ -54,4 +61,8 @@
 .hp-os-close:focus-visible {
     outline: 2px solid var(--hp-color-accent, #fff);
     outline-offset: 2px;
+}
+/* Köşeye yapışma: genişlik `sticky.width` ile değişir. */
+:host([data-outstream][data-sticky]) {
+    width: var(--hp-os-sticky-w, min(360px, 92vw)) !important;
 }

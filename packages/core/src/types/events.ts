@@ -101,7 +101,7 @@ export type HopePlayerEventMap = {
      * Outstream alanı: `fill` (reklam geldi), `nofill` (gelmedi / onay yok; `reason`), `start`, `pause` / `resume`
      * (görünürlük), `complete` (bitti) ya da `close` (kullanıcı kapattı). Son ikisinde alan kapanır.
      */
-    'hp:outstream': CustomEvent<{ state: 'fill' | 'nofill' | 'start' | 'pause' | 'resume' | 'complete' | 'close'; reason?: string }>;
+    'hp:outstream': CustomEvent<{ state: 'fill' | 'nofill' | 'start' | 'pause' | 'resume' | 'complete' | 'close' | 'refill'; reason?: string }>;
     'hp:pausead': CustomEvent<{ state: 'shown' | 'hidden' | 'empty'; size?: [number, number]; reason?: 'closed' | 'resumed' }>;
     /**
      * `skipSegments` butonu: `shown` (bölüm başladı, buton göründü) ve `skip` (`reason`: click | auto). `skip` iptal
