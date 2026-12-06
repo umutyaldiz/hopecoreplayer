@@ -20,33 +20,12 @@
     }
 }
 
-.hp-os-ui {
+/* Toolbar'da karşılığı olmayan tek düğme: alanı kapat. */
+.hp-os-close {
     position: absolute;
     top: 10px;
     right: 10px;
     z-index: 30;
-    display: flex;
-    gap: 6px;
-}
-.hp-os-label {
-    position: absolute;
-    left: 10px;
-    bottom: 10px;
-    z-index: 30;
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: rgba(0, 0, 0, 0.6);
-    color: #fff;
-    font: 600 12px/1.4 var(--hp-font-family, system-ui, sans-serif);
-    font-variant-numeric: tabular-nums;
-    pointer-events: none;
-}
-.hp-os-ui[hidden],
-.hp-os-label[hidden],
-.hp-os-btn[hidden] {
-    display: none;
-}
-.hp-os-btn {
     display: grid;
     place-items: center;
     width: 32px;
@@ -61,11 +40,14 @@
     backdrop-filter: blur(var(--hp-chip-blur));
     -webkit-backdrop-filter: blur(var(--hp-chip-blur));
 }
-.hp-os-btn:hover {
+.hp-os-close[hidden] {
+    display: none;
+}
+.hp-os-close:hover {
     background: rgba(0, 0, 0, 0.75);
     border-color: var(--hp-chip-border-hover);
 }
-.hp-os-btn:focus-visible {
+.hp-os-close:focus-visible {
     outline: 2px solid var(--hp-color-accent, #fff);
     outline-offset: 2px;
 }

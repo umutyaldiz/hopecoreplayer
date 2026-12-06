@@ -93,18 +93,48 @@ async function testFlow(browser) {
         await scrollIntoView(page);
         await page.waitForFunction(() => window.__adsLog.some((e) => e.ev === 'adsManager.start'), null, { timeout: 3000 }).catch(() => {});
         ok((await log(page)).includes('adsManager.start'), 'görünür olunca başladı');
+        await page.evaluate(() => (window.__mgr.getRemainingTime = () => 7));
         await mgrEvent(page, 'started');
+        await page.waitForTimeout(100);
         const ui = await page.evaluate(() => {
-            const r = document.getElementById('os').shadowRoot;
-            return { ui: !r.querySelector('.hp-os-ui').hidden, close: !r.querySelector('.hp-os-close').hidden, state: document.getElementById('os').state.get().ad };
+            const host = document.getElementById('os');
+            const r = host.shadowRoot;
+            let barVisible = true;
+            for (let el = r.querySelector('[part="control-bar"]'); el && el.nodeType === 1; el = el.parentNode) {
+                const cs = getComputedStyle(el);
+                if (cs.opacity === '0' || cs.visibility === 'hidden' || cs.display === 'none') barVisible = false;
+            }
+            return {
+                barVisible,
+                info: r.querySelector('[part="ad-countdown"]').textContent,
+                close: !r.querySelector('.hp-os-close').hidden,
+                oldBadges: !!r.querySelector('.hp-os-ui, .hp-os-label, .hp-os-mute'),
+                dataAd: host.hasAttribute('data-ad'),
+                state: host.state.get().ad,
+            };
         });
-        ok(ui.ui && !ui.close, 'ses düğmesi göründü, kapatma henüz yok');
+        ok(ui.barVisible, 'reklam oynarken toolbar reklam modunda görünür');
+        ok(/0:07/.test(ui.info), `toolbar'da reklam geri sayımı (${ui.info})`);
+        ok(!ui.oldBadges, 'ayrı ses / süre rozeti yok');
+        ok(ui.dataAd, 'host data-ad (reklam katmanı stilleri)');
+        ok(!ui.close, 'kapatma düğmesi henüz yok');
         ok(ui.state?.type === 'outstream', `player.state.ad = outstream (${JSON.stringify(ui.state)})`);
         await page.waitForTimeout(450);
         ok(await page.evaluate(() => !document.getElementById('os').shadowRoot.querySelector('.hp-os-close').hidden), 'closeAfter sonra kapatma düğmesi');
 
-        await page.evaluate(() => document.getElementById('os').shadowRoot.querySelector('.hp-os-mute').click());
-        ok(await page.evaluate(() => window.__adsLog.some((e) => e.ev === 'adsManager.setVolume' && e.v === 1)), 'ses açıldı (setVolume 1)');
+        // Toolbar: ses ve oynat / duraklat reklama gider.
+        await page.evaluate(() => document.getElementById('os').shadowRoot.querySelector('[part="volume-button"]').click());
+        ok(await page.evaluate(() => window.__adsLog.some((e) => e.ev === 'adsManager.setVolume' && e.v > 0)), 'toolbar ses düğmesi reklamın sesini açtı');
+        await page.evaluate(() => document.getElementById('os').shadowRoot.querySelector('[part="play-pause-button"]').click());
+        ok((await log(page)).includes('adsManager.pause'), 'toolbar duraklat → reklam durdu');
+        await scrollTo(page, 0);
+        await page.waitForTimeout(300);
+        await scrollIntoView(page);
+        await page.waitForTimeout(400);
+        ok(!(await log(page)).includes('adsManager.resume'), 'kullanıcı duraklattıysa geri gelince kendiliğinden başlamıyor');
+        await page.evaluate(() => document.getElementById('os').shadowRoot.querySelector('[part="play-pause-button"]').click());
+        ok((await log(page)).includes('adsManager.resume'), 'toolbar oynat → reklam devam');
+        await page.evaluate(() => (window.__adsLog.length = 0));
 
         await scrollTo(page, 0);
         await page.waitForTimeout(400);
@@ -116,6 +146,11 @@ async function testFlow(browser) {
         await mgrEvent(page, 'allAdsCompleted');
         await page.waitForTimeout(700);
         ok((await height(page)) === 0, 'bitince kapandı');
+        const after = await page.evaluate(() => {
+            const host = document.getElementById('os');
+            return { dataAd: host.hasAttribute('data-ad'), info: getComputedStyle(host.shadowRoot.querySelector('[part="ad-countdown"]')).display };
+        });
+        ok(!after.dataAd && after.info === 'none', 'bitince toolbar reklam modundan çıktı');
         const s = await states(page);
         ok(s.includes('complete') && s.includes('hp:adstart:outstream') && s.includes('hp:adend:outstream'), `olaylar: ${s.join(',')}`);
         ok((await log(page)).includes('adsManager.destroy'), 'reklam yöneticisi kaldırıldı');

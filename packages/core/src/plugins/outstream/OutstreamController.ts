@@ -1,6 +1,7 @@
 import { loadImaSdk } from '../ads/loadImaSdk';
 import { generateVastUrl, mergeCustParams } from '../ads/generateVastUrl';
-import { createIcon, setIconName } from '../../icons/Icon';
+import { markLinearAd } from '../shared/adOverlays';
+import { createIcon } from '../../icons/Icon';
 import { getPrivacy, privacyReady } from '../../utils/privacy';
 import { privacyAdTag } from '../../utils/privacy-adtag';
 import type { HopeLocaleStrings } from '../../i18n/types';
@@ -13,6 +14,12 @@ export interface OutstreamContext {
     adLayerEl: HTMLElement;
     locale: string;
     labels(): HopeLocaleStrings;
+    /** Toolbar reklam moduna girer / çıkar (oynat-duraklat + ses + "Reklam · 0:07"). */
+    setAdMode(on: boolean): void;
+    /** Toolbar'daki reklam geri sayımı; null → gizle. */
+    onAdProgress(info: { remaining: number; position: number; total: number } | null): void;
+    /** Reklam duraklatıldı / devam etti: toolbar ikonu tazelensin. */
+    onAdPlayStateChange(): void;
     log?(entry: { message: string; details?: Record<string, string | number | boolean | undefined> }): void;
 }
 
@@ -24,6 +31,7 @@ const REQUEST_MARGIN = '100% 0px 100% 0px';
 const DEFAULT_CLOSE_AFTER = 5;
 /** Kapanma animasyonu bitince reklam yöneticisi kaldırılır (son kare animasyonda görünsün). */
 const COLLAPSE_MS = 500;
+const PROGRESS_MS = 250;
 
 /** İçerik videosu olmadan yalnızca reklam: görünür olunca açılır ve sessiz başlar, bitince kapanır. */
 export class OutstreamController {
@@ -36,20 +44,22 @@ export class OutstreamController {
     private tagIndex = 0;
     private readonly threshold: number;
     private visible = false;
+    /** Görünürlük yüzünden duraklatıldı (geri gelince devam). */
     private pausedByView = false;
-    private muted = true;
+    /** Kullanıcı toolbar'dan duraklattı (görünür olunca kendiliğinden başlamaz). */
+    private pausedByUser = false;
+    private adPaused = false;
+    private volumeBeforeMute = 1;
     private started = false;
+    private podPosition = 1;
+    private podTotal = 1;
     private nearObserver: IntersectionObserver | null = null;
     private viewObserver: IntersectionObserver | null = null;
     private resizeObserver: ResizeObserver | null = null;
     private closeTimer: ReturnType<typeof setTimeout> | null = null;
     private teardownTimer: ReturnType<typeof setTimeout> | null = null;
-    private readonly ui: HTMLElement;
-    private readonly muteBtn: HTMLButtonElement;
+    private progressTimer: ReturnType<typeof setInterval> | null = null;
     private readonly closeBtn: HTMLButtonElement;
-    private readonly muteIcon: HTMLElement;
-    private readonly label: HTMLElement;
-    private labelTimer: ReturnType<typeof setInterval> | null = null;
 
     constructor(
         private readonly ctx: OutstreamContext,
@@ -61,20 +71,17 @@ export class OutstreamController {
         ctx.hostEl.setAttribute('data-outstream', options.reserve ? 'open' : 'closed');
         ctx.videoEl.muted = true;
 
-        this.ui = document.createElement('div');
-        this.ui.className = 'hp-os-ui';
-        this.ui.hidden = true;
-        this.muteBtn = this.button('hp-os-mute', () => this.toggleMute());
-        this.muteIcon = createIcon('volume-muted');
-        this.muteBtn.appendChild(this.muteIcon);
-        this.closeBtn = this.button('hp-os-close', () => this.finish('close'));
-        this.closeBtn.appendChild(createIcon('close'));
+        // Toolbar'da karşılığı olmayan tek düğme: alanı kapatma.
+        this.closeBtn = document.createElement('button');
+        this.closeBtn.type = 'button';
+        this.closeBtn.className = 'hp-chip hp-os-close';
         this.closeBtn.hidden = true;
-        this.ui.append(this.muteBtn, this.closeBtn);
-        this.label = document.createElement('div');
-        this.label.className = 'hp-os-label';
-        this.label.hidden = true;
-        ctx.videoArea.append(this.ui, this.label);
+        this.closeBtn.appendChild(createIcon('close'));
+        this.closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.finish('close');
+        });
+        ctx.videoArea.appendChild(this.closeBtn);
         this.refreshLabels();
 
         if (!this.tags.length) {
@@ -98,31 +105,50 @@ export class OutstreamController {
         document.addEventListener('visibilitychange', this.onPageVisibility);
     }
 
-    /** Dil değişince düğme etiketleri. */
     refreshLabels(): void {
-        const l = this.ctx.labels();
-        const label = this.muted ? l.unmute : l.mute;
-        this.muteBtn.setAttribute('aria-label', label);
-        this.muteBtn.title = label;
-        this.closeBtn.setAttribute('aria-label', l.close);
-        this.closeBtn.title = l.close;
-        this.ui.setAttribute('aria-label', l.adLabel);
-        this.updateLabel();
+        const close = this.ctx.labels().close;
+        this.closeBtn.setAttribute('aria-label', close);
+        this.closeBtn.title = close;
     }
 
-    /** "Reklam · 0:07": kalan süre IMA'dan. */
-    private updateLabel(): void {
-        const ad = this.ctx.labels().adLabel;
-        let left = 0;
-        try {
-            left = Math.max(0, Math.ceil(this.manager?.getRemainingTime() ?? 0));
-        } catch {
-            /* yönetici kalkmış */
+    // ── Toolbar (reklam modu) ──
+
+    toggleAdPlayPause(): void {
+        if (!this.manager || this.phase !== 'playing') return;
+        if (this.adPaused) {
+            this.pausedByUser = false;
+            this.pausedByView = false;
+            this.manager.resume();
+        } else {
+            this.pausedByUser = true;
+            this.manager.pause();
         }
-        this.label.textContent = left > 0 ? `${ad} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : ad;
+        this.adPaused = !this.adPaused;
+    }
+
+    isAdPaused(): boolean {
+        return this.adPaused;
+    }
+
+    getAdVolume(): number {
+        return this.manager?.getVolume() ?? 0;
+    }
+
+    setAdVolume(volume: number): void {
+        this.manager?.setVolume(Math.min(1, Math.max(0, volume)));
+    }
+
+    toggleAdMute(): void {
+        if (!this.manager) return;
+        const v = this.manager.getVolume();
+        if (v > 0) {
+            this.volumeBeforeMute = v;
+            this.manager.setVolume(0);
+        } else this.manager.setVolume(this.volumeBeforeMute > 0 ? this.volumeBeforeMute : 1);
     }
 
     destroy(): void {
+        const wasAdMode = this.started && this.phase !== 'done';
         this.phase = 'done';
         this.nearObserver?.disconnect();
         this.viewObserver?.disconnect();
@@ -130,21 +156,10 @@ export class OutstreamController {
         this.nearObserver = this.viewObserver = this.resizeObserver = null;
         document.removeEventListener('visibilitychange', this.onPageVisibility);
         this.clearTimers();
+        if (wasAdMode) this.leaveAdMode();
         this.disposeIma();
-        this.ui.remove();
-        this.label.remove();
+        this.closeBtn.remove();
         this.ctx.hostEl.removeAttribute('data-outstream');
-    }
-
-    private button(cls: string, onClick: () => void): HTMLButtonElement {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = `hp-chip hp-os-btn ${cls}`;
-        b.addEventListener('click', (e) => {
-            e.stopPropagation();
-            onClick();
-        });
-        return b;
     }
 
     private emit(state: OutstreamState, reason?: string): void {
@@ -245,6 +260,7 @@ export class OutstreamController {
         const m = e.getAdsManager(this.ctx.videoEl, {
             loadVideoTimeout: 10000,
             enablePreloading: true,
+            // IMA'nın kendi UI'ı yerine toolbar'ın reklam modu.
             useStyledLinearAds: false,
         });
         this.manager = m;
@@ -254,6 +270,8 @@ export class OutstreamController {
         m.addEventListener(T.CONTENT_RESUME_REQUESTED, () => {
             if (this.started) this.finish('complete');
         });
+        m.addEventListener(T.PAUSED, () => this.setPaused(true));
+        m.addEventListener(T.RESUMED, () => this.setPaused(false));
         m.addEventListener(ima.AdErrorEvent.Type.AD_ERROR, (err: google.ima.AdErrorEvent) => {
             const message = err.getError?.().getMessage?.() ?? 'ad error';
             // Oynamadan önce hata: sonraki tag; oynarken hata: alan kapanır.
@@ -273,6 +291,11 @@ export class OutstreamController {
         this.watchView();
         this.maybeStart();
     };
+
+    private setPaused(paused: boolean): void {
+        this.adPaused = paused;
+        this.ctx.onAdPlayStateChange();
+    }
 
     private expand(): void {
         this.ctx.hostEl.setAttribute('data-outstream', 'open');
@@ -316,13 +339,15 @@ export class OutstreamController {
             return;
         }
         if (this.phase !== 'playing' || !this.manager) return;
-        if (!shown && !this.pausedByView) {
+        if (!shown && !this.adPaused) {
             this.pausedByView = true;
             this.manager.pause();
+            this.setPaused(true);
             this.emit('pause');
-        } else if (shown && this.pausedByView) {
+        } else if (shown && this.pausedByView && !this.pausedByUser) {
             this.pausedByView = false;
             this.manager.resume();
+            this.setPaused(false);
             this.emit('resume');
         }
     }
@@ -337,13 +362,17 @@ export class OutstreamController {
         }
     }
 
-    private readonly onStarted = (): void => {
+    private readonly onStarted = (e?: google.ima.AdEvent): void => {
+        const pod = e?.getAd?.()?.getAdPodInfo?.();
+        this.podPosition = pod?.getAdPosition() || 1;
+        this.podTotal = pod?.getTotalAds() || 1;
         if (this.started) return;
         this.started = true;
-        this.ui.hidden = false;
-        this.label.hidden = false;
-        this.updateLabel();
-        this.labelTimer = setInterval(() => this.updateLabel(), 250);
+        this.adPaused = false;
+        markLinearAd(this.ctx.hostEl, this.ctx.adLayerEl, true);
+        this.ctx.setAdMode(true);
+        this.reportProgress();
+        this.progressTimer = setInterval(this.reportProgress, PROGRESS_MS);
         this.ctx.hostEl.dispatchEvent(new CustomEvent('hp:adstart', { detail: { type: 'outstream', linear: true } }));
         this.emit('start');
         const after = this.options.closeAfter ?? DEFAULT_CLOSE_AFTER;
@@ -352,11 +381,20 @@ export class OutstreamController {
         }
     };
 
-    private toggleMute(): void {
-        this.muted = !this.muted;
-        this.manager?.setVolume(this.muted ? 0 : 1);
-        setIconName(this.muteIcon, this.muted ? 'volume-muted' : 'volume-high');
-        this.refreshLabels();
+    private readonly reportProgress = (): void => {
+        let remaining = -1;
+        try {
+            remaining = this.manager?.getRemainingTime() ?? -1;
+        } catch {
+            /* yönetici kalkmış */
+        }
+        this.ctx.onAdProgress({ remaining, position: this.podPosition, total: this.podTotal });
+    };
+
+    private leaveAdMode(): void {
+        this.ctx.onAdProgress(null);
+        this.ctx.setAdMode(false);
+        markLinearAd(this.ctx.hostEl, this.ctx.adLayerEl, false);
     }
 
     private noFill(reason: string): void {
@@ -370,7 +408,10 @@ export class OutstreamController {
     private finish(state: 'complete' | 'close', reason?: string): void {
         if (this.phase === 'done') return;
         this.phase = 'done';
-        if (this.started) this.ctx.hostEl.dispatchEvent(new CustomEvent('hp:adend', { detail: { type: 'outstream', linear: true } }));
+        if (this.started) {
+            this.leaveAdMode();
+            this.ctx.hostEl.dispatchEvent(new CustomEvent('hp:adend', { detail: { type: 'outstream', linear: true } }));
+        }
         this.collapse();
         this.emit(state, reason);
     }
@@ -381,8 +422,7 @@ export class OutstreamController {
         this.viewObserver = null;
         this.nearObserver?.disconnect();
         this.nearObserver = null;
-        this.ui.hidden = true;
-        this.label.hidden = true;
+        this.closeBtn.hidden = true;
         this.ctx.hostEl.setAttribute('data-outstream', 'closed');
         this.teardownTimer = setTimeout(() => this.disposeIma(), COLLAPSE_MS);
     }
@@ -390,8 +430,8 @@ export class OutstreamController {
     private clearTimers(): void {
         if (this.closeTimer) clearTimeout(this.closeTimer);
         if (this.teardownTimer) clearTimeout(this.teardownTimer);
-        if (this.labelTimer) clearInterval(this.labelTimer);
-        this.closeTimer = this.teardownTimer = this.labelTimer = null;
+        if (this.progressTimer) clearInterval(this.progressTimer);
+        this.closeTimer = this.teardownTimer = this.progressTimer = null;
     }
 
     private disposeIma(): void {

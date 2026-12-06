@@ -34,6 +34,7 @@ import { FeatureRegistry, featureKey, featureOptions, type Feature } from './con
 import { SourceController } from './controllers/SourceController';
 import { createPlayerStore, type PlayerStore } from './state/playerState';
 import type { GestureControls } from './plugins/gesture';
+import type { AdsController } from './plugins/ads';
 import type { LoopSection } from './plugins/loop-section';
 import type { AudioStage } from './plugins/audio';
 import type { InViewAutoplay } from './plugins/in-view-autoplay';
@@ -509,13 +510,13 @@ export class HopePlayerElement extends ElementBase {
                 interceptTogglePlay: () => this.ads.cancelWait(),
                 onLoadingChange: (loading) => this.chrome.setLoading(loading),
                 onTogglePip: () => this.toggleDocPip(),
-                adTogglePlay: () => this.ads.ima?.toggleAdPlayPause(),
-                adIsPaused: () => this.ads.ima?.isAdPaused() ?? true,
+                adTogglePlay: () => this.adPlayback()?.toggleAdPlayPause(),
+                adIsPaused: () => this.adPlayback()?.isAdPaused() ?? true,
                 adVolume: {
                     isAdActive: () => this.isAdPlaying(),
-                    getVolume: () => this.ads.ima?.getAdVolume() ?? 1,
-                    setVolume: (v) => this.ads.ima?.setAdVolume(v),
-                    toggleMute: () => this.ads.ima?.toggleAdMute(),
+                    getVolume: () => this.adPlayback()?.getAdVolume() ?? 1,
+                    setVolume: (v) => this.adPlayback()?.setAdVolume(v),
+                    toggleMute: () => this.adPlayback()?.toggleAdMute(),
                 },
             },
             this.i18n
@@ -712,6 +713,11 @@ export class HopePlayerElement extends ElementBase {
         this.features.detachBar();
         // Tekrar sayfaya eklenirse seçenekler baştan uygulansın.
         this.lastSynced = null;
+    }
+
+    /** Toolbar'ın reklam düğmelerinin hedefi: IMA reklamı ya da outstream. */
+    private adPlayback(): Pick<AdsController, 'toggleAdPlayPause' | 'isAdPaused' | 'getAdVolume' | 'setAdVolume' | 'toggleAdMute'> | null {
+        return this.ads.ima ?? this.outstream.instance;
     }
 
     /** Reklam/consent-farkında plugin'lerin (gesture/sticky/in-view-autoplay) ortak sorgusu. */
@@ -1220,6 +1226,18 @@ export class HopePlayerElement extends ElementBase {
                         adLayerEl: this.adLayerEl,
                         locale: this.localeCode,
                         labels: () => this.i18n,
+                        setAdMode: (on) => {
+                            // Önce yeni engelleyici, sonra eskisi: arada kontroller bir an açılmasın.
+                            if (on) {
+                                this.blockChrome('ads', 'reduced');
+                                this.unblockChrome('outstream');
+                            } else {
+                                this.blockChrome('outstream');
+                                this.unblockChrome('ads');
+                            }
+                        },
+                        onAdProgress: (info) => this.controlBar.setAdInfo(info),
+                        onAdPlayStateChange: () => this.controlBar.refreshAdPlayState(),
                         log: (entry) => this.log.add({ source: 'ads', ...entry }),
                     },
                     options.outstream!
