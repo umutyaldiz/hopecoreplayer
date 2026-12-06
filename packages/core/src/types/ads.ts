@@ -504,6 +504,12 @@ export interface OutstreamOptions {
     closeAfter?: number | false;
     /** Alan baştan açık dursun (düzen kayması olmaz); reklam gelmezse kapanır. Varsayılan false. */
     reserve?: boolean;
+    /** Alan oranı, ör. '2:1' — video içinde ortalanır. Varsayılan 16:9. */
+    aspectRatio?: string | number;
+    /** Tam genişlik, sabit yükseklik: sayı → px, metin → CSS ('40vh'). Verilirse `aspectRatio`'dan önce gelir. */
+    height?: number | string;
+    /** Videonun çevresindeki boşluğun rengi (CSS). Varsayılan player yüzey rengi. */
+    background?: string;
     /** GAM key-value hedefleme (cust_params). */
     custParams?: CustParams;
     /** VAST yanıtı için bekleme sınırı (ms). Varsayılan 10000. */

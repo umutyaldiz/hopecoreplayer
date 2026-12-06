@@ -33,6 +33,14 @@ const DEFAULT_CLOSE_AFTER = 5;
 const COLLAPSE_MS = 500;
 const PROGRESS_MS = 250;
 
+/** '2:1' / '2 / 1' / 2 → CSS aspect-ratio; geçersizse null. */
+function parseRatio(v: string | number | undefined): string | null {
+    if (typeof v === 'number') return Number.isFinite(v) && v > 0 ? String(v) : null;
+    const m = v?.trim().match(/^(\d+(?:\.\d+)?)\s*(?:[:/]\s*(\d+(?:\.\d+)?))?$/);
+    if (!m || Number(m[1]) <= 0 || (m[2] !== undefined && Number(m[2]) <= 0)) return null;
+    return m[2] !== undefined ? `${m[1]} / ${m[2]}` : m[1]!;
+}
+
 /** İçerik videosu olmadan yalnızca reklam: görünür olunca açılır ve sessiz başlar, bitince kapanır. */
 export class OutstreamController {
     private ima: typeof google.ima | null = null;
@@ -70,6 +78,7 @@ export class OutstreamController {
         this.threshold = Math.min(1, Math.max(0.05, options.threshold ?? 0.5));
         ctx.hostEl.setAttribute('data-outstream', options.reserve ? 'open' : 'closed');
         ctx.videoEl.muted = true;
+        this.applyBox();
 
         // Toolbar'da karşılığı olmayan tek düğme: alanı kapatma.
         this.closeBtn = document.createElement('button');
@@ -159,7 +168,26 @@ export class OutstreamController {
         if (wasAdMode) this.leaveAdMode();
         this.disposeIma();
         this.closeBtn.remove();
+        const s = this.ctx.videoArea.style;
+        s.removeProperty('aspect-ratio');
+        s.removeProperty('height');
+        s.removeProperty('background');
         this.ctx.hostEl.removeAttribute('data-outstream');
+    }
+
+    /** Alanın boyutu: `height` (tam genişlik, sabit yükseklik) ya da `aspectRatio`; video içinde ortalanır. */
+    private applyBox(): void {
+        const s = this.ctx.videoArea.style;
+        const { height, aspectRatio, background } = this.options;
+        const h = typeof height === 'number' ? (height > 0 ? `${height}px` : '') : (height ?? '').trim();
+        if (h) {
+            s.aspectRatio = 'auto';
+            s.height = h;
+        } else {
+            const ratio = parseRatio(aspectRatio);
+            if (ratio) s.aspectRatio = ratio;
+        }
+        if (background) s.background = background;
     }
 
     private emit(state: OutstreamState, reason?: string): void {

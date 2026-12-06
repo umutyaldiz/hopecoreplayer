@@ -14,6 +14,10 @@
 :host([data-outstream]) .hp-root > .video-area {
     min-height: 0;
 }
+/* Video alanda ortalanır; çevredeki boşluk alanın rengini (background seçeneği) gösterir. */
+:host([data-outstream]) :is(.media-layer, [part='video'], [part='ad-layer'], [part='ad-layer'] div, [part='ad-layer'] video) {
+    background: transparent !important;
+}
 @media (prefers-reduced-motion: reduce) {
     :host([data-outstream]) .hp-root {
         transition: none;

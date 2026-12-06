@@ -235,6 +235,35 @@ async function testRemoveOption(browser) {
     }
 }
 
+async function testBox(browser) {
+    console.log('\n[6] Alan boyutu: aspectRatio / height / background; reklam yuvası alanın boyutunda');
+    for (const [os, w, h] of [
+        [{ aspectRatio: '2:1' }, 640, 320],
+        [{ height: 240, aspectRatio: '2:1', background: 'rgb(1, 2, 3)' }, 640, 240],
+        [{ height: '10vh' }, 640, 70],
+    ]) {
+        const { page } = await setup(browser, { outstream: { adTag: 'https://example.com/vast/os', ...os } });
+        try {
+            await scrollIntoView(page);
+            await page.waitForFunction(() => window.__adsLog.some((e) => e.ev === 'requestAds'), null, { timeout: 5000 });
+            const slot = await page.evaluate(() => [window.__lastRequest.linearAdSlotWidth, window.__lastRequest.linearAdSlotHeight]);
+            await loadManager(page);
+            await page.waitForTimeout(600);
+            const r = await page.evaluate(() => {
+                const el = document.getElementById('os');
+                const init = window.__adsLog.find((e) => e.ev === 'adsManager.init');
+                return { h: Math.round(el.getBoundingClientRect().height), init: [init.w, init.h], bg: getComputedStyle(el.shadowRoot.querySelector('.video-area')).backgroundColor };
+            });
+            const label = JSON.stringify(os);
+            ok(r.h === h, `${label}: alan ${h}px (${r.h})`);
+            ok(slot[0] === w && slot[1] === h && r.init[0] === w && r.init[1] === h, `${label}: reklam yuvası ${w}×${h} (istek ${slot}, init ${r.init})`);
+            if (os.background) ok(r.bg === os.background, `${label}: arka plan (${r.bg})`);
+        } finally {
+            await page.close();
+        }
+    }
+}
+
 const browser = await launchBrowser();
 try {
     await testFlow(browser);
@@ -242,6 +271,7 @@ try {
     await testReserveAndClose(browser);
     await testReserveNoFill(browser);
     await testRemoveOption(browser);
+    await testBox(browser);
 } finally {
     await browser.close();
 }
