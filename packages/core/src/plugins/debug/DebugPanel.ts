@@ -1,5 +1,7 @@
 import type { HopeLocaleStrings } from '../../i18n/types';
 import type { ErrorLog, PlayerLogEntry, PlayerLogSource } from '../../debug/ErrorLog';
+import { adoptStyle } from '../../utils/plugin-style';
+import css from './debug.css?inline';
 
 export interface DebugPanelContext {
     containerEl: HTMLElement;
@@ -75,6 +77,7 @@ export class DebugPanel {
     }
 
     show(): void {
+        adoptStyle(this.ctx.containerEl, 'debug', css);
         if (!this.isVisible) this.ctx.containerEl.appendChild(this.el);
         this.ctx.log.onChange = () => this.render();
         this.render();

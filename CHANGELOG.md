@@ -29,6 +29,7 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 - **Balanced subtitle lines** — long subtitle lines are split into lines of similar length (`text-wrap: balance`), so no single word is left alone on the second line; the subtitle box shrinks to the text.
 - **Settings menu above the page** — in browsers with Popover and CSS Anchor Positioning (Chrome / Edge 125+, Safari 26+), the settings menu opens in the browser's top layer, in exactly the same place as before. It is no longer cut off by a page container with `overflow: hidden` (for example the slim audio bar inside a card) or covered by a sticky header with a high `z-index`. It stays open and on top when the player goes fullscreen or is moved on the page. Other browsers keep the previous behaviour.
+- **Smaller first download** — the styles of the audio mode (cover, vinyl, slim bar title), the debug window, the stats panel, the keyboard shortcuts panel and sprite thumbnails now load together with their feature instead of with the player. The first load drops from 79.6 to 77.1 KB (gzip); these features look and work exactly as before.
 - **Settings menu closes with Esc** — focus returns to the settings button; the menu also fades out briefly when it closes.
 
 ### Fixed

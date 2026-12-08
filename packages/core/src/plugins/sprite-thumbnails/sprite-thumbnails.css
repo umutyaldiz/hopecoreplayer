@@ -1,0 +1,33 @@
+/* ── Sprite önizlemesi (sprite-thumbnails plugin'i) — seek bar'ın üstünde,
+   kare + altında zaman. Konum JS'te translateX(px) ile (kenarlarda taşmıyor). */
+.hp-sprite-tooltip {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    pointer-events: none;
+    visibility: hidden;
+    z-index: 20;
+}
+.hp-sprite-tooltip[data-visible] {
+    visibility: visible;
+}
+.hp-sprite-image {
+    border-radius: calc(var(--hp-radius) * 0.75);
+    border: 2px solid color-mix(in srgb, var(--hp-color-on-surface) 85%, transparent);
+    background-repeat: no-repeat;
+    box-shadow: var(--hp-pop-shadow, 0 4px 14px rgba(0, 0, 0, 0.35));
+    background-color: #000;
+}
+.hp-sprite-time {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--hp-tooltip-bg);
+    color: var(--hp-tooltip-text);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
