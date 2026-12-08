@@ -15,13 +15,15 @@ permissions:
 
 jobs:
   e2e:
-    name: e2e (${{ matrix.browser }})
+    name: e2e (${{ matrix.browser }} ${{ matrix.shard }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         browser: [firefox, webkit]
+        # Her tarayıcı 4 makinede (run.mjs süreye göre dengeli dağıtır); her parça sırayla koşar.
+        shard: ['1/4', '2/4', '3/4', '4/4']
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -59,7 +61,7 @@ jobs:
           echo "playground did not start"; cat playground.log; exit 1
 
       - name: Run end-to-end tests
-        run: node apps/playground/test/run.mjs
+        run: node apps/playground/test/run.mjs --shard ${{ matrix.shard }}
         env:
           HOPE_BROWSER: ${{ matrix.browser }}
           HOPE_TEST_PORT: '5183'
@@ -68,5 +70,5 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: playground-log-${{ matrix.browser }}
+          name: playground-log-${{ matrix.browser }}-${{ strategy.job-index }}
           path: playground.log

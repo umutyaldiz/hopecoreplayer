@@ -1,7 +1,7 @@
 // Cross-browser testlerini GitHub Actions'taki Linux ortamıyla aynı koşullarda, yerelde Docker ile çalıştırır:
 // Playwright'in resmi imajı (Ubuntu 24.04, kurulu Playwright sürümüyle aynı), ses aygıtı yok, cross-browser.yml'in adımları.
 //
-//   npm run test:linux                       → Firefox + WebKit, tüm takımlar
+//   npm run test:linux                       → Firefox + WebKit aynı anda, tüm takımlar (HOPE_JOBS=4 işçi / tarayıcı)
 //   npm run test:linux -- webkit             → yalnızca WebKit
 //   npm run test:linux -- firefox audio cast → Firefox'ta yalnızca audio ve cast
 //
@@ -30,6 +30,8 @@ console.log(`İmaj: ${image}`);
 const r = docker(
     [
         'run', '--rm', '--ipc=host', '--init',
+        // Tarayıcı başına işçi sayısı (varsayılan 4).
+        ...(process.env.HOPE_JOBS ? ['-e', `HOPE_JOBS=${process.env.HOPE_JOBS}`] : []),
         '-v', `${root}:/src:ro`,
         '-v', 'hopecoreplayer-linux-work:/work',
         image,

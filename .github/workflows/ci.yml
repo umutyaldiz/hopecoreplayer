@@ -118,7 +118,8 @@ jobs:
           echo "playground did not start"; cat playground.log; exit 1
 
       - name: Run end-to-end tests (shard ${{ matrix.shard }})
-        run: node apps/playground/test/run.mjs --shard ${{ matrix.shard }}
+        # Parça içinde 2 takım aynı anda (4 çekirdek); düşen takım sonunda tek başına bir kez tekrar koşar.
+        run: node apps/playground/test/run.mjs --shard ${{ matrix.shard }} --jobs 2
         env:
           HOPE_TEST_PORT: '5183'
 

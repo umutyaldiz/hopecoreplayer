@@ -56,9 +56,11 @@ npm run test:firefox   # the full suite in Firefox (or test:webkit; first: npx p
 node apps/playground/test/run.mjs --browser webkit audio cast   # chosen suites in one engine
 ```
 
+`npm test` runs several suites at once (`--jobs auto`: half of the CPU cores, at most 8); each suite's output is printed when it finishes. A suite that fails while others run is run once more on its own at the end. If it passes then, the summary marks it with `⚠` and shows what failed the first time, so timing-sensitive checks can be found and fixed. Use `--jobs 1` for the old one-by-one run with live output, `--quiet` for one line per suite, `--no-retry` to turn the retry off. `npm run test:linux` runs Firefox and WebKit at the same time, 4 suites each (`HOPE_JOBS=2 npm run test:linux` for fewer).
+
 To add a test, add a scenario to `apps/playground/src/main.ts` (a `?feature=...` branch) and a function to the matching `apps/playground/test/*.e2e.mjs` file. External services (IMA, Prebid, GPT, Cast SDK) are mocked in the tests — never depend on the real network. A new `*.e2e.mjs` file is picked up by `npm test` and CI automatically. If a check only makes sense in some engines (it needs CDP, or HLS that Playwright's WebKit lacks), guard it with `only(['chromium', 'firefox'], 'reason')` from `_browser.mjs` instead of letting it fail elsewhere.
 
-CI runs Chromium on every push and pull request (4 parallel shards); Firefox and WebKit run nightly, on demand and before every release (`cross-browser.yml`).
+CI runs Chromium on every push and pull request (4 parallel shards, 2 suites at a time in each); Firefox and WebKit (4 shards each) run nightly, on demand and before every release (`cross-browser.yml`).
 
 ## Pull requests
 

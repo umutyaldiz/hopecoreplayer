@@ -127,7 +127,7 @@ See the [install guide](https://umutyaldiz.com/hopecoreplayer/install) for Vue, 
 **How the cross-browser runs work:** the full end-to-end suite (15 suites — playback, ads, Cast, audio, accessibility, React Native bridge…) runs in Firefox and WebKit on GitHub Actions' Ubuntu 24.04 machines, which have no sound card. That is deliberately strict: it has caught real bugs that a desktop with speakers never shows, such as Firefox reporting a missing audio output as a fatal error, and WebKitGTK / WPE (Linux browsers, WPE-based TVs) losing seeks. Anyone can run the same environment locally with Docker — the official Playwright image, the same steps as CI:
 
 ```bash
-npm run test:linux                  # Firefox + WebKit, all suites
+npm run test:linux                  # Firefox + WebKit at the same time, all suites (~11 min)
 npm run test:linux -- webkit cast   # one engine, chosen suites
 ```
 
