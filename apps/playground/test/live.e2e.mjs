@@ -189,7 +189,8 @@ async function testLiveBadge(browser) {
         video.dispatchEvent(new Event('timeupdate'));
     });
     // Noktanın 160ms background-color geçişi bitsin — aksi halde ara (kırmızımsı) renk okunur.
-    await page.waitForTimeout(300);
+    // Geçiş bitene kadar (yükte sabit süre yetmiyor).
+    await page.waitForFunction(() => !document.getElementById('player').shadowRoot.getAnimations().some((a) => a instanceof CSSTransition), null, { timeout: 3000 }).catch(() => {});
     const behind = await read();
     // Gri = renk kanalları birbirine yakın (kırmızının baskın olmadığı) bir değer.
     const channels = await page.evaluate((c) => {

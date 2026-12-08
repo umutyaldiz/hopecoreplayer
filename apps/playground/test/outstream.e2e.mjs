@@ -48,7 +48,21 @@ const log = (page) => page.evaluate(() => window.__adsLog.map((e) => e.ev));
 const states = (page) => page.evaluate(() => window.__os.map((e) => (e.ev === 'hp:outstream' ? e.state : `${e.ev}:${e.type}`)));
 const scrollTo = (page, y) => page.evaluate((y) => window.scrollTo(0, y), y);
 /** Player'ı görünür alanın ortasına getirir. */
-const scrollIntoView = (page) => page.evaluate(() => document.getElementById('os').scrollIntoView({ block: 'center' }));
+// WebKit yükte kaydırma konumunu düzen değişince kaçırabiliyor: ortada görünene kadar yeniden kaydırılır.
+const scrollIntoView = (page) =>
+    page.waitForFunction(
+        () => {
+            const el = document.getElementById('os');
+            const r = el.getBoundingClientRect();
+            if (r.top >= 0 && r.bottom <= innerHeight && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 60) return true;
+            el.scrollIntoView({ block: 'center' });
+            return false;
+        },
+        null,
+        { polling: 100, timeout: 5000 }
+    );
+/** Koşul sağlanana kadar bekler (en çok 3 sn); sağlanmazsa ardından gelen ok() düşer. */
+const until = (page, fn) => page.waitForFunction(fn, null, { timeout: 3000 }).catch(() => {});
 const loadManager = (page) =>
     page.evaluate(() => {
         const loader = window.__mockIma.adsLoaderInstances.at(-1);
@@ -96,8 +110,19 @@ async function testFlow(browser) {
         await page.waitForFunction(() => window.__adsLog.some((e) => e.ev === 'adsManager.start'), null, { timeout: 3000 }).catch(() => {});
         ok((await log(page)).includes('adsManager.start'), 'görünür olunca başladı');
         await page.evaluate(() => (window.__mgr.getRemainingTime = () => 7));
-        await mgrEvent(page, 'started');
-        await page.waitForTimeout(100);
+        // Kapatma düğmesi başlangıçta yok — toolbar beklemesinden önce bakılır (yükte closeAfter dolabiliyor).
+        const closeAtStart = await page.evaluate(() => {
+            window.__mgr.dispatch('started', new window.google.ima.AdEvent('started'));
+            return !document.getElementById('os').shadowRoot.querySelector('.hp-os-close').hidden;
+        });
+        // Toolbar solarak gelir; yavaş WebKit'te sabit süre yetmiyor.
+        await until(page, () => {
+            for (let el = document.getElementById('os').shadowRoot.querySelector('[part="control-bar"]'); el && el.nodeType === 1; el = el.parentNode) {
+                const cs = getComputedStyle(el);
+                if (cs.opacity === '0' || cs.visibility === 'hidden' || cs.display === 'none') return false;
+            }
+            return true;
+        });
         const ui = await page.evaluate(() => {
             const host = document.getElementById('os');
             const r = host.shadowRoot;
@@ -109,7 +134,6 @@ async function testFlow(browser) {
             return {
                 barVisible,
                 info: r.querySelector('[part="ad-countdown"]').textContent,
-                close: !r.querySelector('.hp-os-close').hidden,
                 oldBadges: !!r.querySelector('.hp-os-ui, .hp-os-label, .hp-os-mute'),
                 dataAd: host.hasAttribute('data-ad'),
                 state: host.state.get().ad,
@@ -119,9 +143,9 @@ async function testFlow(browser) {
         ok(/0:07/.test(ui.info), `toolbar'da reklam geri sayımı (${ui.info})`);
         ok(!ui.oldBadges, 'ayrı ses / süre rozeti yok');
         ok(ui.dataAd, 'host data-ad (reklam katmanı stilleri)');
-        ok(!ui.close, 'kapatma düğmesi henüz yok');
+        ok(!closeAtStart, 'kapatma düğmesi henüz yok');
         ok(ui.state?.type === 'outstream', `player.state.ad = outstream (${JSON.stringify(ui.state)})`);
-        await page.waitForTimeout(450);
+        await until(page, () => !document.getElementById('os').shadowRoot.querySelector('.hp-os-close').hidden);
         ok(await page.evaluate(() => !document.getElementById('os').shadowRoot.querySelector('.hp-os-close').hidden), 'closeAfter sonra kapatma düğmesi');
 
         // Toolbar: ses ve oynat / duraklat reklama gider.
@@ -139,14 +163,14 @@ async function testFlow(browser) {
         await page.evaluate(() => (window.__adsLog.length = 0));
 
         await scrollTo(page, 0);
-        await page.waitForTimeout(400);
+        await until(page, () => window.__adsLog.some((e) => e.ev === 'adsManager.pause'));
         ok((await log(page)).includes('adsManager.pause') && (await states(page)).includes('pause'), 'ekrandan çıkınca duraklıyor');
         await scrollIntoView(page);
-        await page.waitForTimeout(400);
+        await until(page, () => window.__adsLog.some((e) => e.ev === 'adsManager.resume'));
         ok((await log(page)).includes('adsManager.resume') && (await states(page)).includes('resume'), 'geri gelince devam ediyor');
 
         await mgrEvent(page, 'allAdsCompleted');
-        await page.waitForTimeout(700);
+        await until(page, () => document.getElementById('os').getBoundingClientRect().height === 0);
         ok((await height(page)) === 0, 'bitince kapandı');
         const after = await page.evaluate(() => {
             const host = document.getElementById('os');
@@ -155,6 +179,8 @@ async function testFlow(browser) {
         ok(!after.dataAd && after.info === 'none', 'bitince toolbar reklam modundan çıktı');
         const s = await states(page);
         ok(s.includes('complete') && s.includes('hp:adstart:outstream') && s.includes('hp:adend:outstream'), `olaylar: ${s.join(',')}`);
+        // Yönetici alan kapandıktan sonra kaldırılır.
+        await until(page, () => window.__adsLog.some((e) => e.ev === 'adsManager.destroy'));
         ok((await log(page)).includes('adsManager.destroy'), 'reklam yöneticisi kaldırıldı');
         ok(errors.length === 0, `sayfa hatası yok ${errors.join(' | ')}`);
     } finally {
@@ -191,8 +217,19 @@ async function testReserveAndClose(browser) {
         await page.waitForFunction(() => window.__adsLog.some((e) => e.ev === 'requestAds'), null, { timeout: 5000 });
         await loadManager(page);
         await page.waitForFunction(() => window.__adsLog.some((e) => e.ev === 'adsManager.start'), null, { timeout: 3000 });
-        await mgrEvent(page, 'started');
-        await page.waitForTimeout(100);
+        // Kapatma düğmesi başlangıçta yok — toolbar beklemesinden önce bakılır (yükte closeAfter dolabiliyor).
+        const closeAtStart = await page.evaluate(() => {
+            window.__mgr.dispatch('started', new window.google.ima.AdEvent('started'));
+            return !document.getElementById('os').shadowRoot.querySelector('.hp-os-close').hidden;
+        });
+        // Toolbar solarak gelir; yavaş WebKit'te sabit süre yetmiyor.
+        await until(page, () => {
+            for (let el = document.getElementById('os').shadowRoot.querySelector('[part="control-bar"]'); el && el.nodeType === 1; el = el.parentNode) {
+                const cs = getComputedStyle(el);
+                if (cs.opacity === '0' || cs.visibility === 'hidden' || cs.display === 'none') return false;
+            }
+            return true;
+        });
         await page.evaluate(() => document.getElementById('os').shadowRoot.querySelector('.hp-os-close').click());
         await page.waitForTimeout(700);
         ok((await states(page)).includes('close'), 'hp:outstream close');
@@ -217,7 +254,7 @@ async function testReserveNoFill(browser) {
         await scrollIntoView(r.page);
         await r.page.waitForFunction(() => window.__adsLog.some((e) => e.ev === 'requestAds'), null, { timeout: 5000 });
         await r.page.evaluate(() => window.__mockIma.adsLoaderInstances.at(-1).dispatch('adError', new window.google.ima.AdErrorEvent('boş')));
-        await r.page.waitForTimeout(700);
+        await until(r.page, () => document.getElementById('os').getBoundingClientRect().height === 0);
         ok((await height(r.page)) === 0, 'reserve alanı no-fill sonrası kapandı');
     } finally {
         await r.page.close();

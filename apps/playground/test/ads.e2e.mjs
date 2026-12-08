@@ -694,8 +694,12 @@ async function testPauseAd(browser) {
         ok(st.open && st.gpt.define === 1 && st.gpt.display === 1 && st.gpt.refresh === 0, `30 sn içinde tekrar pause → yeni istek atılmadan aynı reklam (${JSON.stringify(st.gpt)})`);
 
         await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('.hp-pause-ad-close').click());
-        await page.waitForTimeout(500);
-        st = await pauseAdState(page);
+        // Panel kapanış geçişi bitene kadar (en çok 3 sn).
+        for (let i = 0; i < 30; i++) {
+            await page.waitForTimeout(100);
+            st = await pauseAdState(page);
+            if (!st.open && st.layerRight === 0) break;
+        }
         ok(!st.open && st.paused && st.layerRight === 0, 'kapat (×) → panel kapandı, video duraklatılmış kaldı');
         ok(st.events.join() === 'shown,hidden:resumed,shown,hidden:closed', `olay sırası (${st.events})`);
     } finally {
@@ -1444,10 +1448,13 @@ async function testAudioAdPoster(browser) {
 async function testContinuousPlaybackSignal(browser) {
     console.log('\n[14] Sürekli oynatma bildirimi: tekil videoda false, otomatik ilerleyen playlist\'te true');
     await withPage(browser, 'preroll', async (page) => {
+        await page.waitForFunction(() => window.__lastRequest, null, { timeout: 5000 }).catch(() => {});
         const single = await page.evaluate(() => window.__lastRequest?.continuousPlayback);
         ok(single === false, `tekil video → setContinuousPlayback(false) (${single})`);
         await page.evaluate(() => {
             window.__mockIma.adsLoaderInstances.length = 0;
+            // İlk player'ın isteği okunmasın.
+            window.__lastRequest = null;
             const el = document.createElement('hope-player');
             el.id = 'playlist-player';
             document.body.appendChild(el);

@@ -180,7 +180,8 @@ async function testSeekThumbAndHoverDot(browser) {
     });
     const cursorX = bar.x + bar.w * 0.7;
     await page.mouse.move(cursorX, bar.y + bar.h / 2);
-    await page.waitForTimeout(250);
+    // Geçiş bitene kadar (yükte sabit süre yetmiyor).
+    await page.waitForFunction(() => !document.getElementById('player').shadowRoot.getAnimations().some((a) => a instanceof CSSTransition), null, { timeout: 3000 }).catch(() => {});
     const hover = await read();
     ok(hover.thumbScale === '1', `seek bar hover'ında thumb büyüdü (scale ${hover.thumbScale})`);
     ok(Math.abs(hover.thumbCenterX - hover.playedEndX) < 1.5, `büyüyünce de aynı konumda (fark ${Math.abs(hover.thumbCenterX - hover.playedEndX).toFixed(1)}px)`);

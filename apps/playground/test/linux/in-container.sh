@@ -27,10 +27,24 @@ npm run dev --workspace=apps/playground -- --port 5183 --strictPort >/tmp/playgr
 for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:5183/ && break; sleep 1; done
 curl -sf -o /dev/null http://localhost:5183/ || { echo "playground açılmadı"; cat /tmp/playground.log; exit 1; }
 
+echo "████ ${browsers[*]} aynı anda, her biri ${HOPE_JOBS:-4} işçi (Linux, Ubuntu 24.04, ses aygıtı yok — GitHub Actions ile aynı) ████"
+# Tarayıcılar paralel; canlı yalnızca takım satırları, sonunda her tarayıcının özeti sırayla.
+pids=()
+files=()
+for b in "${browsers[@]}"; do
+    : >"/tmp/$b.out"
+    HOPE_TEST_PORT=5183 node apps/playground/test/run.mjs --browser "$b" --jobs "${HOPE_JOBS:-4}" --quiet "${suites[@]}" >"/tmp/$b.out" 2>&1 &
+    pids+=($!)
+    files+=("/tmp/$b.out")
+done
+# Hepsi bitince tail da durur.
+(for p in "${pids[@]}"; do while kill -0 "$p" 2>/dev/null; do sleep 1; done; done) &
+tail -q -n +1 -F --pid=$! "${files[@]}" 2>/dev/null | grep --line-buffered -E '^[✓✗] (chromium|firefox|webkit) ' || true
 status=0
+for p in "${pids[@]}"; do wait "$p" || status=1; done
 for b in "${browsers[@]}"; do
     echo
-    echo "████ $b (Linux, Ubuntu 24.04, ses aygıtı yok — GitHub Actions ile aynı) ████"
-    HOPE_TEST_PORT=5183 node apps/playground/test/run.mjs --browser "$b" "${suites[@]}" || status=1
+    echo "████ $b ████"
+    grep -vE '^[✓✗] (chromium|firefox|webkit) ' "/tmp/$b.out"
 done
 exit $status
