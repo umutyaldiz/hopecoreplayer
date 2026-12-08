@@ -1,5 +1,7 @@
 import type { HopeLocaleStrings } from '../../i18n/types';
 import type { PlaybackEngineInfo } from '../../hls/SourceManager';
+import { adoptStyle } from '../../utils/plugin-style';
+import css from './stats.css?inline';
 
 /** hls.js instance'ından okunan alanlar — tam tipi içe aktarmamak için. */
 interface HlsStatsSource {
@@ -61,6 +63,7 @@ export class StatsPanel {
     }
 
     show(): void {
+        adoptStyle(this.ctx.containerEl, 'stats', css);
         if (!this.isVisible) this.ctx.containerEl.appendChild(this.el);
         this.render();
         if (!this.timer) this.timer = setInterval(() => this.render(), REFRESH_MS);

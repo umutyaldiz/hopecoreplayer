@@ -8,6 +8,8 @@ import type { SettingsSubmenuDef, SettingsSubmenuItem } from '../../controls/Set
 import { colorBlindFilterUrl } from './colorBlind';
 import { canTapAudio, mediaAudio } from '../../utils/media-audio';
 import { storageGet, storageSet } from '../../utils/storage';
+import { adoptStyle } from '../../utils/plugin-style';
+import shortcutsCss from './shortcuts.css?inline';
 
 export interface AccessibilityPlayerContext {
     hostEl: HTMLElement;
@@ -579,6 +581,7 @@ export class Accessibility {
                 close.focus();
             }
         });
+        adoptStyle(this.ctx.videoAreaEl, 'shortcuts', shortcutsCss);
         this.ctx.videoAreaEl.appendChild(el);
         makeModal(el);
         this.shortcutsEl = el;

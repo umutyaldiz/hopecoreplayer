@@ -1,5 +1,7 @@
 import type { SpriteThumbnailsOptions } from '../../types';
 import { formatTime } from '../../utils/format-time';
+import { adoptStyle } from '../../utils/plugin-style';
+import css from './sprite-thumbnails.css?inline';
 
 export interface SpriteThumbnailsPlayerContext {
     videoEl: HTMLVideoElement;
@@ -80,6 +82,7 @@ export class SpriteThumbnails {
         this.timeEl = document.createElement('div');
         this.timeEl.className = 'hp-sprite-time';
         this.tooltip.append(this.imageEl, this.timeEl);
+        adoptStyle(ctx.seekBar.el, 'sprite-thumbnails', css);
         ctx.seekBar.el.appendChild(this.tooltip);
         // Önizlemenin altında zaman zaten yazıyor — varsayılan hover zamanı ikinci kez göstermesin.
         ctx.seekBar.suppressHoverTime('sprite', true);
