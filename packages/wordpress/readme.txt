@@ -2,9 +2,9 @@
 Contributors: umutyaldiz
 Tags: video player, hls, video ads, vast, audio player
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.20.0
+Stable tag: 1.21.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -128,6 +128,9 @@ Open-source libraries bundled into the player (loaded only when needed):
 
 == Changelog ==
 
+= 1.21.0 =
+* Player 1.21.0: the screen stays on while a video plays, balanced subtitle lines, the settings menu opens above the page (no longer cut off by the theme's containers) and closes with Esc, the sticky mini player slides into the corner and back, smaller first download, settings menu fits narrow phones, sound with the iPhone silent switch on.
+
 = 1.20.0 =
 * Player 1.20.0: moving the player on the page keeps the video playing, controls and features come back when the player is put back on the page, turning off the A-B loop keeps the other progress bar markers, smaller first download.
 
@@ -159,6 +162,9 @@ Open-source libraries bundled into the player (loaded only when needed):
 * First WordPress.org release, with player 1.14.1: block, shortcode, settings page, optional core Video block replacement.
 
 == Upgrade Notice ==
+
+= 1.21.0 =
+Screen stays on while playing, settings menu above the page, sticky slide transition, narrow phone menu fix.
 
 = 1.20.0 =
 Playback continues when the player is moved, controls fixed after re-insert, A-B loop marker fix.
