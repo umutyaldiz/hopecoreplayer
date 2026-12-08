@@ -223,7 +223,9 @@ async function testEditor(browser) {
     await front.goto(link);
     const st = await playerState(front);
     ok(/sample-30s/.test(st.src) && st.options.title === undefined, `kaydedilen yazıda player (${st.src})`);
-    ok(errors.length === 0, `editörde sayfa hatası yok (${errors.join(' | ')})`);
+    // WP 7.2 editörü WebKit'te kendi wp-includes CSS'leri için bu hatayı eklentisiz de veriyor.
+    const ours = errors.filter((m) => !/\/wp-includes\/\S+ due to access control checks/.test(m));
+    ok(ours.length === 0, `editörde sayfa hatası yok (${ours.join(' | ')})`);
     await context.close();
 }
 

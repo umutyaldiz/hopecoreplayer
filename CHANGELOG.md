@@ -14,6 +14,8 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ## [Unreleased]
 
+## [1.21.0] — 2026-12-09
+
 ### Added
 
 - **Outstream — ad slot inside an article without a content video** — `<hope-player outstream="VAST tag">` or `options.outstream`. The ad is requested when the slot comes near the screen, the slot opens and the ad starts muted once half of it is visible, pauses when scrolled away or when the tab is hidden, and closes when the ad ends or is closed. With no ad, the slot never opens. The controls show play / pause, volume and an "Ad · 0:07" countdown, plus a close button. Options:
