@@ -12,8 +12,9 @@ const ok = (cond, msg) => {
 };
 
 /** ?feature=sticky sayfasını açar, oynatır ve player'ı köşeye yapıştırır. */
-async function stuck(context, sticky, { play = true } = {}) {
+async function stuck(context, sticky, { play = true, scroll = 'top', reducedMotion } = {}) {
     const page = await context.newPage();
+    if (reducedMotion) await page.emulateMedia({ reducedMotion });
     await page.setViewportSize({ width: 1200, height: 800 });
     await page.goto(`${BASE}/`);
     await page.waitForFunction(() => document.getElementById('player')?.shadowRoot?.querySelector('video'));
@@ -25,6 +26,10 @@ async function stuck(context, sticky, { play = true } = {}) {
         bottom.style.height = '1200px';
         document.body.appendChild(bottom);
         const el = document.getElementById('player');
+        // Geçişler kaydedilir: ilk karenin özellikleri (ör. scale+transformOrigin+translate).
+        window.__fly = [];
+        const animate = el.animate.bind(el);
+        el.animate = (k, o) => (window.__fly.push(Object.keys(k[0]).filter((x) => x !== 'offset').sort().join('+')), animate(k, o));
         // Sticky ilk verilişte kurulur — seçenekler baştan.
         el.options = { src: '/sample-30s.mp4', muted: true, sticky: { minPlayMs: 0, dismissMode: 'none', ...sticky } };
         el.scrollIntoView({ block: 'center' });
@@ -40,10 +45,18 @@ async function stuck(context, sticky, { play = true } = {}) {
         await page.waitForFunction(() => !document.getElementById('player').shadowRoot.querySelector('video').paused, null, { timeout: 10000 });
         await page.waitForTimeout(400);
     }
-    await page.evaluate(() => window.scrollTo(0, 0));
+    // 'top': player bir anda ekrandan çıkar; 'down': biraz aşağı kayar, player yarı görünürken yapışır.
+    await page.evaluate((s) => (s === 'down' ? window.scrollBy(0, 250) : window.scrollTo(0, 0)), scroll);
     await page.waitForFunction(() => document.getElementById('player').hasAttribute('data-sticky'), null, { timeout: 3000 }).catch(() => {});
-    await page.waitForTimeout(300);
+    await settle(page);
     return page;
+}
+
+/** Köşe geçişi (ve sürükleme sonrası kayma) bitene kadar bekler. */
+async function settle(page) {
+    await page.waitForTimeout(50);
+    await page.waitForFunction(() => !document.getElementById('player').getAnimations().length, null, { timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(250);
 }
 
 const info = (page) =>
@@ -282,6 +295,45 @@ async function testCloseOnEnd(browser) {
     await context.close();
 }
 
+async function testTransition(browser) {
+    console.log('\n[6] Köşeye yapışma / yerine dönme geçişi (animate); animate: false ve hareketi azalt tercihinde yok');
+    const context = await browser.newContext();
+    const fly = (page) => page.evaluate(() => window.__fly.splice(0));
+    const inline = (page) => page.evaluate(() => { const s = document.getElementById('player').style; return s.position + s.zIndex; });
+
+    // Hızlı kaydırma: eski yer ekran dışında → yerinde süzülerek belirir.
+    const page = await stuck(context);
+    const a = await info(page);
+    ok(JSON.stringify(await fly(page)) === '["opacity+translate"]', 'ekran dışından yapışınca süzülerek belirdi');
+    ok(a.corner === 'br' && Math.round(a.right) === 16 && Math.round(a.bottom) === 16, `geçiş köşede bitti (${a.corner} ${a.right}/${a.bottom})`);
+    ok((await inline(page)) === '', 'geçiş sonrası inline stil kalmadı');
+    await scrollBack(page);
+    await settle(page);
+    ok(!(await isSticky(page)), 'geri dönünce yerine oturdu');
+    ok(JSON.stringify(await fly(page)) === '["scale+transformOrigin+translate"]', 'köşeden yerine kayarak döndü');
+    ok((await inline(page)) === '', 'dönüş sonrası inline stil kalmadı');
+    await page.close();
+
+    // Yavaş kaydırma: player kısmen görünürken yapışır → köşeye kayar.
+    const p2 = await stuck(context, {}, { scroll: 'down' });
+    if (await isSticky(p2)) {
+        ok(JSON.stringify(await fly(p2)) === '["scale+transformOrigin+translate"]', 'görünürken yapışınca köşeye kaydı');
+        ok((await info(p2)).corner === 'br', 'köşede durdu');
+    } else console.log('  (yapışmadı — eşik altında; kayma adımı atlandı)');
+    await p2.close();
+
+    const p3 = await stuck(context, { animate: false });
+    ok((await isSticky(p3)) && (await fly(p3)).length === 0, 'animate: false → geçiş yok');
+    await scrollBack(p3);
+    ok(!(await isSticky(p3)) && (await fly(p3)).length === 0, 'animate: false → dönüşte de geçiş yok');
+    await p3.close();
+
+    const p4 = await stuck(context, {}, { reducedMotion: 'reduce' });
+    ok((await isSticky(p4)) && (await fly(p4)).length === 0, 'hareketi azalt → geçiş yok');
+    await p4.close();
+    await context.close();
+}
+
 (async () => {
     const browser = await launchBrowser();
     try {
@@ -290,6 +342,7 @@ async function testCloseOnEnd(browser) {
         await testTouch(browser);
         await testRequirePlaying(browser);
         await testCloseOnEnd(browser);
+        await testTransition(browser);
     } finally {
         await browser.close();
     }

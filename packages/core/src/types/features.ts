@@ -146,6 +146,8 @@ export interface StickyOptions {
     maxWidth?: number;
     /** İzleyicinin seçtiği köşe ve boyut tarayıcıda hatırlanır (gizlilik onayına uyar). Varsayılan true. */
     rememberPosition?: boolean;
+    /** Köşeye yapışırken ve yerine dönerken kayarak geçiş (hareketi azalt tercihinde yok). Varsayılan true. */
+    animate?: boolean;
     /** Sticky dock'un yerleştirileceği üst kapsayıcı — verilmezse player'ın parentElement'i kullanılır. */
     wrapperSelector?: string;
 }

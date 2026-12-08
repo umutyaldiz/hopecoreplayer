@@ -24,6 +24,7 @@ During the initial 1.0.x line, new features were released as patch versions; tha
   - `prebid` — a header bidding auction before the first tag, sent as outstream with the real slot size.
   The `hp:outstream` event reports what happens (`fill`, `nofill`, `start`, `pause`, `resume`, `complete`, `close`, `refill`); `hp:adstart` / `hp:adend` and `player.state.ad` use type `'outstream'`. Outstream is a separate download, loaded only when used.
 - **Screen stays on while playing — `wakeLock`** — while a video or an ad plays, the phone or computer screen no longer dims or locks (Screen Wake Lock). It is released on pause, at the end, when the tab is hidden or when the player is removed, and taken again when the tab comes back. Muted looping videos (page backgrounds) and audio-only sources don't take it. On by default; `wakeLock: false` turns it off.
+- **Sticky: slide transition** — when the player docks to the corner it slides and shrinks from where it was into the corner, and when it returns it slides back into its place in the page; if its old place is already off screen (fast scroll), it fades in at the corner instead of crossing the whole screen. Dragging, resizing and closing work as before, and nothing changes for users who prefer reduced motion. On by default; `sticky: { animate: false }` turns it off.
 
 ### Changed
 
