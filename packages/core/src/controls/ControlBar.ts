@@ -906,11 +906,11 @@ export class ControlBar {
 
     /** Sayfaya (yeniden) bağlanınca: sayfa geneli dinleyiciler. */
     connect(): void {
+        this.settingsMenu.connect();
         if (this.page) return;
         const o = { signal: (this.page = new AbortController()).signal };
         // Dokunmatik ↔ fare değişince (tablete klavye / fare takılması, geliştirici araçlarında cihaz görünümü) mobil düzen yenilensin.
         if (typeof matchMedia === 'function') matchMedia(TOUCH_QUERY).addEventListener('change', () => this.syncMobile(this.compact), o);
-        this.settingsMenu.connect();
     }
 
     /** Sayfadan ayrılınca: DOM ve kendi dinleyicileri kalır (geri eklenince çalışır), sayfaya bağlı olanlar kalkar. */

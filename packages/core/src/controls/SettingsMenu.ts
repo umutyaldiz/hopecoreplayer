@@ -102,6 +102,9 @@ let panels: Panels | null = null;
 let loading: Promise<Panels> | null = null;
 const loadPanels = (): Promise<Panels> => (loading ??= import('../plugins/settings-panels').then((m) => (panels = m)));
 
+/** Popover + Anchor Positioning varsa panel en üst katmanda açılır; yoksa eski (player içi) yerleşim. */
+const topLayer = (): boolean => 'showPopover' in HTMLElement.prototype && !!globalThis.CSS?.supports?.('anchor-name: --a');
+
 export class SettingsMenu {
     readonly el: HTMLDivElement;
     /** @internal */
@@ -137,6 +140,7 @@ export class SettingsMenu {
     /** Menü açılıp kapanınca — HopePlayerElement açıkken kontrolleri otomatik gizlemez. */
     onOpenChange: ((open: boolean) => void) | null = null;
     private readonly panelObserver: MutationObserver;
+    private popoverWatch: ResizeObserver | null = null;
     private readonly abort = new AbortController();
     /** @internal */
     currentPanel: PanelId = 'main';
@@ -175,6 +179,14 @@ export class SettingsMenu {
         // Alt menüye geçince içerik yüksekliği değişir — yerleşimi yeniden hesapla.
         this.panelObserver = new MutationObserver(() => this.fit());
         this.panelObserver.observe(this.panel, { childList: true });
+        if (topLayer()) {
+            this.panel.popover = 'manual';
+            // Ayarlar kutusu DOM'da taşınınca tarayıcı popover'ı sessizce kapatır — açık olmalıysa geri getir.
+            this.popoverWatch = new ResizeObserver(() => {
+                if (this.open && !this.panel.matches(':popover-open')) this.restack();
+            });
+            this.popoverWatch.observe(this.panel);
+        }
 
         // Buton + rozet kendi konumlanmış kutusunda (rozet ona göre köşeye oturur); yanında hızlı erişim butonları,
         // panel ise hepsinin üstünde (sağa hizalı) açılır.
@@ -202,6 +214,17 @@ export class SettingsMenu {
             e.stopPropagation();
             this.toggle();
         });
+        // Esc menüyü kapatır, odak ayarlar butonuna döner.
+        this.el.addEventListener(
+            'keydown',
+            (e) => {
+                if (e.key !== 'Escape' || !this.open) return;
+                e.stopPropagation();
+                this.close();
+                this.button.focus({ preventScroll: true });
+            },
+            { signal: this.abort.signal }
+        );
         // Çizim parçası: fare / odak yaklaşınca ya da boşta önceden yüklenir — açılışta beklenmez.
         for (const ev of ['pointerenter', 'focusin', 'touchstart']) this.el.addEventListener(ev, () => void loadPanels(), { once: true, passive: true, signal: this.abort.signal });
         const idle = (globalThis as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
@@ -255,7 +278,7 @@ export class SettingsMenu {
             this.open = true;
             this.el.setAttribute('data-open', '');
             this.lastPanelKey = null;
-            this.panel.classList.remove('hp:hidden');
+            this.show(true);
             this.onOpenChange?.(true);
         }
         this.currentPanel = `custom:${def.key}`;
@@ -388,7 +411,7 @@ export class SettingsMenu {
         this.el.setAttribute('data-open', '');
         this.lastPanelKey = null;
         this.currentPanel = 'main';
-        this.panel.classList.remove('hp:hidden');
+        this.show(true);
         this.draw((m) => {
             m.renderMain(this);
             m.fit(this);
@@ -415,9 +438,29 @@ export class SettingsMenu {
         this.open = false;
         this.el.removeAttribute('data-open');
         this.quickOwner = null;
-        this.panel.classList.add('hp:hidden');
+        this.show(false);
         this.onOpenChange?.(false);
     }
+
+    /** Paneli gösterir / gizler; popover ise en üst katmana alınır. */
+    private show(on: boolean): void {
+        this.panel.classList.toggle('hp:hidden', !on);
+        if (!this.panel.popover || !this.panel.isConnected) return;
+        try {
+            if (on) this.panel.showPopover();
+            else this.panel.hidePopover();
+        } catch {
+            /* zaten açık / kapalı */
+        }
+    }
+
+    /** Tam ekrana girince ya da player taşınınca panel yeniden en üste alınır. */
+    private readonly restack = (): void => {
+        if (!this.open || !this.panel.popover) return;
+        this.show(false);
+        this.show(true);
+        this.fit();
+    };
 
     /** PiP penceresi gibi ek bir belgede de dışarı tıklayınca kapansın. */
     readonly onDocumentClick = (e: MouseEvent): void => {
@@ -434,9 +477,12 @@ export class SettingsMenu {
     /** Dışarı tıklayınca kapanma (sayfa dinleyicisi; ControlBar bağlanınca kurar). */
     private doc: AbortController | null = null;
     connect(): void {
+        // Taşınan player'da açık menü sayfadan çıkınca gizlenir — yeniden göster.
+        this.restack();
         if (this.doc) return;
         this.doc = new AbortController();
         document.addEventListener('click', this.onDocumentClick, { capture: true, signal: this.doc.signal });
+        document.addEventListener('fullscreenchange', this.restack, { signal: this.doc.signal });
     }
 
     disconnect(): void {
@@ -449,5 +495,6 @@ export class SettingsMenu {
         this.abort.abort();
         this.panelObserver.disconnect();
         this.quickObserver.disconnect();
+        this.popoverWatch?.disconnect();
     }
 }

@@ -28,9 +28,12 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 ### Changed
 
 - **Balanced subtitle lines** — long subtitle lines are split into lines of similar length (`text-wrap: balance`), so no single word is left alone on the second line; the subtitle box shrinks to the text.
+- **Settings menu above the page** — in browsers with Popover and CSS Anchor Positioning (Chrome / Edge 125+, Safari 26+), the settings menu opens in the browser's top layer, in exactly the same place as before. It is no longer cut off by a page container with `overflow: hidden` (for example the slim audio bar inside a card) or covered by a sticky header with a high `z-index`. It stays open and on top when the player goes fullscreen or is moved on the page. Other browsers keep the previous behaviour.
+- **Settings menu closes with Esc** — focus returns to the settings button; the menu also fades out briefly when it closes.
 
 ### Fixed
 
+- **Settings menu went off the screen on narrow phones** — on a 320–360 px wide phone the Playback speed panel was wider than the room left of the settings button and stuck out of the player (42 px off the screen at 320 px). The menu now moves inside the player and is never wider than it.
 - **iPhone silent switch muted the sound with stable volume** — `stableVolume` and the accessibility volume boost / mono route the sound through Web Audio, which iOS silences when the silent switch is on. Safari's `audioSession` is now set to playback when that happens (unless the page set its own type).
 
 ## [1.20.0] — 2026-12-05

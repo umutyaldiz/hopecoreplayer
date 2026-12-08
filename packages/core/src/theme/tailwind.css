@@ -2580,6 +2580,40 @@ button.hp-context-menu-item:focus-visible {
 .hp-settings .hp-chip-panel[data-start][data-drop] {
     transform-origin: top left;
 }
+/* Kapanırken kısa solma. */
+.hp-settings .hp-chip-panel {
+    transition:
+        opacity 120ms ease,
+        scale 120ms ease,
+        display 120ms allow-discrete,
+        overlay 120ms allow-discrete,
+        background-color 160ms ease,
+        border-color 160ms ease;
+}
+.hp-settings .hp-chip-panel.hp\:hidden {
+    opacity: 0;
+    scale: 0.96;
+}
+/* En üst katman (popover + anchor): ayarlar kutusuna bağlı, player içindeki eski yerle aynı. */
+.hp-settings {
+    anchor-name: --hp-settings;
+}
+.hp-settings .hp-chip-panel[popover] {
+    position: fixed;
+    position-anchor: --hp-settings;
+    inset: auto anchor(right) anchor(top) auto;
+    margin: 0 0 8px;
+    padding-inline: 0;
+}
+.hp-settings .hp-chip-panel[popover][data-drop] {
+    top: anchor(bottom);
+    bottom: auto;
+    margin: 8px 0 0;
+}
+.hp-settings .hp-chip-panel[popover][data-start] {
+    left: anchor(left);
+    right: auto;
+}
 @keyframes hp-menu-in {
     from {
         opacity: 0;
@@ -2732,6 +2766,7 @@ button.hp-context-menu-item:focus-visible {
 @media (prefers-reduced-motion: reduce) {
     .hp-pp > span,
     .hp-settings .hp-icon-settings,
+    .hp-settings .hp-chip-panel,
     [part='control-bar'],
     .hp-top-bar,
     [data-ctrl='fullscreen'] .hp-icon,
