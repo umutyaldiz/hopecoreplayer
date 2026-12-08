@@ -187,6 +187,7 @@ export function fit(menu: SettingsMenu): void {
     // Düğme player'ın sol yarısındaysa (sağdan sola dil) panel sola hizalı açılır — dışarı taşmasın.
     panel.toggleAttribute('data-start', b.left + b.width / 2 < a.left + a.width / 2);
     Object.assign(panel.style, { top: '', bottom: '', marginTop: '', marginBottom: '' });
+    fitX(menu, a.left, a.right);
 
     const content = panel.scrollHeight;
     const room = (drop ? a.bottom - b.bottom : b.top - a.top) - MENU_GAP_PX - MENU_EDGE_PX;
@@ -196,14 +197,35 @@ export function fit(menu: SettingsMenu): void {
     }
     // Butonun yanında yer yok (küçük player) — menü player'ın kenarından başlayıp tüm yüksekliği kullanır.
     panel.style.maxHeight = `${Math.min(MENU_MAX_HEIGHT_PX, a.height - 2 * MENU_EDGE_PX)}px`;
-    if (drop) Object.assign(panel.style, { top: `${a.top + MENU_EDGE_PX - anchor.top}px`, marginTop: '0' });
-    else Object.assign(panel.style, { bottom: `${anchor.bottom - (a.bottom - MENU_EDGE_PX)}px`, marginBottom: '0' });
+    if (drop) Object.assign(panel.style, { top: offset(panel, 'top', a.top + MENU_EDGE_PX - anchor.top), marginTop: '0' });
+    else Object.assign(panel.style, { bottom: offset(panel, 'bottom', anchor.bottom - (a.bottom - MENU_EDGE_PX)), marginBottom: '0' });
+}
+
+/** Ayarlar kutusuna göre kenar uzaklığı; en üst katmanda (popover) anchor() ile aynı yer. */
+const offset = (panel: HTMLElement, side: 'top' | 'bottom' | 'left' | 'right', px: number): string =>
+    panel.popover ? `calc(anchor(${side}) + ${px}px)` : `${px}px`;
+
+/** Yatay: panel sınırlara (player ya da ekran) sığmazsa içeri kayar; genişliği de sınırlı. */
+function fitX(menu: SettingsMenu, min: number, max: number): void {
+    const { panel } = menu;
+    const anchor = menu.el.getBoundingClientRect();
+    Object.assign(panel.style, { left: '', right: '', maxWidth: `min(18rem, ${max - min - 2 * MENU_EDGE_PX}px)` });
+    // offsetWidth: açılış animasyonundaki scale'den etkilenmez.
+    const w = panel.offsetWidth;
+    if (panel.hasAttribute('data-start')) {
+        const over = anchor.left + w - (max - MENU_EDGE_PX);
+        if (over > 0) panel.style.left = offset(panel, 'left', -over);
+    } else {
+        const over = min + MENU_EDGE_PX - (anchor.right - w);
+        if (over > 0) panel.style.right = offset(panel, 'right', -over);
+    }
 }
 
 function fitToViewport(menu: SettingsMenu): void {
     const { panel } = menu;
     const b = menu.button.getBoundingClientRect();
     Object.assign(panel.style, { top: '', bottom: '', marginTop: '', marginBottom: '' });
+    fitX(menu, 0, document.documentElement.clientWidth);
     const content = panel.scrollHeight;
     const up = b.top - MENU_GAP_PX - MENU_EDGE_PX;
     const down = window.innerHeight - b.bottom - MENU_GAP_PX - MENU_EDGE_PX;
