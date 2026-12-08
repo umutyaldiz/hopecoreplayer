@@ -494,6 +494,34 @@ export interface PauseAdOptions {
     showResumeButton?: boolean;
 }
 
+/** Outstream: içerik videosu olmadan, metin içinde yalnızca reklam oynatan alan. */
+export interface OutstreamOptions {
+    /** VAST tag adresi ya da sıralı yedek zinciri (ilki dolmazsa sonraki). */
+    adTag: string | string[];
+    /** Reklam bu görünürlük oranında başlar, altına inince duraklar. Varsayılan 0.5. */
+    threshold?: number;
+    /** Kapatma düğmesi kaç saniye sonra görünsün; false → hiç. Varsayılan 5. */
+    closeAfter?: number | false;
+    /** Alan baştan açık dursun (düzen kayması olmaz); reklam gelmezse kapanır. Varsayılan false. */
+    reserve?: boolean;
+    /** Alan oranı, ör. '2:1' — video içinde ortalanır. Varsayılan 16:9. */
+    aspectRatio?: string | number;
+    /** Tam genişlik, sabit yükseklik: sayı → px, metin → CSS ('40vh'). Verilirse `aspectRatio`'dan önce gelir. */
+    height?: number | string;
+    /** Videonun çevresindeki boşluğun rengi (CSS). Varsayılan player yüzey rengi. */
+    background?: string;
+    /** GAM key-value hedefleme (cust_params). */
+    custParams?: CustParams;
+    /** VAST yanıtı için bekleme sınırı (ms). Varsayılan 10000. */
+    vastLoadTimeoutMs?: number;
+    /** Reklam oynarken alan ekrandan çıkınca köşeye yapışır (duraklamak yerine); alan geri gelince yerine döner. */
+    sticky?: boolean | { corner?: 'br' | 'bl' | 'tr' | 'tl'; width?: number };
+    /** Reklam bitince bir süre sonra yeni reklam istenir. `max` toplam reklam (varsayılan 3), `afterSec` bekleme (varsayılan 30). */
+    refill?: boolean | { max?: number; afterSec?: number };
+    /** Header bidding: ilk tag'den önce Prebid auction (outstream sinyalleriyle). `enabled: false` kapatır. */
+    prebid?: Omit<PrebidOptions, 'midroll'>;
+}
+
 export interface DaiOptions {
     /** GAM DAI canlı yayın asset key'i. */
     assetKey: string;

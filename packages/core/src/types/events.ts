@@ -25,8 +25,8 @@ export type HopePlayerEventMap = {
     'hp:dubbing': CustomEvent<{ index: number; label?: string; srclang?: string }>;
     'hp:ratechange': CustomEvent<{ rate: number }>;
     /** `linear: false` → overlay (non-linear) reklam: içerik durmaz, reklam içeriğin üstünde gösterilir. */
-    'hp:adstart': CustomEvent<{ type: 'preroll' | 'midroll' | 'postroll'; linear?: boolean; /** Eklenti reklamıysa eklenti adı. */ plugin?: string }>;
-    'hp:adend': CustomEvent<{ type: 'preroll' | 'midroll' | 'postroll'; linear?: boolean; /** Eklenti reklamıysa eklenti adı. */ plugin?: string }>;
+    'hp:adstart': CustomEvent<{ type: 'preroll' | 'midroll' | 'postroll' | 'outstream'; linear?: boolean; /** Eklenti reklamıysa eklenti adı. */ plugin?: string }>;
+    'hp:adend': CustomEvent<{ type: 'preroll' | 'midroll' | 'postroll' | 'outstream'; linear?: boolean; /** Eklenti reklamıysa eklenti adı. */ plugin?: string }>;
     /**
      * Reklam gösterilemedi. `code`: IMA hata kodu (ör. 1009 boş VAST, 301 zaman aşımı), `vastCode`: VAST hata numarası,
      * `errorType`: 'adLoadError' | 'adPlayError', `breakType`: hangi ara. Zaman aşımında `message` = 'preroll-timeout'.
@@ -97,6 +97,11 @@ export type HopePlayerEventMap = {
     }>;
     /** Transkript paneli açıldı / kapandı ya da bir satıra tıklanıp o ana gidildi (`seek`, `time`). */
     'hp:transcript': CustomEvent<{ state: 'open' | 'close' | 'seek'; time?: number }>;
+    /**
+     * Outstream alanı: `fill` (reklam geldi), `nofill` (gelmedi / onay yok; `reason`), `start`, `pause` / `resume`
+     * (görünürlük), `complete` (bitti) ya da `close` (kullanıcı kapattı). Son ikisinde alan kapanır.
+     */
+    'hp:outstream': CustomEvent<{ state: 'fill' | 'nofill' | 'start' | 'pause' | 'resume' | 'complete' | 'close' | 'refill'; reason?: string }>;
     'hp:pausead': CustomEvent<{ state: 'shown' | 'hidden' | 'empty'; size?: [number, number]; reason?: 'closed' | 'resumed' }>;
     /**
      * `skipSegments` butonu: `shown` (bölüm başladı, buton göründü) ve `skip` (`reason`: click | auto). `skip` iptal

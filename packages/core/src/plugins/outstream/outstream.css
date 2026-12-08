@@ -1,0 +1,68 @@
+/* Outstream: alan kapalıyken yükseklik 0, reklam gelince açılır. */
+:host([data-outstream]) {
+    display: block;
+}
+:host([data-outstream]) .hp-root {
+    display: grid;
+    grid-template-rows: 0fr;
+    overflow: hidden;
+    transition: grid-template-rows 450ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:host([data-outstream='open']) .hp-root {
+    grid-template-rows: 1fr;
+}
+:host([data-outstream]) .hp-root > .video-area {
+    min-height: 0;
+    /* Sabit yükseklikte grid 0fr yetmez: max-height ile kapanır. */
+    max-height: var(--hp-os-h, none);
+    transition: max-height 450ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:host([data-outstream='closed']) .hp-root > .video-area {
+    max-height: var(--hp-os-h0, none);
+}
+/* Video alanda ortalanır; çevredeki boşluk alanın rengini (background seçeneği) gösterir. */
+:host([data-outstream]) :is(.media-layer, [part='video'], [part='ad-layer'], [part='ad-layer'] div, [part='ad-layer'] video) {
+    background: transparent !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    :host([data-outstream]) .hp-root,
+    :host([data-outstream]) .hp-root > .video-area {
+        transition: none;
+    }
+}
+
+/* Toolbar'da karşılığı olmayan tek düğme: alanı kapat. */
+.hp-os-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 30;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--hp-chip-border);
+    background: rgba(0, 0, 0, 0.55);
+    color: var(--hp-chip-text);
+    font-size: 16px;
+    cursor: pointer;
+    backdrop-filter: blur(var(--hp-chip-blur));
+    -webkit-backdrop-filter: blur(var(--hp-chip-blur));
+}
+.hp-os-close[hidden] {
+    display: none;
+}
+.hp-os-close:hover {
+    background: rgba(0, 0, 0, 0.75);
+    border-color: var(--hp-chip-border-hover);
+}
+.hp-os-close:focus-visible {
+    outline: 2px solid var(--hp-color-accent, #fff);
+    outline-offset: 2px;
+}
+/* Köşeye yapışma: genişlik `sticky.width` ile değişir. */
+:host([data-outstream][data-sticky]) {
+    width: var(--hp-os-sticky-w, min(360px, 92vw)) !important;
+}

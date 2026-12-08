@@ -34,6 +34,7 @@ import { FeatureRegistry, featureKey, featureOptions, type Feature } from './con
 import { SourceController } from './controllers/SourceController';
 import { createPlayerStore, type PlayerStore } from './state/playerState';
 import type { GestureControls } from './plugins/gesture';
+import type { AdsController } from './plugins/ads';
 import type { LoopSection } from './plugins/loop-section';
 import type { AudioStage } from './plugins/audio';
 import type { InViewAutoplay } from './plugins/in-view-autoplay';
@@ -125,7 +126,7 @@ const ElementBase = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement
 /** <hope-player> — çekirdek oynatma ve kontroller; plugin'ler ilgili option verilince dinamik import edilir. */
 export class HopePlayerElement extends ElementBase {
     static get observedAttributes(): string[] {
-        return ['src', 'poster', 'autoplay', 'muted', 'loop', 'theme', 'locale'];
+        return ['src', 'poster', 'autoplay', 'muted', 'loop', 'theme', 'locale', 'outstream'];
     }
 
     private readonly root: ShadowRoot;
@@ -191,6 +192,7 @@ export class HopePlayerElement extends ElementBase {
     /** options.audio — kapak + plak sahnesi, kontroller hep görünür, tam ekran yok. */
     private audioMode = false;
     private readonly gesture = this.features.slot<GestureControls>();
+    private readonly outstream = this.features.slot<import('./plugins/outstream').OutstreamController>();
     private readonly loopSection = this.features.slot<LoopSection>();
     private readonly inViewAutoplay = this.features.slot<InViewAutoplay>();
     private readonly sticky = this.features.slot<Feature>();
@@ -508,13 +510,13 @@ export class HopePlayerElement extends ElementBase {
                 interceptTogglePlay: () => this.ads.cancelWait(),
                 onLoadingChange: (loading) => this.chrome.setLoading(loading),
                 onTogglePip: () => this.toggleDocPip(),
-                adTogglePlay: () => this.ads.ima?.toggleAdPlayPause(),
-                adIsPaused: () => this.ads.ima?.isAdPaused() ?? true,
+                adTogglePlay: () => this.adPlayback()?.toggleAdPlayPause(),
+                adIsPaused: () => this.adPlayback()?.isAdPaused() ?? true,
                 adVolume: {
                     isAdActive: () => this.isAdPlaying(),
-                    getVolume: () => this.ads.ima?.getAdVolume() ?? 1,
-                    setVolume: (v) => this.ads.ima?.setAdVolume(v),
-                    toggleMute: () => this.ads.ima?.toggleAdMute(),
+                    getVolume: () => this.adPlayback()?.getAdVolume() ?? 1,
+                    setVolume: (v) => this.adPlayback()?.setAdVolume(v),
+                    toggleMute: () => this.adPlayback()?.toggleAdMute(),
                 },
             },
             this.i18n
@@ -711,6 +713,11 @@ export class HopePlayerElement extends ElementBase {
         this.features.detachBar();
         // Tekrar sayfaya eklenirse seçenekler baştan uygulansın.
         this.lastSynced = null;
+    }
+
+    /** Toolbar'ın reklam düğmelerinin hedefi: IMA reklamı ya da outstream. */
+    private adPlayback(): Pick<AdsController, 'toggleAdPlayPause' | 'isAdPaused' | 'getAdVolume' | 'setAdVolume' | 'toggleAdMute'> | null {
+        return this.ads.ima ?? this.outstream.instance;
     }
 
     /** Reklam/consent-farkında plugin'lerin (gesture/sticky/in-view-autoplay) ortak sorgusu. */
@@ -1056,6 +1063,7 @@ export class HopePlayerElement extends ElementBase {
             loop: this.hasAttribute('loop'),
             theme: this.getAttribute('theme') ?? undefined,
             locale: this.getAttribute('locale') ?? undefined,
+            outstream: this.getAttribute('outstream') ? { adTag: this.getAttribute('outstream')! } : undefined,
         };
         const attrs = JSON.stringify(attrOptions);
         if (this.bootResolved) {
@@ -1205,6 +1213,42 @@ export class HopePlayerElement extends ElementBase {
 
     /** applyOptions'ın asenkron kısmı — yalnızca queuePluginApply üzerinden, sırayla çalışır. */
     private async applyPluginsAndPlayback(options: HopePlayerOptions): Promise<void> {
+        // Outstream: içerik yok, yalnızca reklam — oynatma akışının geri kalanı atlanır.
+        await this.outstream.keyed(
+            featureKey(options.outstream),
+            () => import('./plugins/outstream'),
+            (m) =>
+                m.installOutstream(
+                    {
+                        hostEl: this,
+                        videoArea: this.videoArea,
+                        videoEl: this.videoEl,
+                        adLayerEl: this.adLayerEl,
+                        locale: this.localeCode,
+                        labels: () => this.i18n,
+                        setAdMode: (on) => {
+                            // Önce yeni engelleyici, sonra eskisi: arada kontroller bir an açılmasın.
+                            if (on) {
+                                this.blockChrome('ads', 'reduced');
+                                this.unblockChrome('outstream');
+                            } else {
+                                this.blockChrome('outstream');
+                                this.unblockChrome('ads');
+                            }
+                        },
+                        onAdProgress: (info) => this.controlBar.setAdInfo(info),
+                        onAdPlayStateChange: () => this.controlBar.refreshAdPlayState(),
+                        log: (entry) => this.log.add({ source: 'ads', ...entry }),
+                    },
+                    options.outstream!
+                )
+        );
+        if (options.outstream) {
+            this.blockChrome('outstream');
+            this.unblockChrome('boot');
+            return;
+        }
+        this.unblockChrome('outstream');
         this.ads.prepare(options);
 
         await this.applyAudioMode(options);
