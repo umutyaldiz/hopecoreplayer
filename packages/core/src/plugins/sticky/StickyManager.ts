@@ -3,6 +3,7 @@ import { isScrubbing } from '../../utils/scrub';
 import type { HopeLocaleStrings } from '../../i18n/types';
 import { storageGet, storageSet } from '../../utils/storage';
 import { enableDock, savedDock } from './dock';
+import { flyFrom } from './fly';
 
 export interface StickyPlayerContext {
     key: string;
@@ -101,6 +102,7 @@ class StickyManagerImpl {
             minWidth: options.minWidth ?? 200,
             maxWidth: options.maxWidth ?? 640,
             rememberPosition: options.rememberPosition ?? true,
+            animate: options.animate ?? true,
         };
 
         if (!resolved.enabled) return () => {};
@@ -397,6 +399,7 @@ class StickyManagerImpl {
     private stick(item: StickyItem): void {
         const wrapper = item.ctx.wrapperEl;
         const corner = this.dockCorner ?? item.options.corner;
+        const fly = this.flyStart(item);
 
         if (!item.state.placeholderEl) {
             const ph = document.createElement('div');
@@ -447,9 +450,18 @@ class StickyManagerImpl {
             );
         }
 
+        fly?.();
         item.state.sticky = true;
         this.activeKey = item.ctx.key;
         item.ctx.hostEl.dispatchEvent(new CustomEvent('hp:sticky', { detail: { sticky: true, corner } }));
+    }
+
+    /** Geçiş açıksa ve köşeye giden player'ın kendisiyse: eski yeri ölçer, değişiklikten sonra çağrılacak fonksiyonu döner. */
+    private flyStart(item: StickyItem): (() => void) | null {
+        const el = item.ctx.wrapperEl;
+        if (!item.options.animate || el !== item.ctx.hostEl) return null;
+        const from = el.getBoundingClientRect();
+        return () => flyFrom(el, from);
     }
 
     private unstick(key: string, _reason: string): void {
@@ -457,6 +469,7 @@ class StickyManagerImpl {
         if (!item) return;
 
         const wrapper = item.ctx.wrapperEl;
+        const fly = this.flyStart(item);
         wrapper.removeAttribute('data-sticky');
         wrapper.removeAttribute('data-sticky-corner');
 
@@ -466,6 +479,7 @@ class StickyManagerImpl {
         item.state.dockOff = null;
         item.state.placeholderEl?.remove();
         item.state.placeholderEl = null;
+        fly?.();
 
         item.state.sticky = false;
         if (this.activeKey === key) this.activeKey = null;
