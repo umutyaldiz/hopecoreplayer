@@ -14,6 +14,25 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ## [Unreleased]
 
+### Added
+
+- **Outstream — ad slot inside an article without a content video** — `<hope-player outstream="VAST tag">` or `options.outstream`. The ad is requested when the slot comes near the screen, the slot opens and the ad starts muted once half of it is visible, pauses when scrolled away or when the tab is hidden, and closes when the ad ends or is closed. With no ad, the slot never opens. The controls show play / pause, volume and an "Ad · 0:07" countdown, plus a close button. Options:
+  - `adTag` (a list of tags tried in order), `threshold`, `closeAfter`, `custParams`, `vastLoadTimeoutMs`;
+  - size: `aspectRatio` (e.g. `'2:1'`) or a full-width fixed `height` (number → px, or any CSS value), with the ad centered and `background` coloring the gap; `reserve` keeps the space before the ad opens;
+  - `sticky` — when the slot is scrolled away during the ad, the ad moves to a corner instead of pausing (the page layout doesn't jump);
+  - `refill: { max, afterSec }` — a new ad after the previous one ends; it stops when the user closes the slot;
+  - `prebid` — a header bidding auction before the first tag, sent as outstream with the real slot size.
+  The `hp:outstream` event reports what happens (`fill`, `nofill`, `start`, `pause`, `resume`, `complete`, `close`, `refill`); `hp:adstart` / `hp:adend` and `player.state.ad` use type `'outstream'`. Outstream is a separate download, loaded only when used.
+- **Screen stays on while playing — `wakeLock`** — while a video or an ad plays, the phone or computer screen no longer dims or locks (Screen Wake Lock). It is released on pause, at the end, when the tab is hidden or when the player is removed, and taken again when the tab comes back. Muted looping videos (page backgrounds) and audio-only sources don't take it. On by default; `wakeLock: false` turns it off.
+
+### Changed
+
+- **Balanced subtitle lines** — long subtitle lines are split into lines of similar length (`text-wrap: balance`), so no single word is left alone on the second line; the subtitle box shrinks to the text.
+
+### Fixed
+
+- **iPhone silent switch muted the sound with stable volume** — `stableVolume` and the accessibility volume boost / mono route the sound through Web Audio, which iOS silences when the silent switch is on. Safari's `audioSession` is now set to playback when that happens (unless the page set its own type).
+
 ## [1.20.0] — 2026-12-05
 
 ### Added

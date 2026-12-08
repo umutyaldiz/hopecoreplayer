@@ -1,4 +1,5 @@
 import tailwindCss from './theme/tailwind.css?inline';
+import { keepScreenAwake } from './utils/wake-lock';
 import type { HopeSourceOption, HopePlayerOptions, HopeQoeMetrics, WatchPartyMessage, CourseProgress, PrivacyConsent, HopeQualityInfo, HopeSubtitleInfo } from './types';
 import type Hls from 'hls.js';
 import { SourceManager, type PlaybackEngineInfo, type StreamAudioTrack } from './hls/SourceManager';
@@ -630,6 +631,7 @@ export class HopePlayerElement extends ElementBase {
 
         // "Ekrana dokun → oynat/duraklat": doğrudan videoEl'e bağlı, kontrol çubuğu tıklamaları tetiklemez.
         this.tap.attach(signal);
+        keepScreenAwake(this, this.videoEl, signal, () => this.options.wakeLock !== false);
         // iOS Safari :active basma geri bildirimini yalnızca touchstart dinleyicisi varsa uygular.
         this.videoArea.addEventListener('touchstart', noop, { passive: true });
 
