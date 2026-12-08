@@ -60,7 +60,7 @@ node apps/playground/test/run.mjs --browser webkit audio cast   # chosen suites 
 
 To add a test, add a scenario to `apps/playground/src/main.ts` (a `?feature=...` branch) and a function to the matching `apps/playground/test/*.e2e.mjs` file. External services (IMA, Prebid, GPT, Cast SDK) are mocked in the tests — never depend on the real network. A new `*.e2e.mjs` file is picked up by `npm test` and CI automatically. If a check only makes sense in some engines (it needs CDP, or HLS that Playwright's WebKit lacks), guard it with `only(['chromium', 'firefox'], 'reason')` from `_browser.mjs` instead of letting it fail elsewhere.
 
-CI runs Chromium on every push and pull request (4 parallel shards); Firefox and WebKit run nightly, on demand and before every release (`cross-browser.yml`).
+CI runs Chromium on every push and pull request (4 parallel shards, 2 suites at a time in each); Firefox and WebKit (4 shards each) run nightly, on demand and before every release (`cross-browser.yml`).
 
 ## Pull requests
 
