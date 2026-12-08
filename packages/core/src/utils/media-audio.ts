@@ -53,6 +53,9 @@ export function mediaAudio(el: HTMLMediaElement): MediaAudioGraph | null {
     if (existing) return existing;
     if (!canTapAudio(el)) return null;
     try {
+        // iOS: sessiz anahtarı Web Audio'yu susturmasın (sayfa kendisi seçtiyse dokunma).
+        const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+        if (session?.type === 'auto') session.type = 'playback';
         const ctx = new AudioContext();
         const source = ctx.createMediaElementSource(el);
         const out = ctx.createGain();

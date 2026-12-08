@@ -113,6 +113,8 @@ export interface HopePlayerOptions {
      * Başka alan adından CORS izni olmadan gelen kaynakta kullanılamaz.
      */
     stableVolume?: boolean | StableVolumeOptions;
+    /** Video ya da reklam oynarken ekran kararmasın (Screen Wake Lock); sessiz döngü videolarında kilit alınmaz. Varsayılan true. */
+    wakeLock?: boolean;
     /** Anlık görüntü: o anki kareyi videonun kendi çözünürlüğünde indirir (kontrol çubuğunda buton). DRM'li videoda çalışmaz. */
     snapshot?: boolean | SnapshotOptions;
     /** Dokunma kilidi: ayarlar menüsünden ekran kilitlenir, dokunuşlar yok sayılır; basılı tutunca açılır. Varsayılan kapalı. */

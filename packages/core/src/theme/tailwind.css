@@ -1619,6 +1619,8 @@ button.hp-context-menu-item:focus-visible {
     line-height: 1.4;
     text-align: center;
     white-space: pre-line;
+    /* Satırlar dengeli bölünür, alt satırda tek kelime kalmaz. */
+    text-wrap: balance;
     cursor: grab;
     pointer-events: auto;
     touch-action: none;

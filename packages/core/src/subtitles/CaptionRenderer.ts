@@ -129,7 +129,10 @@ export class CaptionRenderer {
 
         this.bubbleEl.addEventListener('pointerdown', this.onPointerDown);
 
-        this.resizeObserver = new ResizeObserver(() => this.recomputePosition());
+        this.resizeObserver = new ResizeObserver(() => {
+            this.fitBubble();
+            this.recomputePosition();
+        });
         this.resizeObserver.observe(this.videoArea);
 
         this.recomputePosition();
@@ -260,6 +263,7 @@ export class CaptionRenderer {
             const built = this.adv.buildCues(Array.from(cues) as VTTCue[], this.layerEl, this.bubbleEl);
             this.boxes = built.boxes;
             this.bubbleEl.classList.toggle('hp-caption-visible', built.inBubble > 0);
+            this.fitBubble();
             this.layoutBoxes();
             this.setTimed(built.timed);
             return;
@@ -272,8 +276,24 @@ export class CaptionRenderer {
             else this.bubbleEl.appendChild(document.createTextNode(cue.text ?? ''));
         }
         this.bubbleEl.classList.add('hp-caption-visible');
+        this.fitBubble();
         this.setTimed(false);
     };
+
+    /** text-wrap: balance satırları kısaltır ama kutu geniş kalır: kutu en uzun satıra daralır. */
+    private fitBubble(): void {
+        const b = this.bubbleEl;
+        b.style.width = '';
+        if (!b.classList.contains('hp-caption-visible')) return;
+        const range = document.createRange();
+        range.selectNodeContents(b);
+        let line = 0;
+        for (const r of range.getClientRects()) line = Math.max(line, r.width);
+        const cs = getComputedStyle(b);
+        const inner = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        const gap = inner - Math.ceil(line) - 1;
+        if (line > 0 && gap > 0) b.style.width = `${b.offsetWidth - gap}px`;
+    }
 
     /** Karaoke zaman damgaları: oynarken geçen / gelen parçalar işaretlenir. */
     private setTimed(on: boolean): void {
