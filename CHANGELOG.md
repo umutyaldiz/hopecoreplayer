@@ -14,6 +14,8 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ## [Unreleased]
 
+## [1.22.0] — 2026-12-09
+
 ### Changed
 
 - **Faster local test runs** — `npm test` runs several suites at once (`--jobs auto`), and `npm run test:linux` runs Firefox and WebKit at the same time: Chromium 20 → about 2.5 min, Firefox + WebKit about 45 → 11 min. A suite that fails while others run is run once more on its own; if it passes then, the summary marks it with ⚠ and shows the first failure. Timing-sensitive checks in the outstream, live, theme and ads tests now wait for the condition instead of a fixed time. On GitHub, the Chromium shards run 2 suites at a time, and Firefox / WebKit are split into 4 shards each (8 machines instead of 2; about 21 → 7 min).
