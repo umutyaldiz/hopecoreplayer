@@ -81,7 +81,7 @@ const weight = (name) => WEIGHTS[name] ?? DEFAULT_WEIGHT;
 /** Yük altında zamanlaması kayan takımlar (tarayıcıya göre): havuz bittikten sonra tek başına koşar. */
 const SERIAL_BY_BROWSER = { webkit: ['ads', 'sticky-dock'] };
 // Takılan bir takım CI işini sessizce kilitlemesin: süre dolunca öldürülür ve başarısız sayılır (HOPE_SUITE_TIMEOUT_MIN ile değişir).
-const SUITE_TIMEOUT_MS = (Number(process.env.HOPE_SUITE_TIMEOUT_MIN) || 10) * 60_000;
+const SUITE_TIMEOUT_MS = (Number(process.env.HOPE_SUITE_TIMEOUT_MIN) || 4) * 60_000;
 
 function shard(index, count) {
     const loads = Array.from({ length: count }, () => ({ total: 0, names: [] }));

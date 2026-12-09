@@ -271,9 +271,25 @@ export class SourceController {
         const resumeTime = v.currentTime;
         const wasPlaying = !v.paused;
         await ctx.sources.load(source.src, source.type);
-        v.currentTime = resumeTime;
-        if (wasPlaying) v.play().catch(() => {});
         ctx.host.dispatchEvent(new CustomEvent('hp:qualitychange', { detail: { label: source.label, auto: false, height: sourceHeight(source) ?? null, bitrate: null } }));
+        const play = (): void => void (wasPlaying && v.play().catch(() => {}));
+        if (resumeTime <= 0.5) return play();
+        // WebKit meta veriden önceki sarmayı başa alabiliyor: yalnız sıfıra düştüyse yeniden sarılır (kullanıcının sarmasına dokunulmaz).
+        let tries = 0;
+        const settle = (): void => {
+            clearTimeout(timer);
+            v.removeEventListener('seeked', keep);
+            play();
+        };
+        const keep = (): void => {
+            if (v.currentTime < 0.5 && tries++ < 2) v.currentTime = resumeTime;
+            else settle();
+        };
+        // seeked hiç gelmezse oynatma askıda kalmasın.
+        const timer = setTimeout(settle, 3000);
+        v.addEventListener('seeked', keep);
+        if (v.readyState >= 1) v.currentTime = resumeTime;
+        else v.addEventListener('loadedmetadata', () => (v.currentTime = resumeTime), { once: true });
     }
 
     private renderQualities(): void {

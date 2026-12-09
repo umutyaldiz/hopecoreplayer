@@ -179,18 +179,22 @@ async function testVolumePanel(browser) {
     // debounce var; fare butondan panele doğru YAVAŞÇA (çoklu ara adımla)
     // hareket ederken panel HİÇ kapanmamalı.
     await page.mouse.move(btnBox.x + btnBox.width / 2, btnBox.y + btnBox.height / 2);
-    await page.waitForTimeout(200);
+    // Panel solarak açılır: ölçüm tam açıkken başlar (yükte 200 ms yetmiyor).
+    await page.waitForFunction(() => getComputedStyle(document.getElementById('player').shadowRoot.querySelector('[part="volume-slider"]')).opacity === '1', null, { timeout: 3000 }).catch(() => {});
     const sliderBox = await sliderHandle.asElement().boundingBox();
     let everClosedDuringTransition = false;
+    const seen = [await sliderOpacity()];
     for (let i = 1; i <= 10; i++) {
         const t = i / 10;
         const x = btnBox.x + btnBox.width / 2;
         const y = btnBox.y + btnBox.height / 2 - t * (btnBox.height / 2 + sliderBox.height / 2);
         await page.mouse.move(x, y, { steps: 1 });
         await page.waitForTimeout(15);
-        if ((await sliderOpacity()) !== '1') everClosedDuringTransition = true;
+        const o = await sliderOpacity();
+        seen.push(o);
+        if (o !== '1') everClosedDuringTransition = true;
     }
-    ok(!everClosedDuringTransition, 'butondan panele hareket ederken panel hiç kapanmadı (hover-gap bug\'ı yok)');
+    ok(!everClosedDuringTransition, `butondan panele hareket ederken panel hiç kapanmadı (hover-gap bug'ı yok) [${seen.join(' ')}]`);
 
     // Fare tamamen ayrılınca (debounce süresi sonunda) kapanmalı.
     await page.mouse.move(10, 10);
@@ -517,7 +521,8 @@ async function testTimeDisplayToggle(browser) {
         const video = document.getElementById('player').shadowRoot.querySelector('video');
         video.currentTime = 5;
     });
-    await page.waitForTimeout(150);
+    // Sarma bitip etiket yenilenene kadar (yükte 150 ms yetmiyor).
+    await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('[part="time-display"]')?.textContent?.includes('0:05'), null, { timeout: 3000 }).catch(() => {});
 
     const getTimeText = () =>
         page.evaluate(() => {

@@ -143,20 +143,25 @@ async function testCheckAccess(browser) {
     try {
         await seek(page, 1.4);
         await play(page);
-        await page.waitForTimeout(1500);
-        let s = await state(page);
+        await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('video').currentTime > 2.3, null, { timeout: 5000 }).catch(() => {});
+        const s = await state(page);
         ok(!s.wall && !s.paused && s.t > 2.3 && s.events.includes('unlock'), `erişim var → kesintisiz (t=${s.t.toFixed(2)}, ${JSON.stringify(s.events)})`);
+        // Erişim ilk oynatmada sorulur: kilit sınırdan önce açılır, video sınırda durmaz.
+        const at = await page.evaluate(() => window.__ev.find((e) => e.state === 'unlock')?.time);
+        ok(at < 2, `kilit sınırdan önce açıldı (t=${at?.toFixed(2)})`);
     } finally {
         await page.close();
     }
     const p2 = await open(browser, () => {
-        document.getElementById('player').options = { src: '/sample-30s.mp4', muted: true, paywall: { previewSeconds: 2, checkAccess: () => false, subscribe: { url: '#abone' } } };
+        document.getElementById('player').options = { src: '/sample-30s.mp4', muted: true, paywall: { previewSeconds: 2, checkAccess: () => ((window.__asked = (window.__asked ?? 0) + 1), false), subscribe: { url: '#abone' } } };
         document.getElementById('player').addEventListener('hp:paywall', (e) => e.detail.state === 'click' && e.preventDefault());
     });
     try {
         await seek(p2, 1.4);
         await play(p2);
         ok(await waitWall(p2), 'erişim yok → duvar');
+        const asked = await p2.evaluate(() => window.__asked);
+        ok(asked === 2, `checkAccess ilk oynatmada ve sınırda soruldu (${asked})`);
         await p2.evaluate(() => document.getElementById('player').shadowRoot.querySelector('[part="paywall-subscribe"]').click());
         await p2.waitForTimeout(200);
         ok((await p2.evaluate(() => location.hash)) === '', 'preventDefault → bağlantı açılmadı');

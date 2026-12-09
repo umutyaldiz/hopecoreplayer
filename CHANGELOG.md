@@ -17,6 +17,13 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 ### Changed
 
 - **Faster local test runs** — `npm test` runs several suites at once (`--jobs auto`), and `npm run test:linux` runs Firefox and WebKit at the same time: Chromium 20 → about 2.5 min, Firefox + WebKit about 45 → 11 min. A suite that fails while others run is run once more on its own; if it passes then, the summary marks it with ⚠ and shows the first failure. Timing-sensitive checks in the outstream, live, theme and ads tests now wait for the condition instead of a fixed time. On GitHub, the Chromium shards run 2 suites at a time, and Firefox / WebKit are split into 4 shards each (8 machines instead of 2; about 21 → 7 min).
+- **Paywall: subscribers no longer stop at the end of the preview** — `checkAccess` is now asked ahead of time, on the first play. When it returns `true`, the lock opens before the preview ends and the video never pauses (before, the video stopped at the preview limit until your membership system answered; in Safari it could stay frozen there). When it returns `false`, it is asked once more when the preview ends, so a viewer who signed in meanwhile still gets in.
+
+### Fixed
+
+- **Changing the MP4 quality in Safari could restart the video from the beginning** — Safari can move a seek made before the new file's metadata back to 0. The position is now set again if that happens, and playback resumes only after it has settled; a seek by the viewer right after the change is left alone.
+- **Vertical volume panel could close while moving the mouse up to it** — there was an 8 px gap between the volume button and the panel; moving the mouse slowly through it closed the panel. An invisible bridge now covers the gap while the panel is open (the look is unchanged).
+- More timing-sensitive test checks (paywall, content-ops, interaction, cast) now wait for the condition instead of a fixed time.
 
 ## [1.21.0] — 2026-12-09
 
