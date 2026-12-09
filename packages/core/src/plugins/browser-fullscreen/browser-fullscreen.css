@@ -5,9 +5,15 @@
     z-index: 2147483647 !important;
     width: auto !important;
     height: auto !important;
+    /* Sayfanın verdiği aspect-ratio (ör. inline 16 / 9) yüksekliği genişliğe bağlamasın. */
+    aspect-ratio: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
     max-width: none !important;
     max-height: none !important;
     margin: 0 !important;
+    transform: none !important;
+    translate: none !important;
     box-sizing: border-box !important;
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) !important;
     border-radius: 0;

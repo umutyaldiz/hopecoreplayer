@@ -171,6 +171,8 @@ async function testBrowserFullscreen(browser) {
         Object.defineProperty(host, 'webkitRequestFullscreen', { value: undefined, configurable: true });
         v.webkitEnterFullscreen = () => (window.__iosFs = true);
         document.body.style.overflow = 'auto';
+        // Sayfanın inline aspect-ratio'su tam ekranda yüksekliği kısmamalı.
+        host.style.aspectRatio = '16 / 9';
         window.__fsEvents = 0;
         document.addEventListener('fullscreenchange', () => window.__fsEvents++);
         host.options = { ...host.options, fullscreenMode: 'browser' };

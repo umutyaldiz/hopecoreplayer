@@ -25,6 +25,7 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 - **Changing the MP4 quality in Safari could restart the video from the beginning** — Safari can move a seek made before the new file's metadata back to 0. The position is now set again if that happens, and playback resumes only after it has settled; a seek by the viewer right after the change is left alone.
 - **Vertical volume panel could close while moving the mouse up to it** — there was an 8 px gap between the volume button and the panel; moving the mouse slowly through it closed the panel. An invisible bridge now covers the gap while the panel is open (the look is unchanged).
+- **iPhone in-browser fullscreen (`fullscreenMode: 'browser'`) did not fill the screen when the page gave the player an `aspect-ratio`** — for example `style="aspect-ratio: 16 / 9"` on `<hope-player>`. The height stayed tied to the width, so the player covered only the top of the screen. Fullscreen now overrides the page's `aspect-ratio`, `min-width` / `min-height` and `transform` / `translate`.
 - More timing-sensitive test checks (paywall, content-ops, interaction, cast) now wait for the condition instead of a fixed time.
 
 ## [1.21.0] — 2026-12-09
