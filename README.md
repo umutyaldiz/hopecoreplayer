@@ -166,7 +166,7 @@ All four are released together with the same version — see the [CHANGELOG](./C
 
 ## Contributing
 
-Bug reports, docs fixes and pull requests are welcome, in English or Turkish — see [CONTRIBUTING.md](./CONTRIBUTING.md). Please report security issues privately as described in [SECURITY.md](./SECURITY.md).
+Bug reports, docs fixes and pull requests are welcome, in English or Turkish — see [CONTRIBUTING.md](./CONTRIBUTING.md). What comes next is in the [ROADMAP](./ROADMAP.md). Please report security issues privately as described in [SECURITY.md](./SECURITY.md).
 
 ```bash
 npm install
