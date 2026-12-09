@@ -35,6 +35,8 @@ export class Paywall {
     private wall: HTMLElement | null = null;
     private badge: HTMLElement | null = null;
     private readonly abort = new AbortController();
+    /** Süren erişim sorusu: ilk oynatmada önceden, sınırda yeniden (bu arada giriş yapmış olabilir). */
+    private access: Promise<boolean> | null = null;
 
     constructor(
         private readonly ctx: PaywallPlayerContext,
@@ -66,6 +68,7 @@ export class Paywall {
     /** Aynı ayarların yeni callback'leri (fonksiyonlar karşılaştırma anahtarına girmez). */
     setOptions(options: PaywallOptions): void {
         this.options = options;
+        this.access = null;
         if (options.unlocked) this.unlock();
     }
 
@@ -132,7 +135,22 @@ export class Paywall {
 
     private readonly onPlay = (): void => {
         if (this.locked && !this.unlocked) this.ctx.videoEl.pause();
+        // Abone sınırda durmasın: erişim ilk oynatmada önceden sorulur.
+        if (this.unlocked || this.locked || this.access || !this.options.checkAccess) return;
+        void this.ask().then((ok) => {
+            if (ok) this.unlock();
+            else this.access = null;
+        });
     };
+
+    private ask(): Promise<boolean> {
+        const check = this.options.checkAccess;
+        this.access ??= Promise.resolve()
+            .then(() => check?.())
+            .then((ok) => ok === true)
+            .catch(() => false);
+        return this.access;
+    }
 
     private lock(): void {
         if (this.locked) return;
@@ -140,17 +158,14 @@ export class Paywall {
         const v = this.ctx.videoEl;
         v.pause();
         if (!this.ctx.isLive() && v.currentTime > this.limit) v.currentTime = this.limit;
-        const check = this.options.checkAccess;
-        if (!check) return this.showLocked();
-        // Sitenin üyelik sistemine sor; yanıt gelene kadar video durur.
-        void Promise.resolve()
-            .then(() => check())
-            .catch(() => false)
-            .then((ok) => {
-                if (this.unlocked || !this.locked) return;
-                if (ok === true) this.unlock();
-                else this.showLocked();
-            });
+        if (!this.options.checkAccess) return this.showLocked();
+        // Sitenin üyelik sistemine sor (önceden sorulduysa o yanıt); yanıt gelene kadar video durur.
+        void this.ask().then((ok) => {
+            this.access = null;
+            if (this.unlocked || !this.locked) return;
+            if (ok) this.unlock();
+            else this.showLocked();
+        });
     }
 
     private showLocked(): void {

@@ -355,7 +355,8 @@ async function testCountdownScreen(browser) {
 
     // demo config: time = now+6000ms.
     await page.waitForFunction(() => !document.getElementById('player').shadowRoot.querySelector('[part="countdown-screen"]'), { timeout: 10000 });
-    await page.waitForTimeout(350);
+    // Buton solarak gelir; yükte sabit süre yetmiyor.
+    await page.waitForFunction(() => getComputedStyle(document.getElementById('player').shadowRoot.querySelector('[part="center-play-button"]')).opacity !== '0', null, { timeout: 3000 }).catch(() => {});
     const unblocked = await page.evaluate(() => {
         const root = document.getElementById('player').shadowRoot;
         const centerBtn = root.querySelector('[part="center-play-button"]');

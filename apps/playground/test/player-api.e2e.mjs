@@ -121,12 +121,15 @@ async function testQualitySubtitlesDubbing(browser) {
     const q = await el(page, (p) => p.getQualities());
     ok(q.length === 2 && q.find((x) => x.label === '720p')?.active === true, `getQualities (${JSON.stringify(q)})`);
     await el(page, (p) => (p.playbackRate = 1.5));
+    // Hızın kendi olayı temizlikten önce gelsin (yükte geç gelip kalite değişimine sayılıyordu).
+    await page.waitForFunction(() => window.__ev.some((e) => e.t === 'hp:ratechange'), null, { timeout: 3000 }).catch(() => {});
     await clear(page);
     ok((await el(page, (p) => p.setQuality('240p'))) === true, "setQuality('240p') true");
     await page.waitForFunction(() => window.__ev.some((e) => e.t === 'hp:qualitychange'), null, { timeout: 5000 });
     await page.waitForTimeout(300);
     ok((await el(page, (p) => p.playbackRate)) === 1.5, 'kalite değişince oynatma hızı korunur (1.5)');
-    ok((await events(page, 'hp:ratechange')).length === 0, 'kalite değişimi hp:ratechange üretmez');
+    const rc = await events(page, 'hp:ratechange');
+    ok(rc.length === 0, `kalite değişimi hp:ratechange üretmez (${JSON.stringify(rc)})`);
     const qc = await events(page, 'hp:qualitychange');
     ok(qc[0]?.label === '240p' && qc[0]?.auto === false && qc[0]?.height === 240, `MP4 hp:qualitychange (${JSON.stringify(qc[0])})`);
     ok((await events(page, 'hp:seeking')).length === 0, 'kalite değişimi sarma olayı üretmez');

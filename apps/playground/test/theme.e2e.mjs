@@ -188,8 +188,13 @@ async function testSeekThumbAndHoverDot(browser) {
     ok(hover.fillVisible && Math.abs(hover.fillRight - cursorX) < 2 && Math.abs(hover.fillLeft - hover.barLeft) < 2, `dolgu baştan imlece kadar (bitiş farkı ${Math.abs(hover.fillRight - cursorX).toFixed(1)}px)`);
 
     await page.mouse.move(2, 2);
-    await page.waitForTimeout(250);
-    ok(!(await read()).fillVisible, 'fare ayrılınca dolgu gizleniyor');
+    // Dolgu solarak kaybolur: en çok 3 sn beklenir (yükte 250 ms yetmiyor).
+    let left = await read();
+    for (let i = 0; i < 30 && left.fillVisible; i++) {
+        await page.waitForTimeout(100);
+        left = await read();
+    }
+    ok(!left.fillVisible, 'fare ayrılınca dolgu gizleniyor');
 
     await page.evaluate(() => {
         const v = document.getElementById('player').shadowRoot.querySelector('video');
@@ -318,7 +323,11 @@ async function testCursorHide(browser) {
                 const el = document.getElementById('player');
                 return { hidden: el.hasAttribute('data-cursor-hidden'), css: getComputedStyle(el.shadowRoot.querySelector('video')).cursor };
             });
-        const play = () => page.evaluate(async () => { const v = document.getElementById('player').shadowRoot.querySelector('video'); v.muted = true; await v.play().catch(() => {}); });
+        // play() sözü WebKit'te bazen hiç sonuçlanmıyor (takım 10 dk asılı kaldı): söz beklenmez, oynama beklenir.
+        const play = async () => {
+            await page.evaluate(() => { const v = document.getElementById('player').shadowRoot.querySelector('video'); v.muted = true; void v.play().catch(() => {}); });
+            await page.waitForFunction(() => !document.getElementById('player').shadowRoot.querySelector('video').paused, null, { timeout: 5000 }).catch(() => {});
+        };
         const pause = () => page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').pause());
 
         await page.evaluate(() => { const el = document.getElementById('player'); el.options = { ...el.options, cursorHideDelayMs: 600 }; });

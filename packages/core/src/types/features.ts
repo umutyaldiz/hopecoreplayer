@@ -697,8 +697,8 @@ export interface PaywallOptions {
     /** true → kilit açık (abone / giriş yapmış): duvar hiç devreye girmez. */
     unlocked?: boolean;
     /**
-     * Önizleme bitince sitenizin üyelik sistemine sorulur (oturum, token…): `true` → erişim var, duvar çıkmaz ve kilit
-     * açılır. Yanıt gelene kadar video durur.
+     * Sitenizin üyelik sistemine sorulur (oturum, token…): ilk oynatmada önceden — `true` → kilit açılır, abone sınırda
+     * hiç durmaz; `false` ise önizleme bitince bir kez daha (bu arada giriş yapmış olabilir), yanıt gelene kadar video durur.
      */
     checkAccess?: () => boolean | Promise<boolean>;
 }

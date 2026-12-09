@@ -676,6 +676,16 @@ button.hp-chip:active {
     justify-content: center;
     border-radius: 9999px;
 }
+/* Açıkken butonla panel arasındaki 8px'e görünmez köprü: fare yavaş geçerken panel kapanmasın. */
+.hp-volume[data-orientation='vertical'][data-open]::before {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    translate: -50% 0;
+    width: 28px;
+    height: 8px;
+}
 .hp-volume[data-orientation='vertical'] .hp-vol-track {
     width: 6px;
     height: 100%;

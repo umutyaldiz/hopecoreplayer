@@ -183,7 +183,8 @@ async function testCastFlow(browser) {
     console.log('\n[3] Yayın: TV\'ye kaynak + başlık + altyazı + reklam araları gider; yerel video durur, player kumanda olur');
     const { page, context } = await open(browser);
     await page.evaluate(() => document.getElementById('player').play());
-    await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('video').currentTime > 2, null, { timeout: 8000 });
+    // Yükteki WebKit'te oynatma geç başlayabiliyor.
+    await page.waitForFunction(() => document.getElementById('player').shadowRoot.querySelector('video').currentTime > 2, null, { timeout: 15000 });
     await clickCast(page);
     await page.waitForFunction(() => window.__cast?.loads.length > 0, null, { timeout: 4000 }).catch(() => {});
     await page.waitForTimeout(250);
