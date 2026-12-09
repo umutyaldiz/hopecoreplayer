@@ -5,9 +5,10 @@ The WordPress plugin of `@hopecoreplayer/core`: a block, the `[hopeplayer]` shor
 ## Build
 
 ```bash
-npm run build:core   # player
-npm run build:wp     # copies the player into assets/player and writes dist/hopecoreplayer-<version>.zip
+npm run build:wp     # builds the unminified player (packages/core/dist-wp), copies it into assets/player and writes dist/hopecoreplayer-<version>.zip
 ```
+
+The plugin ships the player **unminified** (WordPress.org asks for human-readable code); the npm build in `packages/core/dist` stays minified.
 
 The plugin version must match `packages/core/package.json`. The build fails otherwise, so check `hopecoreplayer.php` (header and `HOPECOREPLAYER_VERSION`), `readme.txt` (`Stable tag`) and `blocks/player/block.json`.
 

@@ -78,44 +78,45 @@ Put it in the "Advanced (JSON)" field, for example `{ "playbackRates": [0.75, 1,
 
 == External services ==
 
-The plugin bundles the player and does not contact other services by default. These are used only when you configure the matching feature:
+The plugin bundles the player and does not contact any other service by default. The services below are contacted only when you turn on the matching feature. When the browser loads a file from or sends a request to one of them, the service also receives the viewer's IP address and browser user agent, as with any web request.
 
-* **Google IMA SDK** (imasdk.googleapis.com) — loaded on pages with a player that has an ad tag (Settings → HopeCorePlayer → Ads, or a block's own ad tag). The ad requests go to the ad server in your tag. Google terms: https://policies.google.com/terms — privacy: https://policies.google.com/privacy
-* **Google Ad Manager GPT** (securepubads.g.doubleclick.net) — only with the `pauseAd` advanced option.
-* **Google Cast SDK** (www.gstatic.com) — only with the `cast` advanced option, when the viewer uses Chromecast.
-* **GeoJS** (get.geojs.io) — only with the `geoChecker` advanced option, to read the viewer's country. Terms: https://www.geojs.io/
-* Your own media, subtitle and stream URLs are loaded from the servers you enter.
+* **Google IMA SDK** (imasdk.googleapis.com) — shows video ads (VAST / VMAP). Used only on pages with a player that has an ad tag: Settings → HopeCorePlayer → Ads, a block's own ad tag, or the `ads` or `outstream` advanced options. When the player loads (or, with `requestWhen: 'visible'`, when it comes near the screen), the SDK is downloaded from imasdk.googleapis.com and the ad request is sent to the ad server in your tag (for Google Ad Manager: pubads.g.doubleclick.net, pagead2.googlesyndication.com). The request contains the page URL, the player size and the parameters in your ad tag; Google may use cookies or device identifiers for ads, unless you limit this with the `privacy` advanced option. Terms of Service: https://policies.google.com/terms (IMA SDK terms: https://developers.google.com/interactive-media-ads/docs/sdks/html5/client-side/terms) — Privacy Policy: https://policies.google.com/privacy
+* **Google IMA DAI SDK** (imasdk.googleapis.com) — server-side ad insertion for live streams. Used only with the `dai` advanced option. When the player loads, the SDK is downloaded and a stream request with your asset key and the page URL is sent to Google. Terms of Service: https://policies.google.com/terms — Privacy Policy: https://policies.google.com/privacy
+* **Google Ad Manager GPT** (securepubads.g.doubleclick.net) — display ads shown by the player. Used only with the `pauseAd` advanced option (an ad when the viewer pauses), the `rewardedUnlock` option with a Google Ad Manager ad unit (a rewarded ad when the viewer chooses to watch one), or a display ad in `adTriggers`. At that moment the library is downloaded and an ad request with the page URL, your ad unit path and the slot size is sent to Google Ad Manager. Terms of Service: https://policies.google.com/terms — Privacy Policy: https://policies.google.com/privacy
+* **Google Cast SDK** (www.gstatic.com) — lets the viewer play the video on a Chromecast. Used only with the `cast` advanced option, and only in Chrome or Edge over HTTPS. The SDK is downloaded when the player loads, to find Cast devices on the viewer's network. When the viewer starts casting, the video URL, title, poster image and current position are sent to the chosen Cast device, which plays the video from your server. Terms of Service: https://developers.google.com/cast/docs/terms — Privacy Policy: https://policies.google.com/privacy
+* **GeoJS** (get.geojs.io) — finds the viewer's country to allow or block the video by country. Used only with the `geoChecker` advanced option, unless you set its `apiUrl` to your own service. When the player loads, before the video can start, one request is sent to get.geojs.io; GeoJS reads the country from the viewer's IP address and returns its country code (`country_code`). No other data is sent. Terms of Service: https://www.geojs.io/tos/ — Privacy Policy: https://www.geojs.io/privacy/
+* **YouTube** (www.youtube.com, www.youtube-nocookie.com) — plays YouTube videos with the player's controls. Used only when you enter a YouTube link as the video source. When the player loads, the YouTube IFrame API is downloaded from www.youtube.com and the video is loaded from www.youtube-nocookie.com with its video ID and the page URL; YouTube may set cookies once the video plays. Terms of Service: https://www.youtube.com/t/terms — Privacy Policy: https://policies.google.com/privacy
+* **Share buttons** (x.com, facebook.com, linkedin.com, reddit.com, t.me, wa.me) — used only with the `share` advanced option. Nothing is sent until the viewer clicks a network; the click opens that network's share page in a new window with the page URL and video title. Each network's own terms and privacy policy apply: X https://x.com/tos and https://x.com/privacy, Facebook https://www.facebook.com/terms and https://www.facebook.com/privacy/policy, LinkedIn https://www.linkedin.com/legal/user-agreement and https://www.linkedin.com/legal/privacy-policy, Reddit https://redditinc.com/policies/user-agreement and https://www.reddit.com/policies/privacy-policy, Telegram https://telegram.org/tos and https://telegram.org/privacy, WhatsApp https://www.whatsapp.com/legal/terms-of-service and https://www.whatsapp.com/legal/privacy-policy
+* Your own media, subtitle, stream and analytics URLs are loaded from or sent to the servers you enter. The plugin does not send them anywhere else. With the `analytics` advanced option, playback events can also go to the Google Analytics or Google Tag Manager code that your site already loads; the plugin does not load it.
 
 == Source code and building ==
 
 The plugin's own PHP, the block editor script (`blocks/player/index.js`) and `assets/frontend.js` are plain, unminified source files.
 
-The player in `assets/player/` is generated (bundled and minified) from the open-source HopeCorePlayer repository:
+The player in `assets/player/` is compiled from TypeScript into plain JavaScript and is **not minified**: names, formatting and comments of the original code are kept, so it can be read and reviewed as it is. Its source is the public HopeCorePlayer repository:
 
 * Source code: https://github.com/umutyaldiz/hopecoreplayer
 * Player source: `packages/core/src` (TypeScript) — every file in `assets/player/` is built from it.
 * WordPress plugin source: `packages/wordpress`.
 
-Every JavaScript file in `assets/player/` starts with a comment naming its source. Files in `assets/player/chunks/` are named after the source module they are built from (the part after the dash is a content hash), for example:
+Every JavaScript file in `assets/player/` starts with a `/*! HopeCorePlayer … */` comment naming its source. Files in `assets/player/chunks/` are named after the source module they are built from; the part after the dash is a content hash. How the names map to the source:
 
-* `chunks/review-*.js` → `packages/core/src/plugins/review/`
-* `chunks/gesture-*.js` → `packages/core/src/plugins/gesture/`
-* `chunks/qrResume-*.js` → `packages/core/src/plugins/qr-resume/` (plus qrcode-generator, see below)
-* `chunks/skipSegments-*.js` → `packages/core/src/plugins/skip-segments/`
-* `chunks/shareNetworks-*.js` → `packages/core/src/plugins/shared/shareNetworks.ts`
-* `chunks/fi-*.js`, `chunks/ca-*.js`, `chunks/bn-*.js` and the other language files → `packages/core/src/i18n/locales/extra/<language>.ts`
+* `hope-player.js` and `chunks/player-*.js` → the player itself: `packages/core/src/index.ts`, `HopePlayerElement.ts` and the folders `controllers/`, `controls/`, `screens/`, `theme/`, `icons/`, `keyboard/`, `state/`, `events/`, `hls/`, `subtitles/`, `utils/`.
+* Feature chunks are named after the option that loads them and come from `packages/core/src/plugins/<folder>/`, where the folder is the option name in kebab-case: `chunks/analytics-*.js` → `plugins/analytics/`, `chunks/ads-*.js` → `plugins/ads/`, `chunks/segments-*.js` → `plugins/segments/`, `chunks/geoChecker-*.js` → `plugins/geo-checker/`, `chunks/review-*.js` → `plugins/review/`, `chunks/qrResume-*.js` → `plugins/qr-resume/`. Exceptions: `rewardedUnlock` → `plugins/rewarded/`, `liveWallClock` → `plugins/live/`, `statsPanel` → `plugins/stats/`, `debugPanel` → `plugins/debug/`.
+* Shared helper chunks have the name of their source file: `chunks/seekWhenReady-*.js` → `plugins/shared/seekWhenReady.ts`, `chunks/shareNetworks-*.js` → `plugins/shared/shareNetworks.ts`, `chunks/toast-*.js` → `plugins/shared/toast.ts`, `chunks/scrub-*.js` → `utils/scrub.ts`, `chunks/gpt-*.js` → `plugins/pause-ad/loadGpt.ts`, `chunks/keySystems-*.js` → `drm/keySystems.ts`, `chunks/vtt-parse-*.js` → `subtitles/vtt-parse.ts`, `chunks/advanced-*.js` → `subtitles/advanced.ts`.
+* Language files (`chunks/it-*.js`, `chunks/lt-*.js`, `chunks/hy-*.js` and the other language codes) → `packages/core/src/i18n/locales/extra/<language>.ts`.
+* All other `chunks/<name>-*.js` files in `assets/player/chunks/` correspond directly to TypeScript modules under `packages/core/src/` (such as `plugins/`, `controllers/`, `controls/` and `utils/`).
 
 To build it yourself (Node.js 20 or newer):
 
 1. `git clone https://github.com/umutyaldiz/hopecoreplayer.git && cd hopecoreplayer`
 2. `npm ci`
-3. `npm run build:core` — compiles `packages/core/src` with Vite into `packages/core/dist`.
-4. `npm run build:wp` — copies the player into `packages/wordpress/assets/player` and writes the plugin zip to `packages/wordpress/dist`.
+3. `npm run build:wp` — compiles `packages/core/src` with Vite into `packages/core/dist-wp` without minification, copies it into `packages/wordpress/assets/player` and writes the plugin zip to `packages/wordpress/dist`.
 
-Open-source libraries bundled into the player (loaded only when needed):
+Open-source libraries bundled into the player (loaded only when needed), each from its unminified distribution file:
 
-* hls.js 1.7.4 (Apache-2.0) — HLS streams; files `assets/player/chunks/hls-*.js` and `hlsLight-*.js`. Source: https://github.com/video-dev/hls.js
-* dash.js 5.3.0 (BSD-3-Clause) — MPEG-DASH streams; file `assets/player/chunks/dash-*.js`. Source: https://github.com/Dash-Industry-Forum/dash.js
+* hls.js 1.7.4 (Apache-2.0) — HLS streams; files `assets/player/chunks/hls-*.js` and `hlsLight-*.js` (from `dist/hls.mjs` and `dist/hls.light.mjs`). Source: https://github.com/video-dev/hls.js
+* dash.js 5.3.0 (BSD-3-Clause) — MPEG-DASH streams; file `assets/player/chunks/dash-*.js` (from `dist/modern/esm/dash.all.debug.js`). Source: https://github.com/Dash-Industry-Forum/dash.js
 * qrcode-generator 2.0.4 (MIT) — QR code for "continue on your phone"; file `assets/player/chunks/qrResume-*.js`. Source: https://github.com/kazuhikoarase/qrcode-generator
 
 == Screenshots ==
@@ -130,6 +131,7 @@ Open-source libraries bundled into the player (loaded only when needed):
 
 = 1.22.0 =
 * Player 1.22.0: with the paywall, subscribers no longer stop at the end of the preview (access is checked on the first play), changing the MP4 quality in Safari keeps the position instead of restarting the video, the vertical volume panel no longer closes when the mouse moves slowly up to it, the iPhone "In the browser" fullscreen now fills the whole screen.
+* Plugin: the bundled player is no longer minified (readable code, source comments kept); the readme lists every external service with the data it sends, when, and its terms and privacy policy.
 
 = 1.21.0 =
 * Player 1.21.0: the screen stays on while a video plays, balanced subtitle lines, the settings menu opens above the page (no longer cut off by the theme's containers) and closes with Esc, the sticky mini player slides into the corner and back, smaller first download, settings menu fits narrow phones, sound with the iPhone silent switch on.

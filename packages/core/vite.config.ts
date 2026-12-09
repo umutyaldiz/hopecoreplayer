@@ -50,11 +50,17 @@ const minifyChunks = (): Plugin => ({
     },
 });
 
+/** HOPE_READABLE=1: WordPress eklentisi için küçültülmemiş build (dist-wp); npm build'i değişmez. */
+const READABLE = process.env.HOPE_READABLE === '1';
+
 export default defineConfig({
-    plugins: [tailwindcss(), minifyChunks()],
+    plugins: [tailwindcss(), ...(READABLE ? [] : [minifyChunks()])],
     // Sağ tık menüsü / istatistik paneli sürümü — package.json'dan, elle güncellenmez.
     define: { __HOPE_VERSION__: JSON.stringify(pkg.version) },
+    // dash.js'in ESM paketi küçültülmüş; okunabilir build için aynı paketin debug (küçültülmemiş) dosyası.
+    resolve: READABLE ? { alias: [{ find: /^dashjs$/, replacement: resolve(__dirname, '../../node_modules/dashjs/dist/modern/esm/dash.all.debug.js') }] } : {},
     build: {
+        ...(READABLE ? { outDir: 'dist-wp', minify: false } : {}),
         lib: {
             entry: resolve(__dirname, 'src/index.ts'),
             name: 'HopePlayer',
@@ -71,7 +77,7 @@ export default defineConfig({
                 chunkFileNames: (chunk) => `chunks/${chunkName(chunk.name, chunk.facadeModuleId)}-[hash].js`,
             },
         },
-        sourcemap: true,
+        sourcemap: !READABLE,
         emptyOutDir: true,
     },
 });

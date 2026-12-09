@@ -1,6 +1,7 @@
-// Copies the player build into the plugin and writes dist/hopecoreplayer-<version>.zip (WordPress.org upload).
+// Builds the unminified player (packages/core/dist-wp), copies it into the plugin and writes dist/hopecoreplayer-<version>.zip (WordPress.org upload).
 //   node packages/wordpress/scripts/build.mjs          → assets + zip
 //   node packages/wordpress/scripts/build.mjs --no-zip → assets only (wp-env / local testing)
+import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +10,7 @@ import { deflateRawSync } from 'node:zlib';
 const here = dirname(fileURLToPath(import.meta.url));
 const plugin = join(here, '..');
 const root = join(plugin, '..', '..');
-const coreDist = join(root, 'packages', 'core', 'dist');
+const coreDist = join(root, 'packages', 'core', 'dist-wp');
 const { version } = JSON.parse(readFileSync(join(root, 'packages', 'core', 'package.json'), 'utf8'));
 
 // Versions in the plugin must match the player it ships.
@@ -26,7 +27,13 @@ for (const [re, text, name] of checks) {
     if (found !== version) throw new Error(`${name} is ${found}, core is ${version}`);
 }
 
-if (!existsSync(join(coreDist, 'hope-player.js'))) throw new Error('Build the core first: npm run build:core');
+// Readable (unminified) player build for WordPress.org; the npm build in packages/core/dist is not touched.
+execFileSync(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--logLevel', 'warn'], {
+    cwd: join(root, 'packages', 'core'),
+    env: { ...process.env, HOPE_READABLE: '1' },
+    stdio: 'inherit',
+});
+if (!existsSync(join(coreDist, 'hope-player.js'))) throw new Error('Readable player build failed');
 
 // Player: JS files only (no source maps / type declarations).
 const target = join(plugin, 'assets', 'player');
@@ -45,17 +52,17 @@ const prune = (dir) => {
 };
 prune(target);
 
-// Source pointer on every minified file (WordPress.org: human-readable source must be documented).
+// Source pointer on every file (WordPress.org: the source must be documented).
 const REPO = 'https://github.com/umutyaldiz/hopecoreplayer';
 const libVersion = (name) => JSON.parse(readFileSync(join(root, 'node_modules', name, 'package.json'), 'utf8')).version;
 const LIBS = [
     [/^hls(Light)?-/, `hls.js ${libVersion('hls.js')} (Apache-2.0), source: https://github.com/video-dev/hls.js`],
-    [/^dash-/, `dash.js ${libVersion('dashjs')} (BSD-3-Clause), source: https://github.com/Dash-Industry-Forum/dash.js`],
+    [/^dash-/, `dash.js ${libVersion('dashjs')} (BSD-3-Clause, unminified dist/modern/esm/dash.all.debug.js), source: https://github.com/Dash-Industry-Forum/dash.js`],
     [/^qrResume-/, `qrcode-generator ${libVersion('qrcode-generator')} (MIT), source: https://github.com/kazuhikoarase/qrcode-generator`],
 ];
 const banner = (name) => {
     const lib = LIBS.find(([re]) => re.test(name))?.[1];
-    const own = `HopeCorePlayer ${version}, minified build of ${REPO} (packages/core/src); build steps: readme.txt, "Source code and building"`;
+    const own = `HopeCorePlayer ${version}, unminified build of ${REPO} (packages/core/src); build steps: readme.txt, "Source code and building"`;
     return `/*! ${lib ? `Includes ${lib}. ` : ''}${own}. */\n`;
 };
 const stamp = (dir) => {
