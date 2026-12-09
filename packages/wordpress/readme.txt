@@ -129,7 +129,7 @@ Open-source libraries bundled into the player (loaded only when needed):
 == Changelog ==
 
 = 1.22.0 =
-* Player 1.22.0: with the paywall, subscribers no longer stop at the end of the preview (access is checked on the first play), changing the MP4 quality in Safari keeps the position instead of restarting the video, the vertical volume panel no longer closes when the mouse moves slowly up to it.
+* Player 1.22.0: with the paywall, subscribers no longer stop at the end of the preview (access is checked on the first play), changing the MP4 quality in Safari keeps the position instead of restarting the video, the vertical volume panel no longer closes when the mouse moves slowly up to it, the iPhone "In the browser" fullscreen now fills the whole screen.
 
 = 1.21.0 =
 * Player 1.21.0: the screen stays on while a video plays, balanced subtitle lines, the settings menu opens above the page (no longer cut off by the theme's containers) and closes with Esc, the sticky mini player slides into the corner and back, smaller first download, settings menu fits narrow phones, sound with the iPhone silent switch on.
@@ -167,7 +167,7 @@ Open-source libraries bundled into the player (loaded only when needed):
 == Upgrade Notice ==
 
 = 1.22.0 =
-Paywall subscribers play without a stop, Safari quality change keeps the position, volume panel fix.
+Paywall subscribers play without a stop, Safari quality change keeps the position, iPhone in-browser fullscreen fills the screen, volume panel fix.
 
 = 1.21.0 =
 Screen stays on while playing, settings menu above the page, sticky slide transition, narrow phone menu fix.
