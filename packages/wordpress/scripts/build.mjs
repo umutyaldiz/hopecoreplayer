@@ -65,13 +65,35 @@ const banner = (name) => {
     const own = `HopeCorePlayer ${version}, unminified build of ${REPO} (packages/core/src); build steps: readme.txt, "Source code and building"`;
     return `/*! ${lib ? `Includes ${lib}. ` : ''}${own}. */\n`;
 };
+// Our own code stays readable line by line: CSS inlined as one-line strings becomes a multi-line template literal.
+const LONG_STRING = /^(\s*(?:const|let|var) [\w$]+ = )("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')(;?)$/;
+const toTemplate = (literal) => {
+    const value = new Function(`return ${literal}`)();
+    return `\`${value.replace(/\r\n/g, '\n').replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${')}\``;
+};
+const readable = (code) =>
+    code
+        .split('\n')
+        .map((line) => {
+            const m = line.length > 200 && LONG_STRING.exec(line);
+            if (m && m[2].includes('\\n')) return m[1] + toTemplate(m[2]) + m[3];
+            // Lazy language loaders (import.meta.glob): one entry per line.
+            if (line.length > 200 && line.includes('"./locales/')) return line.replace(/, ("\.\/locales\/)/g, ',\n  $1');
+            return line;
+        })
+        .join('\n')
+        // CRLF of the CSS sources inside template literals.
+        .replace(/\\r\n/g, '\n')
+        // Icon font data URI: CSS string line continuations (backslash + newline) keep lines short.
+        .replace(/(base64,)([A-Za-z0-9+/=]{200,})/g, (_, head, data) => head + data.match(/.{1,100}/g).join('\\\\\n'));
 const stamp = (dir) => {
     for (const name of readdirSync(dir)) {
         const p = join(dir, name);
         if (statSync(p).isDirectory()) stamp(p);
         else if (name.endsWith('.js')) {
             // Source maps are not shipped: drop the dangling reference.
-            const code = readFileSync(p, 'utf8').replace(/\n?\/\/# sourceMappingURL=\S+\s*$/, '\n');
+            let code = readFileSync(p, 'utf8').replace(/\n?\/\/# sourceMappingURL=\S+\s*$/, '\n');
+            if (!LIBS.some(([re]) => re.test(name)) || name.startsWith('qrResume-')) code = readable(code);
             writeFileSync(p, banner(name) + code);
         }
     }
@@ -79,12 +101,28 @@ const stamp = (dir) => {
 stamp(target);
 cpSync(join(root, 'LICENSE'), join(plugin, 'LICENSE'));
 
+// Player source inside the plugin (WordPress.org guideline 4: "Include the source code in the deployed plugin").
+const source = join(plugin, 'source');
+rmSync(source, { recursive: true, force: true });
+const core = join(root, 'packages', 'core');
+cpSync(join(core, 'src'), join(source, 'core', 'src'), { recursive: true });
+for (const f of ['package.json', 'tsconfig.json', 'vite.config.ts']) cpSync(join(core, f), join(source, 'core', f));
+cpSync(join(here, 'build.mjs'), join(source, 'wordpress', 'scripts', 'build.mjs'));
+writeFileSync(
+    join(source, 'README.md'),
+    `# HopeCorePlayer ${version} — player source\n\n` +
+        'TypeScript and CSS source of the player in `assets/player/`, copied from the public repository ' +
+        `${REPO} (\`packages/core\`, and \`packages/wordpress/scripts/build.mjs\`).\n\n` +
+        'Build (Node.js 20+): clone the repository, `npm ci`, then `npm run build:wp`.\n' +
+        'This folder is not loaded by WordPress.\n'
+);
+
 const walk = (dir) =>
     readdirSync(dir).flatMap((name) => {
         const p = join(dir, name);
         return statSync(p).isDirectory() ? walk(p) : [p];
     });
-const files = ['hopecoreplayer.php', 'uninstall.php', 'readme.txt', 'LICENSE', 'includes', 'blocks', 'assets']
+const files = ['hopecoreplayer.php', 'uninstall.php', 'readme.txt', 'LICENSE', 'includes', 'blocks', 'assets', 'source']
     .flatMap((p) => (statSync(join(plugin, p)).isDirectory() ? walk(join(plugin, p)) : [join(plugin, p)]))
     .sort();
 const size = files.reduce((n, f) => n + statSync(f).size, 0);

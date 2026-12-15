@@ -5,7 +5,7 @@ The WordPress plugin of `@hopecoreplayer/core`: a block, the `[hopeplayer]` shor
 ## Build
 
 ```bash
-npm run build:wp     # builds the unminified player (packages/core/dist-wp), copies it into assets/player and writes dist/hopecoreplayer-<version>.zip
+npm run build:wp     # builds the unminified player (packages/core/dist-wp), copies it into assets/player, the player source into source/ and writes dist/hopecoreplayer-<version>.zip
 ```
 
 The plugin ships the player **unminified** (WordPress.org asks for human-readable code); the npm build in `packages/core/dist` stays minified.

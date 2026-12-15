@@ -11,6 +11,7 @@ examples/*/dist/
 # WordPress plugin: unminified player built into packages/core/dist-wp and copied by scripts/build.mjs
 packages/wordpress/assets/player/
 packages/wordpress/LICENSE
+packages/wordpress/source/
 
 # apps/docs is deployed separately (static export to umutyaldiz.com) and is
 # not part of this public repo or any published npm package.

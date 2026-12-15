@@ -86,20 +86,22 @@ The plugin bundles the player and does not contact any other service by default.
 * **Google Cast SDK** (www.gstatic.com) — lets the viewer play the video on a Chromecast. Used only with the `cast` advanced option, and only in Chrome or Edge over HTTPS. The SDK is downloaded when the player loads, to find Cast devices on the viewer's network. When the viewer starts casting, the video URL, title, poster image and current position are sent to the chosen Cast device, which plays the video from your server. Terms of Service: https://developers.google.com/cast/docs/terms — Privacy Policy: https://policies.google.com/privacy
 * **GeoJS** (get.geojs.io) — finds the viewer's country to allow or block the video by country. Used only with the `geoChecker` advanced option, unless you set its `apiUrl` to your own service. When the player loads, before the video can start, one request is sent to get.geojs.io; GeoJS reads the country from the viewer's IP address and returns its country code (`country_code`). No other data is sent. Terms of Service: https://www.geojs.io/tos/ — Privacy Policy: https://www.geojs.io/privacy/
 * **YouTube** (www.youtube.com, www.youtube-nocookie.com) — plays YouTube videos with the player's controls. Used only when you enter a YouTube link as the video source. When the player loads, the YouTube IFrame API is downloaded from www.youtube.com and the video is loaded from www.youtube-nocookie.com with its video ID and the page URL; YouTube may set cookies once the video plays. Terms of Service: https://www.youtube.com/t/terms — Privacy Policy: https://policies.google.com/privacy
-* **Share buttons** (x.com, facebook.com, linkedin.com, reddit.com, t.me, wa.me) — used only with the `share` advanced option. Nothing is sent until the viewer clicks a network; the click opens that network's share page in a new window with the page URL and video title. Each network's own terms and privacy policy apply: X https://x.com/tos and https://x.com/privacy, Facebook https://www.facebook.com/terms and https://www.facebook.com/privacy/policy, LinkedIn https://www.linkedin.com/legal/user-agreement and https://www.linkedin.com/legal/privacy-policy, Reddit https://redditinc.com/policies/user-agreement and https://www.reddit.com/policies/privacy-policy, Telegram https://telegram.org/tos and https://telegram.org/privacy, WhatsApp https://www.whatsapp.com/legal/terms-of-service and https://www.whatsapp.com/legal/privacy-policy
+* **Share buttons** (x.com, facebook.com, linkedin.com, reddit.com, t.me, wa.me) — used only with the `share` advanced option. Nothing is sent until the viewer clicks a network; the click opens that network's share page in a new window with the page URL and video title. These are plain links: the plugin itself never contacts these networks, and from that point the network's own terms and privacy policy apply.
 * Your own media, subtitle, stream and analytics URLs are loaded from or sent to the servers you enter. The plugin does not send them anywhere else. With the `analytics` advanced option, playback events can also go to the Google Analytics or Google Tag Manager code that your site already loads; the plugin does not load it.
 
 == Source code and building ==
 
 The plugin's own PHP, the block editor script (`blocks/player/index.js`) and `assets/frontend.js` are plain, unminified source files.
 
-The player in `assets/player/` is compiled from TypeScript into plain JavaScript and is **not minified**: names, formatting and comments of the original code are kept, so it can be read and reviewed as it is. Its source is the public HopeCorePlayer repository:
+**The full source code of the player is included in the plugin, in the `source/` folder:** `source/core/src/` holds the TypeScript and CSS source, `source/core/package.json`, `source/core/vite.config.ts` and `source/core/tsconfig.json` the build setup, and `source/wordpress/scripts/build.mjs` the script that builds `assets/player/` and the plugin zip. WordPress never loads this folder.
+
+The player in `assets/player/` is compiled from that source into plain JavaScript and is **not minified**: names, formatting and comments of the original code are kept, so it can be read and reviewed as it is. The CSS inside these files (for example `const css = ...` in a chunk) is the matching `.css` file from `source/core/src/`, inlined with its comments and formatting. The same source is developed in the public HopeCorePlayer repository:
 
 * Source code: https://github.com/umutyaldiz/hopecoreplayer
 * Player source: `packages/core/src` (TypeScript) — every file in `assets/player/` is built from it.
 * WordPress plugin source: `packages/wordpress`.
 
-Every JavaScript file in `assets/player/` starts with a `/*! HopeCorePlayer … */` comment naming its source. Files in `assets/player/chunks/` are named after the source module they are built from; the part after the dash is a content hash. How the names map to the source:
+Every JavaScript file in `assets/player/` starts with a `/*! HopeCorePlayer … */` comment naming its source. Files in `assets/player/chunks/` are named after the source module they are built from; the part after the dash is a content hash. How the names map to the source (`packages/core/src/` in the repository is `source/core/src/` in the plugin):
 
 * `hope-player.js` and `chunks/player-*.js` → the player itself: `packages/core/src/index.ts`, `HopePlayerElement.ts` and the folders `controllers/`, `controls/`, `screens/`, `theme/`, `icons/`, `keyboard/`, `state/`, `events/`, `hls/`, `subtitles/`, `utils/`.
 * Feature chunks are named after the option that loads them and come from `packages/core/src/plugins/<folder>/`, where the folder is the option name in kebab-case: `chunks/analytics-*.js` → `plugins/analytics/`, `chunks/ads-*.js` → `plugins/ads/`, `chunks/segments-*.js` → `plugins/segments/`, `chunks/geoChecker-*.js` → `plugins/geo-checker/`, `chunks/review-*.js` → `plugins/review/`, `chunks/qrResume-*.js` → `plugins/qr-resume/`. Exceptions: `rewardedUnlock` → `plugins/rewarded/`, `liveWallClock` → `plugins/live/`, `statsPanel` → `plugins/stats/`, `debugPanel` → `plugins/debug/`.
@@ -117,7 +119,9 @@ Open-source libraries bundled into the player (loaded only when needed), each fr
 
 * hls.js 1.7.4 (Apache-2.0) — HLS streams; files `assets/player/chunks/hls-*.js` and `hlsLight-*.js` (from `dist/hls.mjs` and `dist/hls.light.mjs`). Source: https://github.com/video-dev/hls.js
 * dash.js 5.3.0 (BSD-3-Clause) — MPEG-DASH streams; file `assets/player/chunks/dash-*.js` (from `dist/modern/esm/dash.all.debug.js`). Source: https://github.com/Dash-Industry-Forum/dash.js
-* qrcode-generator 2.0.4 (MIT) — QR code for "continue on your phone"; file `assets/player/chunks/qrResume-*.js`. Source: https://github.com/kazuhikoarase/qrcode-generator
+* qrcode-generator 2.0.4 (MIT) — QR code for "continue on your phone"; file `assets/player/chunks/qrResume-*.js` (from `dist/qrcode.mjs`). Source: https://github.com/kazuhikoarase/qrcode-generator
+
+The libraries are installed from npm by `npm ci` (versions pinned in the repository's `package-lock.json`); their bundled code is the libraries' own unminified distribution files, unchanged.
 
 == Screenshots ==
 
@@ -131,7 +135,7 @@ Open-source libraries bundled into the player (loaded only when needed), each fr
 
 = 1.22.0 =
 * Player 1.22.0: with the paywall, subscribers no longer stop at the end of the preview (access is checked on the first play), changing the MP4 quality in Safari keeps the position instead of restarting the video, the vertical volume panel no longer closes when the mouse moves slowly up to it, the iPhone "In the browser" fullscreen now fills the whole screen.
-* Plugin: the bundled player is no longer minified (readable code, source comments kept); the readme lists every external service with the data it sends, when, and its terms and privacy policy.
+* Plugin: the full player source is included in the new `source/` folder, the bundled player is no longer minified (readable code, source comments kept); the readme lists every external service with the data it sends, when, and its terms and privacy policy.
 
 = 1.21.0 =
 * Player 1.21.0: the screen stays on while a video plays, balanced subtitle lines, the settings menu opens above the page (no longer cut off by the theme's containers) and closes with Esc, the sticky mini player slides into the corner and back, smaller first download, settings menu fits narrow phones, sound with the iPhone silent switch on.
