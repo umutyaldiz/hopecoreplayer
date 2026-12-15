@@ -1,6 +1,7 @@
-// Copies the player build into the plugin and writes dist/hopecoreplayer-<version>.zip (WordPress.org upload).
+// Builds the unminified player (packages/core/dist-wp), copies it into the plugin and writes dist/hopecoreplayer-<version>.zip (WordPress.org upload).
 //   node packages/wordpress/scripts/build.mjs          → assets + zip
 //   node packages/wordpress/scripts/build.mjs --no-zip → assets only (wp-env / local testing)
+import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +10,7 @@ import { deflateRawSync } from 'node:zlib';
 const here = dirname(fileURLToPath(import.meta.url));
 const plugin = join(here, '..');
 const root = join(plugin, '..', '..');
-const coreDist = join(root, 'packages', 'core', 'dist');
+const coreDist = join(root, 'packages', 'core', 'dist-wp');
 const { version } = JSON.parse(readFileSync(join(root, 'packages', 'core', 'package.json'), 'utf8'));
 
 // Versions in the plugin must match the player it ships.
@@ -26,7 +27,13 @@ for (const [re, text, name] of checks) {
     if (found !== version) throw new Error(`${name} is ${found}, core is ${version}`);
 }
 
-if (!existsSync(join(coreDist, 'hope-player.js'))) throw new Error('Build the core first: npm run build:core');
+// Readable (unminified) player build for WordPress.org; the npm build in packages/core/dist is not touched.
+execFileSync(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--logLevel', 'warn'], {
+    cwd: join(root, 'packages', 'core'),
+    env: { ...process.env, HOPE_READABLE: '1' },
+    stdio: 'inherit',
+});
+if (!existsSync(join(coreDist, 'hope-player.js'))) throw new Error('Readable player build failed');
 
 // Player: JS files only (no source maps / type declarations).
 const target = join(plugin, 'assets', 'player');
@@ -45,26 +52,48 @@ const prune = (dir) => {
 };
 prune(target);
 
-// Source pointer on every minified file (WordPress.org: human-readable source must be documented).
+// Source pointer on every file (WordPress.org: the source must be documented).
 const REPO = 'https://github.com/umutyaldiz/hopecoreplayer';
 const libVersion = (name) => JSON.parse(readFileSync(join(root, 'node_modules', name, 'package.json'), 'utf8')).version;
 const LIBS = [
     [/^hls(Light)?-/, `hls.js ${libVersion('hls.js')} (Apache-2.0), source: https://github.com/video-dev/hls.js`],
-    [/^dash-/, `dash.js ${libVersion('dashjs')} (BSD-3-Clause), source: https://github.com/Dash-Industry-Forum/dash.js`],
+    [/^dash-/, `dash.js ${libVersion('dashjs')} (BSD-3-Clause, unminified dist/modern/esm/dash.all.debug.js), source: https://github.com/Dash-Industry-Forum/dash.js`],
     [/^qrResume-/, `qrcode-generator ${libVersion('qrcode-generator')} (MIT), source: https://github.com/kazuhikoarase/qrcode-generator`],
 ];
 const banner = (name) => {
     const lib = LIBS.find(([re]) => re.test(name))?.[1];
-    const own = `HopeCorePlayer ${version}, minified build of ${REPO} (packages/core/src); build steps: readme.txt, "Source code and building"`;
+    const own = `HopeCorePlayer ${version}, unminified build of ${REPO} (packages/core/src); build steps: readme.txt, "Source code and building"`;
     return `/*! ${lib ? `Includes ${lib}. ` : ''}${own}. */\n`;
 };
+// Our own code stays readable line by line: CSS inlined as one-line strings becomes a multi-line template literal.
+const LONG_STRING = /^(\s*(?:const|let|var) [\w$]+ = )("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')(;?)$/;
+const toTemplate = (literal) => {
+    const value = new Function(`return ${literal}`)();
+    return `\`${value.replace(/\r\n/g, '\n').replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${')}\``;
+};
+const readable = (code) =>
+    code
+        .split('\n')
+        .map((line) => {
+            const m = line.length > 200 && LONG_STRING.exec(line);
+            if (m && m[2].includes('\\n')) return m[1] + toTemplate(m[2]) + m[3];
+            // Lazy language loaders (import.meta.glob): one entry per line.
+            if (line.length > 200 && line.includes('"./locales/')) return line.replace(/, ("\.\/locales\/)/g, ',\n  $1');
+            return line;
+        })
+        .join('\n')
+        // CRLF of the CSS sources inside template literals.
+        .replace(/\\r\n/g, '\n')
+        // Icon font data URI: CSS string line continuations (backslash + newline) keep lines short.
+        .replace(/(base64,)([A-Za-z0-9+/=]{200,})/g, (_, head, data) => head + data.match(/.{1,100}/g).join('\\\\\n'));
 const stamp = (dir) => {
     for (const name of readdirSync(dir)) {
         const p = join(dir, name);
         if (statSync(p).isDirectory()) stamp(p);
         else if (name.endsWith('.js')) {
             // Source maps are not shipped: drop the dangling reference.
-            const code = readFileSync(p, 'utf8').replace(/\n?\/\/# sourceMappingURL=\S+\s*$/, '\n');
+            let code = readFileSync(p, 'utf8').replace(/\n?\/\/# sourceMappingURL=\S+\s*$/, '\n');
+            if (!LIBS.some(([re]) => re.test(name)) || name.startsWith('qrResume-')) code = readable(code);
             writeFileSync(p, banner(name) + code);
         }
     }
@@ -72,12 +101,28 @@ const stamp = (dir) => {
 stamp(target);
 cpSync(join(root, 'LICENSE'), join(plugin, 'LICENSE'));
 
+// Player source inside the plugin (WordPress.org guideline 4: "Include the source code in the deployed plugin").
+const source = join(plugin, 'source');
+rmSync(source, { recursive: true, force: true });
+const core = join(root, 'packages', 'core');
+cpSync(join(core, 'src'), join(source, 'core', 'src'), { recursive: true });
+for (const f of ['package.json', 'tsconfig.json', 'vite.config.ts']) cpSync(join(core, f), join(source, 'core', f));
+cpSync(join(here, 'build.mjs'), join(source, 'wordpress', 'scripts', 'build.mjs'));
+writeFileSync(
+    join(source, 'README.md'),
+    `# HopeCorePlayer ${version} — player source\n\n` +
+        'TypeScript and CSS source of the player in `assets/player/`, copied from the public repository ' +
+        `${REPO} (\`packages/core\`, and \`packages/wordpress/scripts/build.mjs\`).\n\n` +
+        'Build (Node.js 20+): clone the repository, `npm ci`, then `npm run build:wp`.\n' +
+        'This folder is not loaded by WordPress.\n'
+);
+
 const walk = (dir) =>
     readdirSync(dir).flatMap((name) => {
         const p = join(dir, name);
         return statSync(p).isDirectory() ? walk(p) : [p];
     });
-const files = ['hopecoreplayer.php', 'uninstall.php', 'readme.txt', 'LICENSE', 'includes', 'blocks', 'assets']
+const files = ['hopecoreplayer.php', 'uninstall.php', 'readme.txt', 'LICENSE', 'includes', 'blocks', 'assets', 'source']
     .flatMap((p) => (statSync(join(plugin, p)).isDirectory() ? walk(join(plugin, p)) : [join(plugin, p)]))
     .sort();
 const size = files.reduce((n, f) => n + statSync(f).size, 0);
