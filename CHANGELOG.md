@@ -14,6 +14,20 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ## [Unreleased]
 
+## [1.23.0] — 2026-12-18
+
+### Added
+
+- **Server-side ads (SSAI) and HLS Interstitials** — new `ssai` option for ads that your server puts into the stream. The player reads the ad markers from the manifest and handles the viewer side: ad mode on the controls ("Ad 1 / 2 · 0:12", locked seek bar), a "Learn more" button for the ad's click-through, a "Skip ad" button, and the tracking beacons. Two standard ways are supported:
+  - **Stitched ads** — the ad segments are inside the stream, marked with an `EXT-X-DATERANGE` that carries SVTA 2053 Ad Creative Signaling (`CLASS="urn:svta:advertising-wg:ad-creative-signaling"`, base64 JSON with the ad break, its ads, `clickThrough`, `skipOffset` and tracking URLs).
+  - **HLS Interstitials (Apple)** — `X-ASSET-URI` or `X-ASSET-LIST` with `CUE` (pre / post / once), `X-RESTRICT` and `X-SKIP-CONTROL-OFFSET` / `-DURATION`, played by hls.js in the same video element. Tracking comes from the same SVTA JSON on the DATERANGE, at the asset list root or on each asset.
+
+  Beacons: impression, start, quartiles, complete, skip, pause / resume, mute / unmute, fullscreen, click tracking, error, offset events and pod start / end, with the VAST macros `[TIMESTAMP]`, `[CACHEBUSTING]`, `[ADPLAYHEAD]`, `[CONTENTPLAYHEAD]` and `[ERRORCODE]`. Each one is sent once (rewinding in DVR does not count it again), a skipped ad is not counted as complete, and beacons go only with ads consent. `beforeBeacon` can sign, change or stop each URL; `mapSignal` reads your own marker format; `scte35Breaks` shows ad mode during plain SCTE-35 breaks. New event `hp:adtracking`; `hp:adstart`, `hp:adend`, `hp:adprogress`, `hp:adclick` and `hp:adskip` carry an `ssai` field. The code is a separate 7 KB (gzip) chunk that loads with hls.js only when `ssai` is on.
+
+### Changed
+
+- **hls.js 1.7.4 → 1.7.5** — a patch release with fixes for live and Low-Latency HLS (a hang with a large discontinuity sequence, resuming after an origin restart), fMP4 start and seek timing, subtitles that stopped loading after one failed segment, and EME teardown on LG webOS.
+
 ## [1.22.0] — 2026-12-09
 
 ### Changed

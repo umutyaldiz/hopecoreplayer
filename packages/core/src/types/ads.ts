@@ -532,3 +532,99 @@ export interface DaiOptions {
     fallbackStreamUrl?: string;
     adTagParameters?: Record<string, string>;
 }
+
+/** SVTA 2053 Ad Creative Signaling takip olayı: `type` (impression, start, firstQuartile, midpoint, thirdQuartile, complete, pause, resume, mute, unmute, skip, clickTracking, error, podStart, podEnd…), `offset` saniye. */
+export interface SsaiTrackingEvent {
+    type: string;
+    urls: string[];
+    offset?: number;
+}
+
+/** SVTA 2053 slot: pod içindeki tek reklam. `start` pod başına göre saniye. */
+export interface SsaiSlot {
+    id?: string;
+    type?: string;
+    start: number;
+    duration: number;
+    identifiers?: Array<{ scheme: string; value: string }>;
+    tracking?: SsaiTrackingEvent[];
+    skipOffset?: number;
+    clickThrough?: string;
+    $remote?: { tracking?: string; slots?: string };
+}
+
+/** SVTA 2053 pod: reklam arası. `start` sinyalin bağlı olduğu ana (DATERANGE START-DATE) göre saniye. */
+export interface SsaiPod {
+    id?: string;
+    start?: number;
+    duration: number;
+    slots: SsaiSlot[];
+    tracking?: SsaiTrackingEvent[];
+    $remote?: { tracking?: string; slots?: string };
+}
+
+/** Oynayan reklamın bilgisi — `hp:adstart`, `hp:adtracking`, `hp:adclick`, `hp:adskip` olaylarında `ssai`. */
+export interface SsaiAdInfo {
+    /** 'stitched': segmentleri yayına gömülü; 'interstitial': HLS Interstitials ile ayrı asset; 'scte35': yalnızca SCTE-35 işareti. */
+    source: 'stitched' | 'interstitial' | 'scte35';
+    /** Reklam arasının kimliği (DATERANGE ID ya da pod id). */
+    breakId: string;
+    /** Reklamın kimliği (slot id); bilinmiyorsa breakId + sıra. */
+    adId: string;
+    /** Pod içindeki sıra (1'den) ve toplam reklam sayısı. */
+    position: number;
+    total: number;
+    /** Reklam süresi (saniye); bilinmiyorsa null. */
+    duration: number | null;
+    /** Reklam kimlikleri (ör. { scheme: 'urn:smpte:ul:…', value: 'AD-ID' }). */
+    identifiers: Array<{ scheme: string; value: string }>;
+    clickThrough: string | null;
+}
+
+/** `hp:adtracking` olayının ayrıntısı. */
+export interface SsaiTrackingDetail {
+    /** Olay adı (impression, start, firstQuartile, …, podStart, podEnd). */
+    event: string;
+    /** Gönderilen (makroları doldurulmuş) adresler; gizlilik onayı yoksa ya da `tracking: false` ise boş. */
+    urls: string[];
+    /** Olay reklama mı reklam arasına mı ait. */
+    level: 'slot' | 'pod';
+    ad: SsaiAdInfo;
+}
+
+/** `ssai.mapSignal`: standart dışı DATERANGE / asset list alanlarından pod üretmek için. */
+export interface SsaiSignalSource {
+    /** 'daterange': gömülü reklam arası DATERANGE'ı; 'interstitial': interstitial DATERANGE'ı; 'asset-list': X-ASSET-LIST yanıtı. */
+    kind: 'daterange' | 'interstitial' | 'asset-list';
+    id: string;
+    class: string;
+    /** DATERANGE öznitelikleri (X-…), ya da asset list için JSON'un kendisi. */
+    attributes: Record<string, unknown>;
+    /** Asset list içindeki reklamlar (yalnızca 'asset-list'). */
+    assets?: Array<Record<string, unknown>>;
+    /** Reklam arasının süresi (saniye), biliniyorsa. */
+    duration: number | null;
+}
+
+/**
+ * Sunucu taraflı reklam (SSAI) ve HLS Interstitials: reklam yayından gelir, player reklam arayüzünü, takip
+ * piksellerini (SVTA 2053 Ad Creative Signaling), tıklamayı ve atlamayı yönetir. hls.js ile çalışır (MSE gerekir).
+ */
+export interface SsaiOptions {
+    /** HLS Interstitials (`CLASS="com.apple.hls.interstitial"`) reklam olarak gösterilsin — varsayılan true. */
+    interstitials?: boolean;
+    /** Takip pikselleri gönderilsin (reklam onayı gerekir) — varsayılan true. `false`: yalnızca `hp:adtracking` olayı. */
+    tracking?: boolean;
+    /** Yalnızca SCTE-35 ile işaretli (CUE-OUT / CUE-IN) gömülü reklam aralarında da reklam arayüzü — varsayılan false. */
+    scte35Breaks?: boolean;
+    /** `clickThrough` varsa "Daha fazla bilgi" düğmesi — varsayılan true. */
+    clickThrough?: boolean;
+    /** `skipOffset` / `X-SKIP-CONTROL-OFFSET` varsa "Reklamı geç" düğmesi — varsayılan true. */
+    skip?: boolean;
+    /** Reklam sırasında ileri sarma engellensin — varsayılan true. */
+    lockSeek?: boolean;
+    /** Takip adresini göndermeden önce değiştir (kendi makroların); `false` gönderme. */
+    beforeBeacon?: (url: string, detail: Omit<SsaiTrackingDetail, 'urls'>) => string | false | void;
+    /** Standart dışı işaretleri pod'a çevir (ör. kendi `X-AD-…` öznitelikleriniz). `undefined` dönerse SVTA okunur, `null` yok sayılır. */
+    mapSignal?: (source: SsaiSignalSource) => SsaiPod | null | undefined;
+}

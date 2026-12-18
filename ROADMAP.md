@@ -4,7 +4,7 @@ What we are working on, what comes next, and what is out of scope. Dates are not
 
 **Have a say:** vote with 👍 on an issue, or open an idea in [GitHub Discussions](https://github.com/umutyaldiz/hopecoreplayer/discussions). Every release is listed in the [CHANGELOG](./CHANGELOG.md).
 
-Last updated: 2026-12-09 (version 1.22.0).
+Last updated: 2026-12-18 (version 1.23.0).
 
 ## Principles
 
@@ -56,6 +56,7 @@ These are left out on purpose. Most of them can be built as a plugin with the [p
 
 | Version | Highlights |
 |---|---|
+| 1.23.0 | Server-side ads and HLS Interstitials (`ssai`): ad mode, "Learn more", skip, SVTA tracking beacons |
 | 1.22.0 | Paywall subscribers play without a stop, Safari quality change keeps the position, iPhone in-browser fullscreen fix |
 | 1.21.0 | Outstream video ads (sticky, refill, Prebid), screen stays on while playing, settings menu above the page |
 | 1.20.0 | `player.state` with `useHopeState` for React and Vue |

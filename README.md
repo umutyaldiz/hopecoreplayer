@@ -56,7 +56,7 @@ That's it: HLS, the quality menu, captions and keyboard shortcuts work out of th
 
 > Use the full `…/dist/hope-player.js` path on CDNs — the player loads its plugins as relative chunks next to that file. unpkg (`https://unpkg.com/@hopeplayer/core@1/dist/hope-player.js`) and esm.sh work the same way.
 >
-> **In production, pin an exact version** (`@hopeplayer/core@1.22.0/dist/hope-player.js`): CDNs cache version ranges like `@1` for a while, so a new release can take time to show up, while an exact version URL never changes and is cached for good. Plugin chunks have content hashes in their names (`ads-DPL7m9PV.js`), so a new release never serves a stale chunk.
+> **In production, pin an exact version** (`@hopeplayer/core@1.23.0/dist/hope-player.js`): CDNs cache version ranges like `@1` for a while, so a new release can take time to show up, while an exact version URL never changes and is cached for good. Plugin chunks have content hashes in their names (`ads-DPL7m9PV.js`), so a new release never serves a stale chunk.
 
 ## Install with npm
 
@@ -96,6 +96,7 @@ See the [install guide](https://umutyaldiz.com/hopecoreplayer/install) for Vue, 
 
 **Monetization**
 - Google IMA: preroll / midroll / postroll, VMAP, overlay ads, retry and waterfall, OM SDK, SCTE-35 for live, Google DAI.
+- Server-side ads from your own stitcher: HLS Interstitials and SVTA 2053 ad signaling (`ssai`): ad mode, "Learn more", skip, impression / quartile beacons.
 - Prebid video header bidding (direct VAST or GAM, with custom `cust_params`), consent (TCF / USP / GPP).
 - Rewarded quality unlock, sponsorship layer from your own API, pause ads, outstream (in-article, ad-only) slots, rule-driven Ad Manager out-of-page ads (`adTriggers`).
 - Paywall with a free preview that hooks into your membership system (`checkAccess`, subscribe / sign-in callbacks), and a moving personal watermark against screen-recording piracy.

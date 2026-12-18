@@ -26,6 +26,7 @@ const path = (name) => (name === 'react-native' ? join(root, 'packages/react-nat
 const WEIGHTS = {
     'drm-dash': 80,
     scte35: 72,
+    ssai: 60,
     'content-ops': 62,
     mobile: 54,
     ads: 53,

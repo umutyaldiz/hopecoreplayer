@@ -1,6 +1,6 @@
 import type { HopeLocale, HopeLocaleStrings } from '../i18n/types';
 import type { PluginEntry } from '../plugin-api/types';
-import type { AdTriggersOptions, AdsOptions, DaiOptions, OutstreamOptions, PauseAdOptions, RewardedUnlockOptions, SponsorshipOptions } from './ads';
+import type { AdTriggersOptions, AdsOptions, DaiOptions, OutstreamOptions, PauseAdOptions, RewardedUnlockOptions, SponsorshipOptions, SsaiOptions } from './ads';
 import type { AccessibilityOptions, AgeGateOptions, AmbientOptions, AudioDescriptionOptions, AudioOptions, CastOptions, ClipOptions, ContextMenuOptions, CountdownScreenOptions, CourseOptions, DocumentPipOptions, DubbingOptions, GeoCheckerOptions, GestureOptions, HeatmapOptions, HistoryOptions, InViewAutoplayOptions, InteractiveOptions, LiveWallClockOptions, LoopSectionOptions, MarkersOptions, MultiviewOptions, PaywallOptions, PlaylistOptions, PodcastOptions, PrivacyOptions, QrResumeOptions, ReactionsOptions, ReconnectOptions, RedirectScreenOptions, ReviewOptions, SegmentItem, ShareOptions, SignLanguageOptions, SkipButtonsOptions, SkipSegment, SnapshotOptions, SpriteThumbnailsOptions, StableVolumeOptions, StickyOptions, StoryOptions, TapGesture, TouchLockOptions, TranscriptOptions, WatchPartyOptions, WatermarkOptions } from './features';
 import type { HopeAnalyticsOptions, HopeCmcdOptions, HopeDashOptions, HopeDrmOptions, HopeHlsOptions, HopeSourceFormat, HopeSourceOption, HopeSubtitleOption, HopeThemePreset, QualityLimitOptions } from './media';
 export * from './media';
@@ -298,6 +298,11 @@ export interface HopePlayerOptions {
     liveWallClock?: boolean | LiveWallClockOptions;
     /** Google IMA DAI (sunucu taraflı reklam ekleme) — canlı stream manifest'i StreamManager üzerinden istenir. */
     dai?: DaiOptions;
+    /**
+     * Sunucu taraflı reklam (SSAI) ve HLS Interstitials: reklam yayından gelir; player reklam arayüzünü, SVTA 2053 Ad Creative
+     * Signaling takip piksellerini, tıklamayı ve atlamayı yönetir. hls.js ile (MSE) çalışır.
+     */
+    ssai?: boolean | SsaiOptions;
     /**
      * SCTE-35 reklam arası sinyallerini okur — HLS (EXT-X-CUE-OUT / CUE-OUT-CONT / CUE-IN, EXT-OATCLS-SCTE35, EXT-X-SCTE35,
      * EXT-X-SPLICEPOINT-SCTE35, EXT-X-DATERANGE SCTE35-OUT/IN/CMD) ve DASH (EventStream / emsg, urn:scte:scte35:2013:xml,
