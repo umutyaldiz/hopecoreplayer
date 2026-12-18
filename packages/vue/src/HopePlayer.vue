@@ -38,10 +38,11 @@ const emit = defineEmits<{
     scte35: [detail: HopePlayerEventMap['hp:scte35']['detail']];
     adbreakstart: [detail: HopePlayerEventMap['hp:adbreakstart']['detail']];
     adbreakend: [detail: HopePlayerEventMap['hp:adbreakend']['detail']];
+    adtracking: [detail: HopePlayerEventMap['hp:adtracking']['detail']];
 }>();
 
 /** Ayrıntısıyla aynen iletilen olaylar (`hp:` öneki atılır). */
-const DETAIL_EVENTS = ['timeupdate', 'volumechange', 'seeking', 'seeked', 'loadedmetadata', 'sourcechange', 'subtitlechange', 'dubbing', 'fullscreen', 'chapterchange', 'live', 'scte35', 'adbreakstart', 'adbreakend'] as const;
+const DETAIL_EVENTS = ['timeupdate', 'volumechange', 'seeking', 'seeked', 'loadedmetadata', 'sourcechange', 'subtitlechange', 'dubbing', 'fullscreen', 'chapterchange', 'live', 'scte35', 'adbreakstart', 'adbreakend', 'adtracking'] as const;
 
 const instance = getCurrentInstance();
 

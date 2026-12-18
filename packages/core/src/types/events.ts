@@ -1,5 +1,5 @@
 // `hp:*` olaylarının detay tipleri ve API dönüş tipleri.
-import type { AdTrigger, AdTriggersConfig, Scte35Signal, SponsorshipConfig } from './ads';
+import type { AdTrigger, AdTriggersConfig, Scte35Signal, SponsorshipConfig, SsaiAdInfo, SsaiTrackingDetail } from './ads';
 import type { AccessibilityState, AgeGroup, CourseProgress, PrivacyConsent, ShareNetwork, SignLanguageOptions, SkipSegmentType, StickyCorner, WatchPartyMessage } from './features';
 import type { HopeAnalyticsEvent, HopeQoeMetrics, HopeSourceFormat } from './media';
 
@@ -25,8 +25,8 @@ export type HopePlayerEventMap = {
     'hp:dubbing': CustomEvent<{ index: number; label?: string; srclang?: string }>;
     'hp:ratechange': CustomEvent<{ rate: number }>;
     /** `linear: false` → overlay (non-linear) reklam: içerik durmaz, reklam içeriğin üstünde gösterilir. */
-    'hp:adstart': CustomEvent<{ type: 'preroll' | 'midroll' | 'postroll' | 'outstream'; linear?: boolean; /** Eklenti reklamıysa eklenti adı. */ plugin?: string }>;
-    'hp:adend': CustomEvent<{ type: 'preroll' | 'midroll' | 'postroll' | 'outstream'; linear?: boolean; /** Eklenti reklamıysa eklenti adı. */ plugin?: string }>;
+    'hp:adstart': CustomEvent<{ type: 'preroll' | 'midroll' | 'postroll' | 'outstream'; linear?: boolean; /** Eklenti reklamıysa eklenti adı. */ plugin?: string; /** Yayından gelen reklam (`ssai`). */ ssai?: SsaiAdInfo }>;
+    'hp:adend': CustomEvent<{ type: 'preroll' | 'midroll' | 'postroll' | 'outstream'; linear?: boolean; /** Eklenti reklamıysa eklenti adı. */ plugin?: string; /** Yayından gelen reklam (`ssai`). */ ssai?: SsaiAdInfo }>;
     /**
      * Reklam gösterilemedi. `code`: IMA hata kodu (ör. 1009 boş VAST, 301 zaman aşımı), `vastCode`: VAST hata numarası,
      * `errorType`: 'adLoadError' | 'adPlayError', `breakType`: hangi ara. Zaman aşımında `message` = 'preroll-timeout'.
@@ -163,12 +163,14 @@ export type HopePlayerEventMap = {
     'hp:chapterchange': CustomEvent<{ index: number; title?: string; start?: number; end?: number }>;
     /** Canlı yayında canlı uca gelindi ya da geride kalındı (`behind`: saniye). */
     'hp:live': CustomEvent<{ atLiveEdge: boolean; behind: number }>;
-    /** IMA reklamına tıklandı. */
-    'hp:adclick': CustomEvent<{ type: 'preroll' | 'midroll' | 'postroll' }>;
-    /** IMA reklamı atlandı. */
-    'hp:adskip': CustomEvent<{ type: 'preroll' | 'midroll' | 'postroll' }>;
-    /** IMA reklamının çeyreği geçildi (25 / 50 / 75). */
-    'hp:adprogress': CustomEvent<{ type: 'preroll' | 'midroll' | 'postroll'; quartile: 25 | 50 | 75 }>;
+    /** Reklama tıklandı (IMA ya da `ssai` "Daha fazla bilgi"). */
+    'hp:adclick': CustomEvent<{ type: 'preroll' | 'midroll' | 'postroll'; ssai?: SsaiAdInfo }>;
+    /** Reklam atlandı (IMA ya da `ssai`). */
+    'hp:adskip': CustomEvent<{ type: 'preroll' | 'midroll' | 'postroll'; ssai?: SsaiAdInfo }>;
+    /** Reklamın çeyreği geçildi (25 / 50 / 75). */
+    'hp:adprogress': CustomEvent<{ type: 'preroll' | 'midroll' | 'postroll'; quartile: 25 | 50 | 75; ssai?: SsaiAdInfo }>;
+    /** `ssai`: bir takip olayı gerçekleşti (piksel gönderilmese de). Kendi ölçümünüze iletmek için. */
+    'hp:adtracking': CustomEvent<SsaiTrackingDetail>;
     /** İzleyici ortam ışığını menüden açtı / kapattı. */
     'hp:ambient': CustomEvent<{ on: boolean }>;
     /** Sabit ses açıldı / kapandı. */

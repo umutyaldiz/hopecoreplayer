@@ -1,0 +1,51 @@
+/* ssai: yayından gelen reklamın düğmeleri — reklamcı sayfası (sol üst) ve reklamı geç (sağ alt). */
+.hp-ssai {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    pointer-events: none;
+}
+.hp-ssai[hidden],
+.hp-ssai button[hidden] {
+    display: none;
+}
+.hp-ssai button {
+    position: absolute;
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--hp-chip-border);
+    background: rgba(0, 0, 0, 0.6);
+    color: var(--hp-chip-text);
+    font: 500 13px/1 var(--hp-font-family, system-ui, sans-serif);
+    cursor: pointer;
+    backdrop-filter: blur(var(--hp-chip-blur));
+    -webkit-backdrop-filter: blur(var(--hp-chip-blur));
+}
+.hp-ssai button:hover:not(:disabled) {
+    background: rgba(0, 0, 0, 0.8);
+    border-color: var(--hp-chip-border-hover);
+}
+.hp-ssai button:focus-visible {
+    outline: 2px solid var(--hp-color-accent, #fff);
+    outline-offset: 2px;
+}
+.hp-ssai button:disabled {
+    cursor: default;
+    opacity: 0.85;
+}
+.hp-ssai-learn {
+    top: 12px;
+    left: 12px;
+}
+.hp-ssai-skip {
+    right: 12px;
+    bottom: 72px;
+}
+.video-area[data-compact] .hp-ssai-skip {
+    bottom: 56px;
+}

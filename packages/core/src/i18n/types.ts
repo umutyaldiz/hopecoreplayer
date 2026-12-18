@@ -72,6 +72,10 @@ export interface HopeLocaleStrings {
     adNoticeLoading: string;
     adNoticeEmpty: (preroll: boolean) => string;
     adNoticeCountdown: (seconds: number) => string;
+    /** ssai: yayına gömülü / interstitial reklamın düğmeleri. */
+    ssaiLearnMore: string;
+    ssaiSkip: string;
+    ssaiSkipIn: (seconds: number) => string;
     audioVinyl: string;
     captionSettings: string;
     rewardedButton: string;
@@ -448,6 +452,7 @@ export type PluginStringKey =
     | 'interactiveVotes'
     | AgeGateStringKey
     | AdNoticeStringKey
+    | SsaiStringKey
     | PaywallStringKey
     | ClipStringKey
     | PartyStringKey
@@ -487,6 +492,7 @@ export type AgeGateStringKey =
     | 'ageGateRetry'
     | 'ageGatePassed';
 export type AdNoticeStringKey = 'adNoticeLoading' | 'adNoticeEmpty' | 'adNoticeCountdown';
+export type SsaiStringKey = 'ssaiLearnMore' | 'ssaiSkip' | 'ssaiSkipIn';
 export type PaywallStringKey = 'paywallTitle' | 'paywallText' | 'paywallSubscribe' | 'paywallLogin' | 'paywallPreview';
 export type ClipStringKey =
     | 'clip'

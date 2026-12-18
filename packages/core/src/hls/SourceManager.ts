@@ -28,6 +28,8 @@ export interface HlsQualityLevel {
 }
 
 type HlsModule = typeof import('hls.js');
+/** SSAI eklentisi: hls.js örneğine bağlanır, bıraktığı fonksiyonu döner. */
+export type SsaiAttach = (hls: unknown, events: Record<string, string>) => () => void;
 type HlsInstance = InstanceType<HlsModule['default']>;
 
 type MediaSourceType = 'hls' | 'dash' | 'mp4' | 'youtube' | 'unknown';
@@ -175,6 +177,9 @@ export class SourceManager {
     /** SCTE-35 sinyal alıcısı (`options.scte35`); null = kapalı. */
     private scte35: Scte35Sink | null = null;
     private scte35Cleanup: (() => void) | null = null;
+    /** `options.ssai`: parçayı yükleyen fonksiyon; null = kapalı. */
+    private ssai: (() => Promise<SsaiAttach | null>) | null = null;
+    private ssaiCleanup: (() => void) | null = null;
 
     constructor(
         video: HTMLVideoElement,
@@ -198,6 +203,11 @@ export class SourceManager {
     /** SCTE-35 sinyallerini okumayı aç / kapat — sonraki `load()`'da uygulanır. */
     setScte35(sink: Scte35Sink | null): void {
         this.scte35 = sink;
+    }
+
+    /** SSAI / HLS Interstitials — sonraki `load()`'da uygulanır (hls.js tam paketi). */
+    setSsai(loader: (() => Promise<SsaiAttach | null>) | null): void {
+        this.ssai = loader;
     }
 
     /** Bu kaynak zaten yüklü ve hatasız mı — aynı kaynak için yeniden yükleme (başa sarma) gerekmez. */
@@ -421,9 +431,14 @@ export class SourceManager {
     private async attachHlsJs(src: string): Promise<void> {
         // Diğer tarayıcılar: hls.js'i yalnızca gerektiğinde yükle. İki paket ayrı parçalarda — biri seçilince öbürü inmez.
         // Hafif pakette EME ve CMCD yok — o zaman tam paket.
-        const build = this.hlsOptions.build === 'light' && !hasDrm(this.drm) && !this.cmcd ? 'light' : 'full';
+        // Hafif pakette interstitial yok — SSAI açıksa tam paket.
+        const build = this.hlsOptions.build === 'light' && !hasDrm(this.drm) && !this.cmcd && !this.ssai ? 'light' : 'full';
         const sink = this.scte35;
-        const [{ default: Hls }, scte] = await Promise.all([build === 'light' ? import('hls.js/light') : import('hls.js'), sink ? import('../scte35') : null]);
+        const [{ default: Hls }, scte, ssai] = await Promise.all([
+            build === 'light' ? import('hls.js/light') : import('hls.js'),
+            sink ? import('../scte35') : null,
+            this.ssai ? this.ssai() : null,
+        ]);
         // import sırasında başka bir kaynak yüklenmiş olabilir.
         if (this.last?.src !== src) return;
 
@@ -443,6 +458,10 @@ export class SourceManager {
         if (scte && sink) {
             this.scte35Cleanup?.();
             this.scte35Cleanup = scte.watchHlsJs(hls as unknown as Parameters<typeof scte.watchHlsJs>[0], Hls.Events.FRAG_CHANGED, this.video, sink);
+        }
+        if (ssai) {
+            this.ssaiCleanup?.();
+            this.ssaiCleanup = ssai(hls, Hls.Events as unknown as Record<string, string>);
         }
         let parsed = false;
         let mediaRecoveryTried = false;
@@ -661,6 +680,8 @@ export class SourceManager {
         this.nativeAudioCleanup?.();
         this.scte35Cleanup?.();
         this.scte35Cleanup = null;
+        this.ssaiCleanup?.();
+        this.ssaiCleanup = null;
         if (this.hls) {
             this.hls.destroy();
             this.hls = null;

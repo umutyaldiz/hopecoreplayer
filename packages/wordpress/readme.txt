@@ -4,7 +4,7 @@ Tags: video player, hls, video ads, vast, audio player
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.22.0
+Stable tag: 1.23.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -87,7 +87,7 @@ The plugin bundles the player and does not contact any other service by default.
 * **GeoJS** (get.geojs.io) — finds the viewer's country to allow or block the video by country. Used only with the `geoChecker` advanced option, unless you set its `apiUrl` to your own service. When the player loads, before the video can start, one request is sent to get.geojs.io; GeoJS reads the country from the viewer's IP address and returns its country code (`country_code`). No other data is sent. Terms of Service: https://www.geojs.io/tos/ — Privacy Policy: https://www.geojs.io/privacy/
 * **YouTube** (www.youtube.com, www.youtube-nocookie.com) — plays YouTube videos with the player's controls. Used only when you enter a YouTube link as the video source. When the player loads, the YouTube IFrame API is downloaded from www.youtube.com and the video is loaded from www.youtube-nocookie.com with its video ID and the page URL; YouTube may set cookies once the video plays. Terms of Service: https://www.youtube.com/t/terms — Privacy Policy: https://policies.google.com/privacy
 * **Share buttons** (x.com, facebook.com, linkedin.com, reddit.com, t.me, wa.me) — used only with the `share` advanced option. Nothing is sent until the viewer clicks a network; the click opens that network's share page in a new window with the page URL and video title. These are plain links: the plugin itself never contacts these networks, and from that point the network's own terms and privacy policy apply.
-* Your own media, subtitle, stream and analytics URLs are loaded from or sent to the servers you enter. The plugin does not send them anywhere else. With the `analytics` advanced option, playback events can also go to the Google Analytics or Google Tag Manager code that your site already loads; the plugin does not load it.
+* Your own media, subtitle, stream and analytics URLs are loaded from or sent to the servers you enter. The plugin does not send them anywhere else. With the `analytics` advanced option, playback events can also go to the Google Analytics or Google Tag Manager code that your site already loads; the plugin does not load it. With the `ssai` advanced option, the ad tracking URLs that your own stream lists (for example an impression URL of your ad server) are requested when the viewer reaches that point of the ad, only when the viewer allows ads.
 
 == Source code and building ==
 
@@ -117,7 +117,7 @@ To build it yourself (Node.js 20 or newer):
 
 Open-source libraries bundled into the player (loaded only when needed), each from its unminified distribution file:
 
-* hls.js 1.7.4 (Apache-2.0) — HLS streams; files `assets/player/chunks/hls-*.js` and `hlsLight-*.js` (from `dist/hls.mjs` and `dist/hls.light.mjs`). Source: https://github.com/video-dev/hls.js
+* hls.js 1.7.5 (Apache-2.0) — HLS streams; files `assets/player/chunks/hls-*.js` and `hlsLight-*.js` (from `dist/hls.mjs` and `dist/hls.light.mjs`). Source: https://github.com/video-dev/hls.js
 * dash.js 5.3.0 (BSD-3-Clause) — MPEG-DASH streams; file `assets/player/chunks/dash-*.js` (from `dist/modern/esm/dash.all.debug.js`). Source: https://github.com/Dash-Industry-Forum/dash.js
 * qrcode-generator 2.0.4 (MIT) — QR code for "continue on your phone"; file `assets/player/chunks/qrResume-*.js` (from `dist/qrcode.mjs`). Source: https://github.com/kazuhikoarase/qrcode-generator
 
@@ -132,6 +132,9 @@ The libraries are installed from npm by `npm ci` (versions pinned in the reposit
 5. Settings → HopeCorePlayer.
 
 == Changelog ==
+
+= 1.23.0 =
+* Player 1.23.0: ads that your own server puts into the stream (server-side ad insertion with SVTA ad signaling, and HLS Interstitials) get the ad controls, a "Learn more" button, a skip button and the ad tracking requests listed in the stream, with the `ssai` advanced option; hls.js 1.7.5.
 
 = 1.22.0 =
 * Player 1.22.0: with the paywall, subscribers no longer stop at the end of the preview (access is checked on the first play), changing the MP4 quality in Safari keeps the position instead of restarting the video, the vertical volume panel no longer closes when the mouse moves slowly up to it, the iPhone "In the browser" fullscreen now fills the whole screen.
@@ -171,6 +174,9 @@ The libraries are installed from npm by `npm ci` (versions pinned in the reposit
 * First WordPress.org release, with player 1.14.1: block, shortcode, settings page, optional core Video block replacement.
 
 == Upgrade Notice ==
+
+= 1.23.0 =
+Ad controls, "Learn more", skip and tracking for ads stitched into your stream (ssai advanced option), hls.js 1.7.5.
 
 = 1.22.0 =
 Paywall subscribers play without a stop, Safari quality change keeps the position, iPhone in-browser fullscreen fills the screen, volume panel fix.

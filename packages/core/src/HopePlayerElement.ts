@@ -717,9 +717,9 @@ export class HopePlayerElement extends ElementBase {
         this.lastSynced = null;
     }
 
-    /** Toolbar'ın reklam düğmelerinin hedefi: IMA reklamı ya da outstream. */
+    /** Toolbar'ın reklam düğmelerinin hedefi: SSAI, IMA reklamı ya da outstream. */
     private adPlayback(): Pick<AdsController, 'toggleAdPlayPause' | 'isAdPaused' | 'getAdVolume' | 'setAdVolume' | 'toggleAdMute'> | null {
-        return this.ads.ima ?? this.outstream.instance;
+        return this.ads.ssaiPlayback() ?? this.ads.ima ?? this.outstream.instance;
     }
 
     /** Reklam/consent-farkında plugin'lerin (gesture/sticky/in-view-autoplay) ortak sorgusu. */
@@ -1310,7 +1310,9 @@ export class HopePlayerElement extends ElementBase {
         const cmcd = options.cmcd ? { ...(options.cmcd === true ? {} : options.cmcd) } : null;
         if (cmcd && !cmcd.contentId && options.id) cmcd.contentId = options.id;
         this.sourceManager.configure(options.hls, { dash: options.dash, drm: options.drm, qualityLimit: options.qualityLimit, cmcd });
-        this.ads.applyScte35(!!(options.scte35 || (typeof options.ads === 'object' && options.ads.live?.scte35)));
+        const ssai = options.ssai;
+        this.ads.applyScte35(!!(options.scte35 || (typeof options.ads === 'object' && options.ads.live?.scte35) || (typeof ssai === 'object' && ssai.scte35Breaks)));
+        this.ads.applySsai(ssai);
         await this.applyAnalytics(options);
         this.errorScreen.dismiss();
         this.reconnect?.reset();

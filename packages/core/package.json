@@ -1,6 +1,6 @@
 {
   "name": "@hopeplayer/core",
-  "version": "1.22.0",
+  "version": "1.23.0",
   "description": "HopePlayer core — dependency-free <hope-player> custom element (Shadow DOM + Tailwind)",
   "keywords": ["video-player", "video", "player", "html5-video", "hls", "m3u8", "web-component", "custom-element", "ima", "vast", "vmap", "prebid", "ads", "monetization", "chromecast", "airplay", "subtitles", "shadow-dom", "audio-player", "live-streaming", "scte-35", "dai", "om-sdk", "rewarded-ads", "sprite-thumbnails", "typescript", "hopeplayer"],
   "repository": {
@@ -44,7 +44,7 @@
   },
   "dependencies": {
     "dashjs": "^5.3.0",
-    "hls.js": "^1.7.4",
+    "hls.js": "^1.7.5",
     "qrcode-generator": "2.0.4"
   },
   "devDependencies": {

@@ -89,6 +89,7 @@ const FORWARDED_EVENTS = [
     'hp:scte35',
     'hp:adbreakstart',
     'hp:adbreakend',
+    'hp:adtracking',
 ];
 
 /** React Native'den `call` komutuyla çağrılabilen player yöntemleri. */

@@ -9,8 +9,9 @@ import type { AdTriggers } from '../plugins/ad-triggers';
 import type { DaiController } from '../plugins/dai';
 import type { PauseAd } from '../plugins/pause-ad';
 import type { SponsorshipLayer } from '../plugins/sponsorship';
+import type { SsaiController } from '../plugins/ssai';
 import type { Scte35Tracker } from '../scte35';
-import type { AdsOptions, HopePlayerOptions, Scte35Signal } from '../types';
+import type { AdsOptions, HopePlayerOptions, Scte35Signal, SsaiOptions } from '../types';
 import { getPrivacy, privacyReady } from '../utils/privacy';
 import { type FeatureRegistry, featureKey } from './FeatureSlot';
 import type { FullscreenController } from './FullscreenController';
@@ -63,6 +64,8 @@ export class AdsCoordinator {
     private readonly sponsorship;
     private scte35: Scte35Tracker | null = null;
     private scte35Queue: Scte35Signal[] | null = null;
+    private ssai: SsaiController | null = null;
+    private ssaiLoad: Promise<SsaiController | null> | null = null;
     private readonly scte35Sink = (s: Scte35Signal): void => {
         if (this.scte35) this.scte35.push(s);
         else this.scte35Queue?.push(s);
@@ -238,9 +241,54 @@ export class AdsCoordinator {
         });
     }
 
+    /** `ssai`: yayına gömülü reklam ve HLS Interstitials — parça hls.js ile birlikte iner. */
+    applySsai(value: boolean | SsaiOptions | undefined): void {
+        const opts = value ? (value === true ? {} : value) : null;
+        if (!opts) {
+            this.ctx.sources.setSsai(null);
+            this.dropSsai();
+            return;
+        }
+        this.ssai?.update(opts);
+        const c = this.ctx;
+        this.ssaiLoad ??= import('../plugins/ssai').then(({ installSsai }) => {
+            if (!this.ssaiLoad) return null;
+            this.ssai = installSsai(
+                {
+                    host: c.host,
+                    video: c.video,
+                    videoArea: c.videoArea,
+                    i18n: c.i18n,
+                    blockChrome: () => c.blockChrome(),
+                    unblockChrome: () => c.unblockChrome(),
+                    setAdInfo: (info) => c.controlBar().setAdInfo(info),
+                    disableSeeking: () => c.disableSeeking(),
+                    enableSeeking: () => c.enableSeeking(),
+                    log: (entry) => c.log.add({ source: 'ads', ...entry }),
+                },
+                opts
+            );
+            return this.ssai;
+        });
+        const load = this.ssaiLoad;
+        c.sources.setSsai(() => load.then((ssai) => (ssai ? (hls, events) => ssai.attachHls(hls as Parameters<SsaiController['attachHls']>[0], events) : null)));
+    }
+
+    /** SSAI reklamı oynuyorsa toolbar düğmelerinin hedefi. */
+    ssaiPlayback(): SsaiController | null {
+        return this.ssai?.active ? this.ssai : null;
+    }
+
+    private dropSsai(): void {
+        this.ssai?.destroy();
+        this.ssai = null;
+        this.ssaiLoad = null;
+    }
+
     /** Yeni kaynak: önceki yayının açık reklam arası unutulur. */
     onSourceLoad(): void {
         this.scte35?.reset();
+        this.ssai?.reset();
     }
 
     /** Preroll bekleniyorsa oynatma isteği kapıda tutulur. */
@@ -273,6 +321,7 @@ export class AdsCoordinator {
         this.installing = null;
         this.dai?.destroy();
         this.dai = null;
+        this.dropSsai();
         this.gate.release(false);
     }
 }
