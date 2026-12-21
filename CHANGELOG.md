@@ -14,6 +14,14 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ## [Unreleased]
 
+## [1.23.1] — 2026-12-21
+
+### Security
+- **VPAID ads run in a sandboxed iframe** — the Google IMA SDK (preroll / midroll / postroll and outstream) now uses `VpaidMode.ENABLED` instead of `INSECURE`, so a VPAID ad's JavaScript can no longer access the page. Most VPAID ads keep working; the few that need direct page access no longer play.
+
+### Changed
+- **Live DASH: no third-party clock by default** — dash.js no longer falls back to its default time server (`time.akamai.com`). The clock comes from the manifest's `UTCTiming` element or the stream server's `Date` header. To keep a separate time server, set `dash.settings.streaming.utcSynchronization.defaultTimingSource`.
+
 ## [1.23.0] — 2026-12-18
 
 ### Added

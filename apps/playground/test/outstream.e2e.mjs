@@ -96,6 +96,7 @@ async function testFlow(browser) {
         ok(decodeURIComponent(req.url).includes('bolum=haber'), 'custParams eklendi');
         ok(req.auto === true && req.muted === true, 'sessiz otomatik oynatma bildirildi');
         ok(req.w === 640 && req.h === 360, `16:9 reklam yuvası (${req.w}×${req.h})`);
+        ok(await page.evaluate(() => window.__adsLog.some((e) => e.ev === 'setVpaidMode' && e.v === 1) && !window.__adsLog.some((e) => e.ev === 'setVpaidMode' && e.v === 2)), 'setVpaidMode(ENABLED), INSECURE yok');
         ok((await log(page)).includes('displayContainer.initialize'), 'AdDisplayContainer.initialize');
 
         await loadManager(page);

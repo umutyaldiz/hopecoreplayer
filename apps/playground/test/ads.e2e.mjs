@@ -62,7 +62,7 @@ async function testImaSdkSettings(browser) {
         const settingsLog = await page.evaluate(() => window.__adsLog.filter((e) => e.ev.startsWith('set')));
         ok(settingsLog.some((e) => e.ev === 'setNumRedirects' && e.v === 15), `setNumRedirects(15) çağrıldı — SDK varsayılanı (4) wrapper/redirect zincirli tag'lerde yetersiz kalıyordu (log: ${JSON.stringify(settingsLog)})`);
         ok(settingsLog.some((e) => e.ev === 'setDisableCustomPlaybackForIOS10Plus' && e.v === true), 'setDisableCustomPlaybackForIOS10Plus(true) çağrıldı');
-        ok(settingsLog.some((e) => e.ev === 'setVpaidMode' && e.v === 2), 'setVpaidMode(INSECURE) çağrıldı');
+        ok(settingsLog.some((e) => e.ev === 'setVpaidMode' && e.v === 1) && !settingsLog.some((e) => e.ev === 'setVpaidMode' && e.v === 2), 'setVpaidMode(ENABLED) — VPAID korumalı iframe’de, INSECURE yok');
 
         const vastLoadTimeout = await page.evaluate(() => window.__lastRequest?.vastLoadTimeout);
         ok(vastLoadTimeout === 10000, `AdsRequest.vastLoadTimeout=10000 (SDK'nın kısa varsayılanı çok hoplu redirect zincirinde yetersiz kalıyordu) (${vastLoadTimeout})`);

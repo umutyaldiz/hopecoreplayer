@@ -130,6 +130,10 @@ export class DashEngine {
 
         this.scte35Cleanup = options.scte35?.(player) ?? null;
         player.initialize(video, src, options.autoplay);
+        // No third-party clock (time.akamai.com) unless the page sets one; MPD UTCTiming / Date header still apply
+        if (!(options.dash?.settings as { streaming?: { utcSynchronization?: { defaultTimingSource?: unknown } } } | undefined)?.streaming?.utcSynchronization?.defaultTimingSource) {
+            player.clearDefaultUTCTimingSources();
+        }
     }
 
     private reps(): Representation[] {
