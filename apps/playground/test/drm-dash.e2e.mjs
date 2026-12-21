@@ -1,4 +1,5 @@
 // DASH (dash.js), DRM (ClearKey ile şifreli DASH — ses izi CENC), lisans hatası, QoE / analitik.
+import { readFileSync } from 'node:fs';
 import { launchBrowser, BROWSER } from './_browser.mjs';
 
 const BASE = `http://localhost:${process.env.HOPE_TEST_PORT ?? 5183}`;
@@ -512,6 +513,35 @@ async function testRebuffer(browser) {
     }
 }
 
+async function testUtcTiming(browser) {
+    console.log('\n[13] Canlı DASH: varsayılan saat kaynağı (time.akamai.com) yok; sayfa isterse kendi kaynağı');
+    const base = readFileSync(new URL('../public/dash/clear.mpd', import.meta.url), 'utf8');
+    const ast = new Date(Date.now() - 60000).toISOString();
+    const mpd = base
+        .replace('type="static"', `type="dynamic" availabilityStartTime="${ast}" minimumUpdatePeriod="PT30S"`)
+        .replace(/\s*mediaPresentationDuration="[^"]*"/, '')
+        .replace(/(media|initialization)="/g, '$1="/dash/');
+    for (const custom of [false, true]) {
+        const { page } = await open(browser);
+        try {
+            const clocks = [];
+            await page.route('**/utc/live.mpd', (r) => r.fulfill({ status: 200, contentType: 'application/dash+xml', body: mpd }));
+            await page.route(/time\.(akamai\.com|example\.test)/, (r) => {
+                clocks.push(r.request().url());
+                return r.fulfill({ status: 200, contentType: 'text/plain', body: new Date().toISOString(), headers: { 'access-control-allow-origin': '*' } });
+            });
+            const dash = custom ? { settings: { streaming: { utcSynchronization: { defaultTimingSource: { scheme: 'urn:mpeg:dash:utc:http-iso:2014', value: 'https://time.example.test/' } } } } } : undefined;
+            await setOptions(page, { src: '/utc/live.mpd', muted: true, dash });
+            await page.waitForFunction(() => document.getElementById('player').playbackEngine.engine === 'dash.js', null, { timeout: 8000 }).catch(() => {});
+            await page.waitForTimeout(2500);
+            if (custom) ok(clocks.some((u) => u.includes('time.example.test')) && !clocks.some((u) => u.includes('akamai')), `sayfanın saat kaynağı kullanıldı (${clocks.join(', ')})`);
+            else ok(!clocks.length, `üçüncü taraf saat isteği yok (${clocks.join(', ')})`);
+        } finally {
+            await page.close();
+        }
+    }
+}
+
 async function testNoMse(browser) {
     console.log('\n[7] MSE yok (Windows WebKit): DASH "desteklenmiyor" (kod 4), önceki video sürmez; MP4 yedeğine geçilir');
     const { page } = await open(browser);
@@ -567,6 +597,7 @@ async function testNoMse(browser) {
             await testDashSubtitles(browser);
             await testQualityLimit(browser);
             await testCmcd(browser);
+            await testUtcTiming(browser);
         } else {
             console.log(`\n(${BROWSER}: MediaSource yok — DASH / DRM senaryoları atlandı)`);
             await testNoMse(browser);

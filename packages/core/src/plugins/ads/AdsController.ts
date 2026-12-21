@@ -186,7 +186,7 @@ export class AdsController {
         }
         try {
             if (ima.ImaSdkSettings?.VpaidMode) {
-                ima.settings.setVpaidMode(ima.ImaSdkSettings.VpaidMode.INSECURE);
+                ima.settings.setVpaidMode(ima.ImaSdkSettings.VpaidMode.ENABLED); // sandboxed iframe: VPAID code cannot reach the page
             }
         } catch {
             /* eski SDK sürümünde olmayabilir */

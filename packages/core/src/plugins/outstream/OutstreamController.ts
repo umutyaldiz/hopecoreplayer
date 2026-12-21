@@ -241,7 +241,7 @@ export class OutstreamController {
         set(() => ima.settings.setLocale(this.ctx.locale));
         set(() => ima.settings.setNumRedirects(15));
         set(() => ima.settings.setDisableCustomPlaybackForIOS10Plus(true));
-        set(() => ima.settings.setVpaidMode(ima.ImaSdkSettings.VpaidMode.INSECURE));
+        set(() => ima.settings.setVpaidMode(ima.ImaSdkSettings.VpaidMode.ENABLED)); // sandboxed VPAID
 
         const layer = this.ctx.adLayerEl;
         layer.classList.remove('hp:hidden');
