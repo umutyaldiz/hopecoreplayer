@@ -122,8 +122,10 @@ See the [install guide](https://umutyaldiz.com/hopecoreplayer/install) for Vue, 
 | Firefox | ✅ Automated end-to-end tests nightly and before every release |
 | Safari (macOS), iOS / iPadOS Safari | ✅ Supported — native HLS, iPhone video fullscreen and AirPlay paths are handled; automated WebKit tests nightly and before every release, plus nightly smoke tests in real Safari on macOS and in Safari on the iOS Simulator (playback, seeking, captions, native HLS, QR resume, audio mode); verified manually on iPhone |
 | React Native (iOS / Android WebView) | ✅ Bridge covered by automated tests; WebView behaves like the platform browser |
-| Chromecast / Google TV, Apple TV | ⚠️ Implemented against the official SDKs and covered by tests with simulated SDKs — not yet verified on real devices |
-| Smart TV browsers (Tizen, webOS) | ❌ Not tested |
+| AirPlay (Apple TV, AirPlay TVs) | ✅ Verified on a real device: iPhone Safari → LG webOS TV (AirPlay 2) — play / pause, seeking, HLS stream, and back on the iPhone at the same spot after disconnecting |
+| Chromecast / Google TV | ⚠️ Implemented against the official Cast SDK and covered by tests with a simulated SDK — not yet verified on a real device |
+| Smart TV browser: webOS (LG) | ✅ Verified manually in the LG webOS TV browser: MP4 / WebM, HLS, DASH, DRM, subtitles, live, audio player, remote control (OK, arrow keys, media keys, Magic Remote pointer), fullscreen and the Back key, settings menu, preroll ad |
+| Smart TV browser: Tizen (Samsung) | ❌ Not tested |
 
 **How the cross-browser runs work:** the full end-to-end suite (15 suites — playback, ads, Cast, audio, accessibility, React Native bridge…) runs in Firefox and WebKit on GitHub Actions' Ubuntu 24.04 machines, which have no sound card. That is deliberately strict: it has caught real bugs that a desktop with speakers never shows, such as Firefox reporting a missing audio output as a fatal error, and WebKitGTK / WPE (Linux browsers, WPE-based TVs) losing seeks. Anyone can run the same environment locally with Docker — the official Playwright image, the same steps as CI:
 
