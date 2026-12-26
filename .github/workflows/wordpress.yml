@@ -32,10 +32,15 @@ jobs:
     env:
       TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.workflow_run.head_branch }}
     steps:
-      - name: Checkout
+      # Betik ve sayfa görselleri varsayılan daldan, eklenti sürüm etiketinden.
+      - name: Checkout scripts and assets
+        uses: actions/checkout@v5
+
+      - name: Checkout release
         uses: actions/checkout@v5
         with:
           ref: ${{ env.TAG }}
+          path: release
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -43,9 +48,11 @@ jobs:
           node-version: '24'
 
       - name: Install dependencies
+        working-directory: release
         run: npm ci
 
       - name: Build plugin
+        working-directory: release
         run: npm run build:wp
 
       - name: Deploy to SVN
@@ -53,4 +60,5 @@ jobs:
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+          RELEASE_DIR: release
         run: bash .github/scripts/wp-svn-deploy.sh

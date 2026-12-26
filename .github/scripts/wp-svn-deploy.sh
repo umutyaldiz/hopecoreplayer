@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # WordPress.org SVN: built zip → trunk + tags/<version>, .wordpress-org → assets. DRY_RUN=1 only prints the changes.
+# RELEASE_DIR: checkout of the release tag (zip + version); assets come from the current checkout.
 set -euo pipefail
 
 SLUG=hopecoreplayer
 SVN_URL="https://plugins.svn.wordpress.org/${SLUG}"
 PLUGIN_DIR=packages/wordpress
-VERSION=$(sed -n 's/^ \* Version:[[:space:]]*//p' "${PLUGIN_DIR}/hopecoreplayer.php" | tr -d '\r')
-ZIP="${PLUGIN_DIR}/dist/${SLUG}-${VERSION}.zip"
+ROOT=$(pwd)
+RELEASE="${ROOT}/${RELEASE_DIR:-.}/${PLUGIN_DIR}"
+VERSION=$(sed -n 's/^ \* Version:[[:space:]]*//p' "${RELEASE}/hopecoreplayer.php" | tr -d '\r')
+ZIP="${RELEASE}/dist/${SLUG}-${VERSION}.zip"
 WORK=$(mktemp -d)
 
 # Release tag (v1.2.3) must match the plugin version.
@@ -28,7 +31,7 @@ EXISTS=0
 svn ls "${SVN_URL}/tags/${VERSION}" >/dev/null 2>&1 && EXISTS=1
 
 [[ "${EXISTS}" == "1" ]] || rsync -rc --delete "${WORK}/build/${SLUG}/" trunk/
-rsync -rc --delete "${GITHUB_WORKSPACE:-$OLDPWD}/${PLUGIN_DIR}/.wordpress-org/" assets/
+rsync -rc --delete "${ROOT}/${PLUGIN_DIR}/.wordpress-org/" assets/
 
 svn add --force --quiet trunk assets
 svn status | awk '/^!/ {print substr($0, 9)}' | while IFS= read -r f; do svn rm --quiet "$f"; done
