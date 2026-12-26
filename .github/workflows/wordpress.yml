@@ -1,0 +1,56 @@
+# Eklentiyi WordPress.org'a (SVN) yükler: npm yayını başarıyla bitince ya da elle (tag seçerek).
+# Gerekli secret'lar: SVN_USERNAME (WordPress.org kullanıcı adı), SVN_PASSWORD (profildeki "SVN password").
+name: Deploy to WordPress.org
+
+on:
+  workflow_run:
+    workflows: [Publish to npm]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Yüklenecek sürüm etiketi (ör. v1.23.1)'
+        required: true
+      dry_run:
+        description: 'Yalnızca değişiklikleri göster, gönderme'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wordpress-org
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Otomatik çalışma yalnızca başarılı bir release yayınından sonra.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'release')
+    runs-on: ubuntu-24.04
+    environment: wordpress-org
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.workflow_run.head_branch }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build plugin
+        run: npm run build:wp
+
+      - name: Deploy to SVN
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+        run: bash .github/scripts/wp-svn-deploy.sh
