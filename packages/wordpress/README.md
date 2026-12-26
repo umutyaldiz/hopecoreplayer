@@ -28,6 +28,20 @@ npm run test:wp                        # HOPE_BROWSER=firefox|webkit also works
 - The playground's `public/` folder is served at `/media`.
 - Stop: `docker compose -f packages/wordpress/test/docker-compose.yml down -v`.
 
+## Release to WordPress.org
+
+Every GitHub release goes to [wordpress.org/plugins/hopecoreplayer](https://wordpress.org/plugins/hopecoreplayer/) on its own: after **Publish to npm** succeeds, [wordpress.yml](../../.github/workflows/wordpress.yml) builds the plugin and runs [wp-svn-deploy.sh](../../.github/scripts/wp-svn-deploy.sh), which copies it to SVN `trunk`, tags the version and updates the page assets.
+
+- Secrets: `SVN_USERNAME` (WordPress.org user name) and `SVN_PASSWORD` (the "SVN password" in the WordPress.org profile).
+- By hand: Actions → **Deploy to WordPress.org** → tag (e.g. `v1.23.1`). "Dry run" is on by default and only lists the changes.
+- The release tag must equal the plugin version. A version already on WordPress.org only gets its assets updated.
+
+Page assets (banners, icons, screenshots) live in `.wordpress-org/`. The screenshot captions are in `readme.txt` (`== Screenshots ==`). To regenerate them from the Docker test site:
+
+```bash
+node packages/wordpress/scripts/assets.mjs
+```
+
 ## Layout
 
 | Path | What it does |
