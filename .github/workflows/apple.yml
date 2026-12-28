@@ -14,9 +14,10 @@ on:
 permissions:
   contents: read
 
+# macOS makineleri saatlerce sırada bekleyebiliyor: yeni gece çalışması bekleyen işi iptal etmesin, sırasını beklesin.
 concurrency:
   group: apple-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   safari:
