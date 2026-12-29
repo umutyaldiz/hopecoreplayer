@@ -4,7 +4,7 @@ Tags: video player, hls, video ads, vast, audio player
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.23.1
+Stable tag: 1.24.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -85,6 +85,7 @@ The plugin bundles the player and does not contact any other service by default.
 * **Google Ad Manager GPT** (securepubads.g.doubleclick.net) — display ads shown by the player. Used only with the `pauseAd` advanced option (an ad when the viewer pauses), the `rewardedUnlock` option with a Google Ad Manager ad unit (a rewarded ad when the viewer chooses to watch one), or a display ad in `adTriggers`. At that moment the library is downloaded and an ad request with the page URL, your ad unit path and the slot size is sent to Google Ad Manager. Terms of Service: https://policies.google.com/terms — Privacy Policy: https://policies.google.com/privacy
 * **Google Cast SDK** (www.gstatic.com) — lets the viewer play the video on a Chromecast. Used only with the `cast` advanced option, and only in Chrome or Edge over HTTPS. The SDK is downloaded when the player loads, to find Cast devices on the viewer's network. When the viewer starts casting, the video URL, title, poster image and current position are sent to the chosen Cast device, which plays the video from your server. Terms of Service: https://developers.google.com/cast/docs/terms — Privacy Policy: https://policies.google.com/privacy
 * **GeoJS** (get.geojs.io) — finds the viewer's country to allow or block the video by country. Used only with the `geoChecker` advanced option, unless you set its `apiUrl` to your own service. When the player loads, before the video can start, one request is sent to get.geojs.io; GeoJS reads the country from the viewer's IP address and returns its country code (`country_code`). No other data is sent. Terms of Service: https://www.geojs.io/tos/ — Privacy Policy: https://www.geojs.io/privacy/
+* **Google AdSense script address** (pagead2.googlesyndication.com) — checks whether an ad blocker is on. Used only with the `adblockDetector` advanced option, unless you set its `network` to your own address or to `false`. When the player loads, one `HEAD` request is sent without cookies and without the page address (no referrer), and its response is never read; only whether the request was blocked is used. No ad is loaded. Terms of Service: https://policies.google.com/terms — Privacy Policy: https://policies.google.com/privacy
 * **YouTube** (www.youtube.com, www.youtube-nocookie.com) — plays YouTube videos with the player's controls. Used only when you enter a YouTube link as the video source. When the player loads, the YouTube IFrame API is downloaded from www.youtube.com and the video is loaded from www.youtube-nocookie.com with its video ID and the page URL; YouTube may set cookies once the video plays. Terms of Service: https://www.youtube.com/t/terms — Privacy Policy: https://policies.google.com/privacy
 * **Share buttons** (x.com, facebook.com, linkedin.com, reddit.com, t.me, wa.me) — used only with the `share` advanced option. Nothing is sent until the viewer clicks a network; the click opens that network's share page in a new window with the page URL and video title. These are plain links: the plugin itself never contacts these networks, and from that point the network's own terms and privacy policy apply.
 * Your own media, subtitle, stream and analytics URLs are loaded from or sent to the servers you enter. The plugin does not send them anywhere else. With the `analytics` advanced option, playback events can also go to the Google Analytics or Google Tag Manager code that your site already loads; the plugin does not load it. With the `ssai` advanced option, the ad tracking URLs that your own stream lists (for example an impression URL of your ad server) are requested when the viewer reaches that point of the ad, only when the viewer allows ads. For live MPEG-DASH streams, the player reads the clock time only from the time server your stream's manifest names (its UTCTiming element) or from your stream server's Date header; the default time server of dash.js (time.akamai.com) is turned off.
@@ -133,6 +134,9 @@ The libraries are installed from npm by `npm ci` (versions pinned in the reposit
 
 == Changelog ==
 
+= 1.24.0 =
+* Player 1.24.0: ad blocker detection (`adblockDetector` advanced option). When an ad-blocking extension or a browser's built-in blocker is on, a screen before the video asks the viewer to turn it off for the site and reload, with steps for their browser; optional "Continue anyway".
+
 = 1.23.1 =
 * Player 1.23.1, security: VPAID ads from the Google IMA SDK now run in a sandboxed iframe (`VpaidMode.ENABLED` instead of `INSECURE`), so ad code cannot reach the page.
 * Live DASH streams no longer contact the default dash.js time server (time.akamai.com).
@@ -178,6 +182,9 @@ The libraries are installed from npm by `npm ci` (versions pinned in the reposit
 * First WordPress.org release, with player 1.14.1: block, shortcode, settings page, optional core Video block replacement.
 
 == Upgrade Notice ==
+
+= 1.24.0 =
+Ad blocker detection screen (adblockDetector advanced option).
 
 = 1.23.1 =
 Security: VPAID ads run in a sandboxed iframe; live DASH streams no longer contact time.akamai.com.

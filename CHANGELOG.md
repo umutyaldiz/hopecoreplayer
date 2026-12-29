@@ -14,6 +14,8 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ## [Unreleased]
 
+## [1.24.0] — 2026-12-30
+
 ### Added
 - **Ad blocker detection** — new `adblockDetector` option. If an ad-blocking extension (uBlock Origin, AdBlock, AdGuard…) or a browser's built-in blocker (Opera, Brave Shields, Safari content blockers, Firefox strict tracking protection) is on, a screen opens before the content: a short explanation, 3 steps for the viewer's browser (Brave lion icon, Opera shield, "Aa → Turn Off Content Blockers" on iPhone / iPad, Safari website settings, the extension icon elsewhere), "Reload page" and "I've turned it off, check again" (checks again without a reload and opens the player if the blocker is gone). The content source does not load while the screen is open.
   - Two checks run in parallel: a hidden bait element on the page (extensions hide it) and one cookieless `HEAD` request to an ad script whose response is never read (built-in and DNS blockers stop it). Offline, a slow network (2.5 s timeout) and the page's own CSP do not count as a blocker. Hiding rules applied late are caught by a second check about 1 s later, which pauses the video.
