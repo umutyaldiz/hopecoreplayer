@@ -1,5 +1,5 @@
 // HopeCorePlayer — reklam engelleyici ekranı (adblockDetector): ağ / yem öğe algılama, duvar, tekrar dene, yenile, geçiş, sıfır etki.
-import { launchBrowser } from './_browser.mjs';
+import { BROWSER, launchBrowser } from './_browser.mjs';
 
 const BASE = `http://localhost:${process.env.HOPE_TEST_PORT ?? 5183}`;
 const PROBE = /pagead2\.googlesyndication\.com/;
@@ -82,6 +82,17 @@ async function testClear(browser) {
     console.log('\n[1] Engelleyici yok: ekran çıkmıyor, kaynak yükleniyor, yem öğe kalmıyor');
     const page = await open(browser);
     try {
+        // İlk açılışta parça soğuk yüklenir; yük altında sonucu bekle
+        await page
+            .waitForFunction(
+                () => {
+                    const v = document.getElementById('player').shadowRoot.querySelector('video');
+                    return window.__ev.length > 0 && (v.currentSrc || v.getAttribute('src'));
+                },
+                null,
+                { timeout: 6000 },
+            )
+            .catch(() => {});
         const s = await state(page);
         ok(!s.wall, 'ekran yok');
         ok(s.src.includes('sample.mp4'), `kaynak yüklendi (${s.src.split('/').pop()})`);
@@ -108,7 +119,8 @@ async function testNetworkBlocked(browser) {
         ok(!s.src, `kaynak yüklenmedi ("${s.src}")`);
         ok(!s.skip, 'varsayılan: "Yine de devam et" yok');
         ok(s.focus.includes('primary'), `odak "Sayfayı yenile"de (${s.focus})`);
-        ok(s.last?.state === 'detected' && s.last.method === 'network' && s.last.browser === 'chrome', `olay ${JSON.stringify(s.last)}`);
+        const expected = { chromium: 'chrome', firefox: 'firefox', webkit: 'safari' }[BROWSER];
+        ok(s.last?.state === 'detected' && s.last.method === 'network' && s.last.browser === expected, `olay ${JSON.stringify(s.last)}`);
         await page.keyboard.press('k');
         await page.waitForTimeout(200);
         ok((await state(page)).paused, 'K kısayolu oynatmadı');
@@ -279,7 +291,9 @@ async function testBrowsersAndLayout(browser) {
         s = await state(page);
         ok(s.last?.browser === 'ios' && s.steps[1].includes('İçerik Engelleyicilerini Kapat'), `iPhone: "${s.steps[1]}"`);
         await page.context().close();
-        page = await open(browser, '?feature=adblock', { block: true });
+        // Eklenti adımları her motorda aynı olsun diye Chrome kimliği
+        const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+        page = await open(browser, '?feature=adblock', { block: true, ua: CHROME });
         await page.evaluate(() => {
             const el = document.getElementById('player');
             el.options = { ...el.options, locale: 'en' };
