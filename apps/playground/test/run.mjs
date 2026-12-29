@@ -56,6 +56,7 @@ const WEIGHTS = {
     extras: 16,
     history: 16,
     'age-gate': 15,
+    adblock: 20,
     dubbing: 15,
     clips: 13,
     course: 11,

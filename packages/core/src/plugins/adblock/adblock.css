@@ -1,0 +1,487 @@
+/* ── Reklam engelleyici ekranı (options.adblockDetector) ── */
+.hp-ab {
+    --hp-ab-warn: var(--hp-adblock-color, #fbbf24);
+    --hp-ab-accent: var(--hp-color-accent, #6ee7b7);
+    position: absolute;
+    inset: 0;
+    z-index: 46;
+    display: grid;
+    place-items: safe center;
+    padding: 16px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    container-type: size;
+    background: var(--hp-screen-scrim, rgba(6, 8, 12, 0.76));
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    color: var(--hp-card-text, #fff);
+    font: 14px/1.45 var(--hp-font-family, system-ui, -apple-system, sans-serif);
+    text-align: center;
+    animation: hp-ab-fade 0.35s ease-out both;
+}
+.hp-ab-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.25;
+    filter: blur(6px);
+    transform: scale(1.06);
+}
+.hp-ab-glow {
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(60% 55% at 50% 30%, color-mix(in srgb, var(--hp-ab-warn) 22%, transparent), transparent 70%),
+        radial-gradient(45% 40% at 85% 90%, rgba(99, 102, 241, 0.16), transparent 70%);
+    pointer-events: none;
+    animation: hp-ab-breathe 6s ease-in-out infinite alternate;
+}
+.hp-ab[data-ok] .hp-ab-glow {
+    background: radial-gradient(60% 55% at 50% 35%, color-mix(in srgb, var(--hp-ab-accent) 26%, transparent), transparent 70%);
+}
+.hp-ab-card {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    width: min(440px, 100%);
+    padding: 26px 26px 20px;
+    border: 1px solid var(--hp-card-border, rgba(255, 255, 255, 0.12));
+    border-radius: 22px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+    box-shadow: var(--hp-card-shadow, 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12));
+    animation: hp-ab-in 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.hp-ab-card[data-shake] {
+    animation: hp-ab-shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+/* Kalkan: çizilir, üstünden çizgi geçer; geçince onay işaretine döner */
+.hp-ab-badge {
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    margin-bottom: 2px;
+    border-radius: 22px;
+    color: var(--hp-ab-warn);
+    background: color-mix(in srgb, var(--hp-ab-warn) 13%, transparent);
+    animation: hp-ab-halo 2.8s ease-in-out 1s infinite;
+    transition: color 0.3s, background 0.3s;
+}
+.hp-ab-shield {
+    width: 42px;
+    height: 42px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.hp-ab-shape {
+    fill: color-mix(in srgb, currentColor 14%, transparent);
+    stroke-dasharray: 130;
+    stroke-dashoffset: 130;
+    animation: hp-ab-draw 0.8s ease-out 0.2s forwards;
+}
+.hp-ab-slash {
+    stroke-dasharray: 26;
+    stroke-dashoffset: 26;
+    animation: hp-ab-draw 0.3s ease-out 0.85s forwards;
+}
+.hp-ab-tick {
+    stroke-dasharray: 26;
+    stroke-dashoffset: 26;
+    opacity: 0;
+}
+.hp-ab-title {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 750;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    animation: hp-ab-rise 0.45s ease-out 0.2s both;
+}
+.hp-ab-text {
+    margin: 0;
+    max-width: 36ch;
+    opacity: 0.78;
+    text-wrap: pretty;
+    animation: hp-ab-rise 0.45s ease-out 0.3s both;
+}
+
+/* Adımlar: numaralı, aralarında ince çizgi */
+.hp-ab-steps {
+    display: grid;
+    gap: 9px;
+    width: 100%;
+    margin: 8px 0 4px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.05);
+    list-style: none;
+    counter-reset: hp-ab;
+    text-align: start;
+    font-size: 13px;
+}
+.hp-ab-steps li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    gap: 10px;
+    align-items: start;
+    counter-increment: hp-ab;
+    animation: hp-ab-rise 0.4s ease-out calc(0.4s + var(--i, 0) * 0.09s) both;
+}
+.hp-ab-steps li::before {
+    content: counter(hp-ab);
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--hp-ab-warn) 20%, transparent);
+    color: var(--hp-ab-warn);
+    font-weight: 700;
+    font-size: 12px;
+}
+.hp-ab-steps li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 27px;
+    bottom: -8px;
+    inset-inline-start: 11.5px;
+    width: 1px;
+    background: color-mix(in srgb, var(--hp-ab-warn) 30%, transparent);
+}
+.hp-ab-steps li {
+    padding-top: 2px;
+    line-height: 1.4;
+}
+
+.hp-ab-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    margin-top: 6px;
+    animation: hp-ab-rise 0.45s ease-out 0.65s both;
+}
+.hp-ab-btn {
+    position: relative;
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 10px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--hp-card-text, #fff);
+    font: 650 14px/1.2 var(--hp-font-family, system-ui, -apple-system, sans-serif);
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform 0.15s, filter 0.15s, background 0.15s;
+}
+.hp-ab-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+.hp-ab-btn.primary {
+    border-color: transparent;
+    background: var(--hp-ab-accent);
+    color: var(--hp-color-on-accent, #062b1f);
+}
+.hp-ab-btn.primary:hover {
+    filter: brightness(1.08);
+}
+.hp-ab-btn.primary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: hp-ab-shine 3.2s ease-in-out 1.6s infinite;
+}
+.hp-ab-btn svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.4s;
+}
+.hp-ab-btn.primary:hover svg {
+    transform: rotate(-180deg);
+}
+.hp-ab-btn[data-busy] svg {
+    animation: hp-ab-spin 0.7s linear infinite reverse;
+}
+.hp-ab-btn:not(.primary)[data-busy]::before {
+    content: '';
+    width: 13px;
+    height: 13px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 999px;
+    animation: hp-ab-spin 0.7s linear infinite;
+}
+.hp-ab-btn:disabled {
+    cursor: progress;
+    opacity: 0.8;
+}
+.hp-ab-btn:active {
+    transform: scale(0.98);
+}
+.hp-ab-btn:focus-visible,
+.hp-ab-skip:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+.hp-ab-status {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--hp-ab-warn);
+}
+.hp-ab-status:empty {
+    display: none;
+}
+.hp-ab-status:not(:empty) {
+    animation: hp-ab-rise 0.25s ease-out both;
+}
+.hp-ab-skip {
+    margin-top: 2px;
+    padding: 4px 8px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 12.5px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    opacity: 0.6;
+    cursor: pointer;
+}
+.hp-ab-skip:hover {
+    opacity: 0.9;
+}
+.hp-ab-note {
+    margin: 4px 0 0;
+    font-size: 11.5px;
+    opacity: 0.55;
+}
+
+/* Geçti: kalkan yeşile döner, çizgi silinir, onay çizilir, ekran söner */
+.hp-ab[data-ok] .hp-ab-badge {
+    color: var(--hp-ab-accent);
+    background: color-mix(in srgb, var(--hp-ab-accent) 18%, transparent);
+    animation: hp-ab-burst 0.6s ease-out;
+}
+.hp-ab[data-ok] .hp-ab-slash {
+    animation: hp-ab-vanish 0.2s ease-in forwards;
+}
+.hp-ab[data-ok] .hp-ab-tick {
+    opacity: 1;
+    animation: hp-ab-draw 0.35s ease-out 0.15s forwards;
+}
+.hp-ab[data-state='out'] :is(.hp-ab-text, .hp-ab-steps, .hp-ab-actions, .hp-ab-status, .hp-ab-skip, .hp-ab-note) {
+    animation: hp-ab-vanish 0.25s ease-in forwards;
+    pointer-events: none;
+}
+.hp-ab[data-state='out'] {
+    animation: hp-ab-out 0.4s ease-in 0.3s forwards;
+}
+.hp-ab[data-state='out'][data-ok] {
+    animation-delay: 0.8s;
+}
+
+/* Alçak player: rozet ve not gizlenir, açıklama kalır */
+@container (max-height: 420px) {
+    .hp-ab-card {
+        gap: 6px;
+        padding: 16px 18px 14px;
+    }
+    .hp-ab-badge,
+    .hp-ab-note {
+        display: none;
+    }
+    .hp-ab-title {
+        font-size: 17px;
+    }
+    .hp-ab-text {
+        max-width: 48ch;
+        font-size: 13px;
+    }
+    .hp-ab-steps {
+        gap: 6px;
+        margin: 2px 0;
+        padding: 8px 12px;
+        font-size: 12px;
+    }
+    .hp-ab-steps li:not(:last-child)::after {
+        display: none;
+    }
+    .hp-ab-btn {
+        min-height: 38px;
+        padding: 8px 16px;
+    }
+}
+
+/* Küçük player (mobil, kart içi): adımlar gizlenir, metin kısa kalır */
+@container (max-height: 300px) or (max-width: 400px) {
+    .hp-ab {
+        padding: 8px;
+    }
+    .hp-ab-card {
+        gap: 6px;
+        padding: 12px;
+        border-radius: 14px;
+    }
+    .hp-ab-badge,
+    .hp-ab-steps {
+        display: none;
+    }
+    .hp-ab-title {
+        font-size: 14px;
+    }
+    .hp-ab-text {
+        display: block;
+        font-size: 12px;
+    }
+    .hp-ab-btn {
+        min-height: 34px;
+        padding: 7px 12px;
+        font-size: 13px;
+    }
+}
+
+/* Çok alçak player: yalnızca başlık ve butonlar */
+@container (max-height: 240px) {
+    .hp-ab-card {
+        gap: 8px;
+        padding: 10px 12px;
+    }
+    .hp-ab-text,
+    .hp-ab-note {
+        display: none;
+    }
+    .hp-ab-btn {
+        flex: 0 1 auto;
+        min-height: 32px;
+        padding: 6px 12px;
+        font-size: 12.5px;
+    }
+}
+
+@keyframes hp-ab-fade {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes hp-ab-in {
+    from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.94);
+    }
+}
+@keyframes hp-ab-rise {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+}
+@keyframes hp-ab-draw {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+@keyframes hp-ab-halo {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 30%, transparent);
+    }
+    50% {
+        box-shadow: 0 0 0 12px transparent;
+    }
+}
+@keyframes hp-ab-breathe {
+    to {
+        opacity: 0.6;
+        transform: scale(1.06);
+    }
+}
+@keyframes hp-ab-shake {
+    10%,
+    90% {
+        transform: translateX(-2px);
+    }
+    20%,
+    80% {
+        transform: translateX(4px);
+    }
+    30%,
+    50%,
+    70% {
+        transform: translateX(-7px);
+    }
+    40%,
+    60% {
+        transform: translateX(7px);
+    }
+}
+@keyframes hp-ab-shine {
+    0%,
+    60% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(100%);
+    }
+}
+@keyframes hp-ab-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@keyframes hp-ab-vanish {
+    to {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+}
+@keyframes hp-ab-burst {
+    0% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent);
+    }
+    100% {
+        box-shadow: 0 0 0 26px transparent;
+    }
+}
+@keyframes hp-ab-out {
+    to {
+        opacity: 0;
+        transform: scale(1.04);
+        backdrop-filter: blur(0);
+        -webkit-backdrop-filter: blur(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hp-ab,
+    .hp-ab *,
+    .hp-ab *::before,
+    .hp-ab *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+    .hp-ab-shape,
+    .hp-ab-slash {
+        stroke-dashoffset: 0;
+    }
+}

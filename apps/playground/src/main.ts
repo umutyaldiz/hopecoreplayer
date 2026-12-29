@@ -266,6 +266,8 @@ if (player) {
             history: feature === 'resume' ? { id: 'resume-demo', minWatched: 2, endMargin: 2 } : undefined,
             // ?feature=age-gate — 18+ yaş ekranı (sonuç hatırlanmaz, her açılışta sorar).
             ageGate: feature === 'age-gate' ? { minAge: 18, remember: false, retry: true, image: '/sample-cover.jpg' } : undefined,
+            // ?feature=adblock — reklam engelleyici ekranı (&adblock=dismiss → "Yine de devam et").
+            adblockDetector: feature === 'adblock' ? { image: '/sample-cover.jpg', dismissible: new URLSearchParams(location.search).get('adblock') === 'dismiss' } : undefined,
             // 1.8: ?feature=paywall | watermark | clips | reactions | course | sign-language
             paywall: feature === 'paywall' ? { previewSeconds: 5, subscribe: { url: '#subscribe' }, login: { url: '#login' } } : undefined,
             watermark: feature === 'watermark' ? { text: 'demo@hopecoreplayer.dev · #4821', moveEvery: 3 } : undefined,

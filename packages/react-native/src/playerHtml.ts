@@ -61,6 +61,7 @@ const FORWARDED_EVENTS = [
     'hp:pausead',
     'hp:analytics',
     'hp:agegate',
+    'hp:adblock',
     'hp:paywall',
     'hp:clip',
     'hp:watchparty',

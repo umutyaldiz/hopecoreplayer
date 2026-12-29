@@ -463,6 +463,39 @@ export interface AgeGateOptions {
     onSubmit?: (result: AgeGateSubmit) => boolean | void | Promise<boolean | void>;
 }
 
+/** Reklam engelleyicinin bulunduğu tarayıcı — adım metinleri buna göre seçilir. */
+export type AdblockBrowser = 'brave' | 'opera' | 'firefox' | 'safari' | 'ios' | 'edge' | 'chrome' | 'other';
+
+export interface AdblockResult {
+    blocked: boolean;
+    /** `element`: yem öğe gizlendi (eklenti), `network`: reklam adresi isteği engellendi (yerleşik engelleyici / eklenti / DNS). */
+    method?: 'element' | 'network';
+    browser: AdblockBrowser;
+}
+
+export interface AdblockDetectorOptions {
+    /** Başlık ve açıklama; verilmezse dil dosyasındaki metin. */
+    title?: string;
+    text?: string;
+    /** Adımlar; verilmezse tarayıcıya göre hazır adımlar (Brave kalkanı, Opera, Safari içerik engelleyicileri, eklenti). `false` → adım yok. */
+    steps?: string[] | false;
+    /** Butonların altındaki küçük not. */
+    note?: string;
+    /** Arka plan görseli; verilmezse poster bulanık görünür. */
+    image?: string;
+    /** "Yine de devam et" butonu; geçen izleyiciye bu sekmede yeniden sorulmaz. Varsayılan false (duvar). */
+    dismissible?: boolean;
+    /**
+     * Ağ denemesi: reklam adresine çerezsiz, yanıtı okunmayan tek istek (`HEAD`). Yerleşik engelleyicileri (Opera, Brave)
+     * bu yakalar. Varsayılan Google AdSense betiği; kendi adres(ler)inizi verebilir, `false` ile kapatabilirsiniz.
+     */
+    network?: boolean | string[];
+    /** Sitenizin kendi kararı (ör. reklamsız abonelik): `true` → kontrol yapılmaz, ekran çıkmaz. */
+    skip?: () => boolean | Promise<boolean>;
+    /** Engelleyici bulununca çağrılır. */
+    onDetect?: (result: AdblockResult) => void;
+}
+
 export interface GeoCheckerOptions {
     allowedCountries?: string[];
     region?: 'EU' | 'MENA';

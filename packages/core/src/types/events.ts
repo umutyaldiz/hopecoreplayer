@@ -1,6 +1,6 @@
 // `hp:*` olaylarının detay tipleri ve API dönüş tipleri.
 import type { AdTrigger, AdTriggersConfig, Scte35Signal, SponsorshipConfig, SsaiAdInfo, SsaiTrackingDetail } from './ads';
-import type { AccessibilityState, AgeGroup, CourseProgress, PrivacyConsent, ShareNetwork, SignLanguageOptions, SkipSegmentType, StickyCorner, WatchPartyMessage } from './features';
+import type { AccessibilityState, AdblockBrowser, AgeGroup, CourseProgress, PrivacyConsent, ShareNetwork, SignLanguageOptions, SkipSegmentType, StickyCorner, WatchPartyMessage } from './features';
 import type { HopeAnalyticsEvent, HopeQoeMetrics, HopeSourceFormat } from './media';
 
 export type HopePlayerEventMap = {
@@ -121,6 +121,11 @@ export type HopePlayerEventMap = {
      * (önceki sonuç), `check` (`checkAge`). Doğum tarihi olayda yoktur; `age` / `ageGroup` yalnızca `input`'ta gelir.
      */
     'hp:agegate': CustomEvent<{ state: 'shown' | 'passed' | 'denied'; source?: 'input' | 'remembered' | 'check'; minAge: number; age?: number; ageGroup?: AgeGroup }>;
+    /**
+     * Reklam engelleyici: `clear` (yok), `detected` (ekran açıldı), `resolved` (kapatıldı, yenilemeden geçti),
+     * `reload` (izleyici "Sayfayı yenile"ye bastı), `dismissed` ("Yine de devam et"), `skipped` (`skip` ya da önceki geçiş).
+     */
+    'hp:adblock': CustomEvent<{ state: 'clear' | 'detected' | 'resolved' | 'reload' | 'dismissed' | 'skipped'; method?: 'element' | 'network'; browser: AdblockBrowser }>;
     'hp:paywall': CustomEvent<{ state: 'shown' | 'click' | 'unlock'; action?: 'subscribe' | 'login'; time: number }>;
     /** Klip: `open` (seçici açıldı), `copy` / `share` (iptal edilebilir), `play` (sayfa ?clip= ile açıldı), `exit`. */
     'hp:clip': CustomEvent<{ state: 'open' | 'copy' | 'share' | 'play' | 'exit'; start: number; end: number; url: string; network?: ShareNetwork | 'native' }>;

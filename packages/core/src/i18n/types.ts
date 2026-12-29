@@ -1,3 +1,5 @@
+import type { AdblockBrowser } from '../types/features';
+
 /** Player chrome'unun kullandığı tüm sabit metinler. */
 export interface HopeLocaleStrings {
     play: string;
@@ -171,6 +173,17 @@ export interface HopeLocaleStrings {
     ageGateDenied: (age: number) => string;
     ageGateRetry: string;
     ageGatePassed: string;
+    /** Reklam engelleyici ekranı. */
+    adblockTitle: string;
+    adblockText: string;
+    /** Tarayıcıya göre "nasıl kapatılır" adımları. */
+    adblockSteps: (browser: AdblockBrowser) => string[];
+    adblockReload: string;
+    adblockRecheck: string;
+    adblockChecking: string;
+    adblockStill: string;
+    adblockContinue: string;
+    adblockThanks: string;
     /** Ödeme duvarı. */
     paywallTitle: string;
     paywallText: string;
@@ -451,6 +464,7 @@ export type PluginStringKey =
     | 'interactiveClose'
     | 'interactiveVotes'
     | AgeGateStringKey
+    | AdblockStringKey
     | AdNoticeStringKey
     | SsaiStringKey
     | PaywallStringKey
@@ -475,6 +489,7 @@ export type PluginStringKey =
     | ReviewStringKey
     | ReconnectStringKey;
 
+export type AdblockStringKey = Extract<keyof HopeLocaleStrings, `adblock${string}`>;
 export type ReviewStringKey = Extract<keyof HopeLocaleStrings, `review${string}`>;
 export type ReconnectStringKey = Extract<keyof HopeLocaleStrings, `reconnect${string}`>;
 

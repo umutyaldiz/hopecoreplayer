@@ -47,6 +47,7 @@ import type { MarkProgress } from './plugins/markers';
 import type { SpriteThumbnails } from './plugins/sprite-thumbnails';
 import type { CountdownScreen } from './plugins/countdown-screen';
 import type { AgeGate } from './plugins/age-gate';
+import type { AdblockDetector } from './plugins/adblock';
 import type { GeoChecker } from './plugins/geo-checker';
 import type { RedirectScreen } from './plugins/redirect-screen';
 import type { Transcript } from './plugins/transcript';
@@ -204,6 +205,7 @@ export class HopePlayerElement extends ElementBase {
     private readonly spriteThumbnails = this.features.slot<SpriteThumbnails>();
     private countdownScreen: CountdownScreen | null = null;
     private ageGate: AgeGate | null = null;
+    private adblock: AdblockDetector | null = null;
     private geoChecker: GeoChecker | null = null;
     private readonly redirectScreen = this.features.slot<RedirectScreen>();
     private readonly transcript = this.features.slot<Transcript>(true);
@@ -687,6 +689,8 @@ export class HopePlayerElement extends ElementBase {
         this.countdownScreen = null;
         this.ageGate?.destroy();
         this.ageGate = null;
+        this.adblock?.destroy();
+        this.adblock = null;
         this.geoChecker?.destroy();
         this.geoChecker = null;
         this.docPip?.destroy();
@@ -1281,6 +1285,11 @@ export class HopePlayerElement extends ElementBase {
             this.ageGate = installAgeGate({ ...gateCtx('age'), hostEl: this }, options.ageGate);
         } else this.ageGate?.setOptions(options.ageGate);
 
+        if (options.adblockDetector && !this.adblock) {
+            const { installAdblockDetector } = await import('./plugins/adblock');
+            this.adblock = installAdblockDetector({ ...gateCtx('adblock'), hostEl: this }, options.adblockDetector);
+        } else this.adblock?.setOptions(options.adblockDetector);
+
         this.unblockChrome('boot');
 
         await this.playAfterGates(options);
@@ -1296,7 +1305,7 @@ export class HopePlayerElement extends ElementBase {
 
     /** Kapılar (geri sayım, yaş) geçilene kadar kaynak / reklam / autoplay ertelenir. */
     private async playAfterGates(options: HopePlayerOptions): Promise<void> {
-        const gate = [this.countdownScreen, this.ageGate].find((g) => g && !g.isComplete());
+        const gate = [this.countdownScreen, this.ageGate, this.adblock].find((g) => g && !g.isComplete());
         if (!gate) return this.initPlayback(options);
         this.pendingPlaybackOptions = options;
         gate.onComplete(() => {
@@ -2134,6 +2143,7 @@ export class HopePlayerElement extends ElementBase {
         this.errorScreen.refreshLabels();
         this.countdownScreen?.refreshLabels();
         this.ageGate?.refreshLabels();
+        this.adblock?.refreshLabels();
         this.geoChecker?.refreshLabels();
         this.reconnect?.refreshLabels();
         this.engagement?.refreshLabels();

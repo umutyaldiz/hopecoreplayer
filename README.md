@@ -102,6 +102,7 @@ See the [install guide](https://umutyaldiz.com/hopecoreplayer/install) for Vue, 
 - Paywall with a free preview that hooks into your membership system (`checkAccess`, subscribe / sign-in callbacks), and a moving personal watermark against screen-recording piracy.
 - Casting keeps the ads: VAST / VMAP breaks are sent to the TV.
 - Age verification: an animated date-of-birth screen; content and ads load only after the viewer passes the age limit, with `checkAge` / `onSubmit` callbacks and an `hp:agegate` event that carries the age group, never the birth date.
+- Ad blocker detection (`adblockDetector`): when an extension or a built-in blocker (Opera, Brave, Safari content blockers) is on, a screen before the content asks the viewer to turn it off for the site and reload, with steps for their browser; optional "Continue anyway", an `hp:adblock` event, and nothing downloaded when the option is not used.
 - Privacy & cookie consent: OneTrust, Cookiebot and IAB TCF v2 connectors (or your own callback) switch ad personalization (`npa` / `ltd`, GPT, Prebid), analytics and on-device storage per category.
 
 **Engineering**

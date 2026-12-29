@@ -1,7 +1,7 @@
 import type { HopeLocale, HopeLocaleStrings } from '../i18n/types';
 import type { PluginEntry } from '../plugin-api/types';
 import type { AdTriggersOptions, AdsOptions, DaiOptions, OutstreamOptions, PauseAdOptions, RewardedUnlockOptions, SponsorshipOptions, SsaiOptions } from './ads';
-import type { AccessibilityOptions, AgeGateOptions, AmbientOptions, AudioDescriptionOptions, AudioOptions, CastOptions, ClipOptions, ContextMenuOptions, CountdownScreenOptions, CourseOptions, DocumentPipOptions, DubbingOptions, GeoCheckerOptions, GestureOptions, HeatmapOptions, HistoryOptions, InViewAutoplayOptions, InteractiveOptions, LiveWallClockOptions, LoopSectionOptions, MarkersOptions, MultiviewOptions, PaywallOptions, PlaylistOptions, PodcastOptions, PrivacyOptions, QrResumeOptions, ReactionsOptions, ReconnectOptions, RedirectScreenOptions, ReviewOptions, SegmentItem, ShareOptions, SignLanguageOptions, SkipButtonsOptions, SkipSegment, SnapshotOptions, SpriteThumbnailsOptions, StableVolumeOptions, StickyOptions, StoryOptions, TapGesture, TouchLockOptions, TranscriptOptions, WatchPartyOptions, WatermarkOptions } from './features';
+import type { AccessibilityOptions, AdblockDetectorOptions, AgeGateOptions, AmbientOptions, AudioDescriptionOptions, AudioOptions, CastOptions, ClipOptions, ContextMenuOptions, CountdownScreenOptions, CourseOptions, DocumentPipOptions, DubbingOptions, GeoCheckerOptions, GestureOptions, HeatmapOptions, HistoryOptions, InViewAutoplayOptions, InteractiveOptions, LiveWallClockOptions, LoopSectionOptions, MarkersOptions, MultiviewOptions, PaywallOptions, PlaylistOptions, PodcastOptions, PrivacyOptions, QrResumeOptions, ReactionsOptions, ReconnectOptions, RedirectScreenOptions, ReviewOptions, SegmentItem, ShareOptions, SignLanguageOptions, SkipButtonsOptions, SkipSegment, SnapshotOptions, SpriteThumbnailsOptions, StableVolumeOptions, StickyOptions, StoryOptions, TapGesture, TouchLockOptions, TranscriptOptions, WatchPartyOptions, WatermarkOptions } from './features';
 import type { HopeAnalyticsOptions, HopeCmcdOptions, HopeDashOptions, HopeDrmOptions, HopeHlsOptions, HopeSourceFormat, HopeSourceOption, HopeSubtitleOption, HopeThemePreset, QualityLimitOptions } from './media';
 export * from './media';
 export * from './ads';
@@ -284,6 +284,8 @@ export interface HopePlayerOptions {
     geoChecker?: GeoCheckerOptions;
     /** Yaş doğrulama: içerik ve reklam, izleyici doğum tarihini girip `minAge`'i geçene kadar yüklenmez. */
     ageGate?: boolean | AgeGateOptions;
+    /** Reklam engelleyici algılanınca içerikten önce "kapatıp yenileyin" ekranı. Kullanılmazsa yüklenmez. */
+    adblockDetector?: boolean | AdblockDetectorOptions;
     /** İçerik bitince "N saniye içinde sıradaki video" ekranı. */
     redirectScreen?: RedirectScreenOptions;
     /** Yeterince izlenmiş bir noktada duraklatılınca "telefonundan devam et" QR kodu. */
