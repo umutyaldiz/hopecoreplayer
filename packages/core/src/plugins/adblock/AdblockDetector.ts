@@ -17,7 +17,7 @@ const KEY = 'hp-adblock';
 const OUT_MS = 700;
 const SHIELD =
     '<svg class="hp-ab-shield" viewBox="0 0 48 48" aria-hidden="true"><path class="hp-ab-shape" d="M24 4 7 10v12c0 11 7.3 19.3 17 22 9.7-2.7 17-11 17-22V10L24 4Z"/><path class="hp-ab-slash" d="M15 15l18 18"/><path class="hp-ab-tick" d="M16 24.5l5.5 5.5L33 18.5"/></svg>';
-const RELOAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>';
+const RELOAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 3.5v5h-5"/></svg>';
 
 /** Reklam engelleyici kapısı: engelleyici yoksa iz bırakmadan geçer, varsa içerikten önce "kapatıp yenileyin" ekranı. */
 export class AdblockDetector {
