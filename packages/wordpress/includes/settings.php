@@ -253,7 +253,7 @@ function hopecoreplayer_settings_page() {
 						<p>
 							<label for="hp-ad_midroll_every"><?php esc_html_e( 'Every', 'hopecoreplayer' ); ?></label>
 							<input type="number" min="0" step="1" id="hp-ad_midroll_every" name="<?php echo esc_attr( hopecoreplayer_field_name( 'ad_midroll_every' ) ); ?>" value="<?php echo esc_attr( $s['ad_midroll_every'] ); ?>" class="small-text">
-							<?php esc_html_e( 'seconds (0 = once in the middle)', 'hopecoreplayer' ); ?>
+							<?php esc_html_e( 'seconds of watched time (0 = no mid-rolls)', 'hopecoreplayer' ); ?>
 						</p>
 					</td>
 				</tr>

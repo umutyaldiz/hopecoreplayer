@@ -4,7 +4,7 @@ What we are working on, what comes next, and what is out of scope. Dates are not
 
 **Have a say:** vote with 👍 on an issue, or open an idea in [GitHub Discussions](https://github.com/umutyaldiz/hopecoreplayer/discussions). Every release is listed in the [CHANGELOG](./CHANGELOG.md).
 
-Last updated: 2026-12-30 (version 1.24.0).
+Last updated: 2026-12-30 (version 1.25.0).
 
 ## Principles
 
@@ -18,7 +18,7 @@ Last updated: 2026-12-30 (version 1.24.0).
 
 | | Status |
 |---|---|
-| **WordPress plugin** on WordPress.org: a block and a shortcode with all player options | In review at WordPress.org |
+| **WordPress plugin** on WordPress.org: a block and a shortcode with all player options | [Live on WordPress.org](https://wordpress.org/plugins/hopecoreplayer/) since 2026-12-27 |
 | **Real-device testing in CI**: iPhone and Android on a device cloud, in addition to the iOS simulator | Planned for early 2027 |
 
 ## Next
@@ -56,6 +56,7 @@ These are left out on purpose. Most of them can be built as a plugin with the [p
 
 | Version | Highlights |
 |---|---|
+| 1.25.0 | Interval midrolls count watched time: correct on live streams with a long DVR window, after seeking and when resuming |
 | 1.24.0 | Ad blocker detection (`adblockDetector`): a "turn it off and reload" screen before the content, with steps for the viewer's browser |
 | 1.23.1 | Security: VPAID ads in a sandboxed iframe; live DASH without the default third-party time server |
 | 1.23.0 | Server-side ads and HLS Interstitials (`ssai`): ad mode, "Learn more", skip, SVTA tracking beacons |

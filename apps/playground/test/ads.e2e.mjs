@@ -230,32 +230,40 @@ async function testPostroll(browser) {
     });
 }
 
+const requestCount = (page) => page.evaluate(() => window.__adsLog.filter((e) => e.ev === 'requestAds').length);
+const waitRequests = (page, n, timeout = 15000) =>
+    page.waitForFunction((min) => window.__adsLog.filter((e) => e.ev === 'requestAds').length >= min, n, { timeout }).then(() => true, () => false);
+
 async function testMidroll(browser) {
-    console.log('\n[4] Midroll: VMAP yokken, zaman aralığı dolunca (currentTime>60 + interval) midroll isteniyor mu?');
+    console.log('\n[4] Midroll: aralık izlenen süreyle sayılıyor — uzun DVR konumu / sarma tetiklemiyor, duraklatınca sayaç duruyor');
     await withPage(browser, 'midroll', async (page) => {
-        await page.evaluate(() => {
+        await page.evaluate(async () => {
             const video = document.getElementById('player').shadowRoot.querySelector('video');
-            Object.defineProperty(video, 'currentTime', { value: 61, writable: true, configurable: true });
+            video.muted = true;
+            video.loop = true;
+            await video.play();
+            // Canlı DVR: currentTime saatler gösterir
+            window.__t = 14400;
+            Object.defineProperty(video, 'currentTime', { get: () => window.__t, set: (t) => { window.__t = t; }, configurable: true });
             video.dispatchEvent(new Event('timeupdate'));
         });
-        const log1 = await page.evaluate(() => window.__adsLog);
-        ok(log1.filter((e) => e.ev === 'requestAds').length === 1, 'currentTime=61 -> midroll istendi (ilk eşik geçildi)');
-
+        await page.waitForTimeout(1500);
+        ok((await requestCount(page)) === 0, 'currentTime=14400 -> hemen midroll istenmedi');
         await page.evaluate(() => {
-            const video = document.getElementById('player').shadowRoot.querySelector('video');
-            Object.defineProperty(video, 'currentTime', { value: 63, writable: true, configurable: true });
-            video.dispatchEvent(new Event('timeupdate'));
+            window.__t = 600;
+            document.getElementById('player').shadowRoot.querySelector('video').dispatchEvent(new Event('timeupdate'));
         });
-        const log2 = await page.evaluate(() => window.__adsLog);
-        ok(log2.filter((e) => e.ev === 'requestAds').length === 1, 'interval dolmadan 2. istek atılmadı');
-
-        await page.evaluate(() => {
-            const video = document.getElementById('player').shadowRoot.querySelector('video');
-            Object.defineProperty(video, 'currentTime', { value: 67, writable: true, configurable: true });
-            video.dispatchEvent(new Event('timeupdate'));
-        });
-        const log3 = await page.evaluate(() => window.__adsLog);
-        ok(log3.filter((e) => e.ev === 'requestAds').length === 2, 'interval (5sn) dolunca 2. midroll istendi');
+        ok(await waitRequests(page, 1), 'geri sarıldı, 5 sn izlenince midroll istendi');
+        await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').pause());
+        await page.waitForTimeout(6500);
+        ok((await requestCount(page)) === 1, 'duraklatılmışken aralık işlemedi');
+        await page.evaluate(() => document.getElementById('player').shadowRoot.querySelector('video').play());
+        await page.waitForTimeout(1500);
+        ok((await requestCount(page)) === 1, 'interval dolmadan 2. istek atılmadı');
+        ok(await waitRequests(page, 2), 'interval (5sn) dolunca 2. midroll istendi');
+        await page.evaluate(() => document.getElementById('player').remove());
+        await page.waitForTimeout(6500);
+        ok((await requestCount(page)) === 2, 'player kaldırılınca sayaç durdu');
     });
 }
 
@@ -998,8 +1006,6 @@ async function withOffscreenPage(browser, scenario, fn) {
     }
 }
 
-const requestCount = (page) => page.evaluate(() => window.__adsLog.filter((e) => e.ev === 'requestAds').length);
-
 async function testRequestWhenVisible(browser) {
     console.log('\n[10] requestWhen: \'visible\' (varsayılan) — sayfanın altındaki player için istek ekrana yaklaşınca atılıyor');
     await withOffscreenPage(browser, 'preroll', async (page) => {
@@ -1322,21 +1328,20 @@ async function testIosFullscreenDefer(browser) {
             };
         });
         await page.waitForFunction(() => window.__mockIma.adsLoaderInstances.length > 0, null, { timeout: 5000 }).catch(() => {});
-        const requests = () => page.evaluate(() => window.__adsLog.filter((e) => e.ev === 'requestAds').length);
-        const before = await requests();
-        await page.evaluate(() => {
+        const before = await requestCount(page);
+        await page.evaluate(async () => {
             const video = document.getElementById('defer-player').shadowRoot.querySelector('video');
             window.__nativeFs = true;
             Object.defineProperty(video, 'webkitDisplayingFullscreen', { get: () => window.__nativeFs, configurable: true });
-            Object.defineProperty(video, 'currentTime', { value: 61, writable: true, configurable: true });
-            video.dispatchEvent(new Event('timeupdate'));
+            video.loop = true;
+            await video.play();
         });
-        ok((await requests()) === before, 'tam ekrandayken midroll istenmedi');
-        await page.evaluate(() => {
-            window.__nativeFs = false;
-            document.getElementById('defer-player').shadowRoot.querySelector('video').dispatchEvent(new Event('timeupdate'));
-        });
-        ok((await requests()) === before + 1, 'tam ekrandan çıkınca midroll istendi');
+        await page.waitForTimeout(8000);
+        ok((await requestCount(page)) === before, 'tam ekrandayken midroll istenmedi');
+        await page.evaluate(() => { window.__nativeFs = false; });
+        ok(await waitRequests(page, before + 1, 3000), 'tam ekrandan çıkınca midroll hemen istendi (tam ekranda izlenen süre sayıldı)');
+        await page.waitForTimeout(2000);
+        ok((await requestCount(page)) === before + 1, 'ertelenen midroll bir kez istendi');
     });
 }
 

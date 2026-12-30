@@ -91,7 +91,7 @@ export interface AdsOptions {
      * GAM Ad Rule'da bu VMAP'in preroll pod'u 0 olmalı. Tek başına verilirse doğrudan preroll gibi istenir.
      */
     adTagVmap?: string;
-    /** Saniye — ilk midrollden önce bekleme + midroll'ler arası aralık. */
+    /** Saniye — ilk midrollden önce bekleme + midroll'ler arası aralık; izlenen süreyle sayılır (duraklatma / sarma sayılmaz). */
     midrollIntervalSeconds?: number;
     /**
      * İlk preroll/VMAP isteğinin zamanı. 'visible' (varsayılan): player ekrana yaklaşınca (bir ekran boyu kala) —

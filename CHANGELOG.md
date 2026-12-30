@@ -14,6 +14,17 @@ During the initial 1.0.x line, new features were released as patch versions; tha
 
 ## [Unreleased]
 
+## [1.25.0] — 2026-12-30
+
+### Changed
+- **Interval midrolls count watched time** — `midrollIntervalSeconds` now measures the time the viewer has actually watched since the last midroll, not the position in the video. Paused, buffering and background-tab time, and time during another ad break, do not count.
+  - The first midroll comes after one full interval. Before, it also had to be past the 60th second of the video, so intervals under 60 s now start earlier.
+  - Seeking forward no longer triggers a midroll, and resuming a video from the middle no longer starts with one.
+  - `iosFullscreen: 'defer'`: time watched in native full screen / Picture-in-Picture counts; a midroll that came due there is requested once, right after leaving.
+
+### Fixed
+- **Midrolls on live streams with a long DVR window** — the position in such a stream starts at thousands of seconds, so a midroll was requested as soon as playback started, and seeking back in the DVR window stopped midrolls until playback passed the old position again.
+
 ## [1.24.0] — 2026-12-30
 
 ### Added

@@ -4,7 +4,7 @@ Tags: video player, hls, video ads, vast, audio player
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.24.0
+Stable tag: 1.25.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -134,6 +134,10 @@ The libraries are installed from npm by `npm ci` (versions pinned in the reposit
 
 == Changelog ==
 
+= 1.25.0 =
+* Player 1.25.0: the mid-roll interval now counts the time actually watched instead of the position in the video. Fixes mid-rolls starting right away on live streams with a long DVR window, and mid-rolls triggered by seeking.
+* Settings: the mid-roll interval help text now says what 0 does (no mid-rolls); it wrongly said "once in the middle".
+
 = 1.24.0 =
 * Player 1.24.0: ad blocker detection (`adblockDetector` advanced option). When an ad-blocking extension or a browser's built-in blocker is on, a screen before the video asks the viewer to turn it off for the site and reload, with steps for their browser; optional "Continue anyway".
 
@@ -182,6 +186,9 @@ The libraries are installed from npm by `npm ci` (versions pinned in the reposit
 * First WordPress.org release, with player 1.14.1: block, shortcode, settings page, optional core Video block replacement.
 
 == Upgrade Notice ==
+
+= 1.25.0 =
+Mid-roll interval counts watched time; fixes mid-rolls on live streams with a long DVR window.
 
 = 1.24.0 =
 Ad blocker detection screen (adblockDetector advanced option).

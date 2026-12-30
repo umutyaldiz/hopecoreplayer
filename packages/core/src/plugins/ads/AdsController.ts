@@ -79,7 +79,10 @@ export class AdsController {
     private currentBreakType: AdBreakType = 'Preroll';
     private vmapRequested = false;
     private postrollShown = false;
-    private lastMidrollTime = 0;
+    /** Son midroll isteğinden beri gerçekten izlenen süre (ms) — currentTime canlı / DVR'da izlenen süreyi göstermez. */
+    private midrollWatchedMs = 0;
+    private midrollLastTick = 0;
+    private midrollTick: ReturnType<typeof setInterval> | null = null;
     private displayContainerInitialized = false;
     /**
      * Reklam sırasında toolbar oynat/duraklat + ses buraya yönlenir (IMA reklamı ayrı bir video'da oynatır).
@@ -229,8 +232,10 @@ export class AdsController {
         // Her zaman: VMAP postroll'u IMA'ya içeriğin bittiği (contentComplete) bildirilmeden oynamaz.
         this.ctx.videoEl.addEventListener('ended', this.onContentEnded, { signal: this.abort.signal });
 
-        if (this.options.adTagMidroll && !this.options.adTagVmap && this.options.midrollIntervalSeconds) {
-            this.ctx.videoEl.addEventListener('timeupdate', this.onTimeUpdateForMidroll, { signal: this.abort.signal });
+        // SDK yüklenirken destroy() olmuşsa sayaç başlatılmaz (onu durduracak kimse kalmaz).
+        if (this.options.adTagMidroll && !this.options.adTagVmap && this.options.midrollIntervalSeconds && !this.abort.signal.aborted) {
+            this.midrollLastTick = performance.now();
+            this.midrollTick = setInterval(this.onMidrollTick, 1000);
         }
 
         this.requestInitialPrerollOrVmap();
@@ -297,7 +302,8 @@ export class AdsController {
         this.retry.reset();
         this.vmapRequested = false;
         this.postrollShown = false;
-        this.lastMidrollTime = 0;
+        this.midrollWatchedMs = 0;
+        this.midrollLastTick = performance.now();
         this.prerollAbandoned = false;
         this.prerollStartPending = false;
         this.notice?.hide();
@@ -335,6 +341,7 @@ export class AdsController {
         this.adsLoader?.destroy();
         this.adDisplayContainer?.destroy();
         if (this.scte35BreakTimeout) clearTimeout(this.scte35BreakTimeout);
+        if (this.midrollTick) clearInterval(this.midrollTick);
     }
 
     private readonly onFirstPlaying = (): void => {
@@ -426,16 +433,22 @@ export class AdsController {
         this.adDisplayContainer?.initialize();
     };
 
-    private readonly onTimeUpdateForMidroll = (): void => {
+    private readonly onMidrollTick = (): void => {
+        const now = performance.now();
+        // Üst sınır: uyku / kısılmış zamanlayıcıdan sonraki uzun boşluk izlenmiş sayılmaz.
+        const delta = Math.min(2000, now - this.midrollLastTick);
+        this.midrollLastTick = now;
         const interval = this.options.midrollIntervalSeconds ?? 0;
         if (interval <= 0 || !this.options.adTagMidroll || this.remote) return;
-        // iosFullscreen: 'defer' — tam ekran / PiP'ten çıkılana kadar beklet; çıkınca ilk timeupdate'te istenir.
+        const v = this.ctx.videoEl;
+        // readyState < 3: takılma / arabelleğe alma izlenmiş sayılmaz.
+        if (v.paused || v.ended || v.readyState < 3 || document.hidden || this.linearBreakActive || this.scte35BreakActive) return;
+        this.midrollWatchedMs += delta;
+        if (this.midrollWatchedMs < interval * 1000) return;
+        // iosFullscreen: 'defer' — süre işler, istek tam ekran / PiP'ten çıkınca ilk saniyede yapılır.
         if (this.options.iosFullscreen === 'defer' && this.surfaceGuard?.current()) return;
-        const currentTime = this.ctx.videoEl.currentTime;
-        if (currentTime > 60 && currentTime - this.lastMidrollTime >= interval) {
-            this.lastMidrollTime = currentTime;
-            this.requestAd('Midroll', this.options.adTagMidroll);
-        }
+        this.midrollWatchedMs = 0;
+        void this.requestAd('Midroll', this.options.adTagMidroll);
     };
 
     private readonly onContentEnded = (): void => {
